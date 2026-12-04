@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>ON AIR! 그림 점검표</title>
+<style>
+  body { margin: 0; background: #1b1430; color: #eee; font: 12px sans-serif; }
+  canvas { display: block; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="../js/core.js"></script>
+<script src="../js/pixel.js"></script>
+<script src="../js/art.js"></script>
+<script src="../js/cast.js"></script>
+<script>
+(function () {
+  const A = OA.art;
+  const q = new URLSearchParams(location.search);
+  const only = q.get('ch');
+  const mode = q.get('mode') || 'all';
+  const zoom = +(q.get('z') || 0);
+  const exprs = q.get('ex') ? q.get('ex').split(',') : A.EXPR_LIST;
+  const skinQ = q.get('skin') || 'default';
+  const ids = only ? [only] : A.CAST_IDS;
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const rows = [];
+  for (const id of ids) {
+    const ch = A.cast[id];
+    const skins = Object.keys(ch.skins);
+    if (mode === 'all' || mode === 'face') rows.push({ k: 'face', id, items: exprs.map(e => A.portrait(id, skinQ, e)), sc: zoom || 2 });
+    if (mode === 'all' || mode === 'skin') rows.push({ k: 'skin', id, items: skins.map(s => A.portrait(id, s, 'smile')), sc: 3 });
+    if (mode === 'all' || mode === 'pose') {
+      for (const s of (mode === 'pose' ? skins : ['default'])) {
+        const items = [];
+        for (const p of ['idle', 'ready', 'windup', 'strike', 'follow', 'cast', 'sing', 'hurt', 'guard', 'victory', 'ko']) items.push(A.battle(id, s, p, 0));
+        rows.push({ k: 'pose', id, items, sc: zoom || 3 });
+      }
+    }
+    if (mode === 'all' || mode === 'chibi') {
+      for (const s of (mode === 'chibi' ? skins : ['default'])) {
+        const items = [];
+        for (const d of [0, 1, 2, 3]) for (let f = 0; f < 4; f++) items.push(A.chibi(id, s, d, f));
+        items.push(A.chibi(id, s, 0, 0, 'cheer'));
+        rows.push({ k: 'chibi', id, items, sc: zoom || 4 });
+      }
+    }
+  }
+  let W = 0, Hh = 10;
+  for (const r of rows) { let w = 10; for (const it of r.items) w += it.width * r.sc + 6; W = Math.max(W, w); Hh += Math.max(...r.items.map(i => i.height)) * r.sc + 10; }
+  cv.width = W; cv.height = Hh;
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#2a2142'; ctx.fillRect(0, 0, W, Hh);
+  let y = 10;
+  for (const r of rows) {
+    let x = 10;
+    const h = Math.max(...r.items.map(i => i.height)) * r.sc;
+    for (const it of r.items) {
+      ctx.fillStyle = '#3a2f5a'; ctx.fillRect(x, y, it.width * r.sc, h);
+      ctx.drawImage(it, x, y + h - it.height * r.sc, it.width * r.sc, it.height * r.sc);
+      x += it.width * r.sc + 6;
+    }
+    y += h + 10;
+  }
+  window.__done = true;
+})();
+</script>
+</body>
+</html>
