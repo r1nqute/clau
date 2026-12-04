@@ -1,0 +1,566 @@
+/* 떡상일지 — 화면. 규칙은 game.js, 숫자와 글은 data.js */
+(function () {
+  'use strict';
+  const D = window.TS_DATA, T = window.TS;
+  const KEY = 'tteoksang.save.v1';
+  const $ = (id) => document.getElementById(id);
+  const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // 캐릭터별 그림 정보: 카드 배경색, 얼굴 위치(그림 대비 비율), 세로/가로 비
+  const LOOK = {
+    hana: { c: '#ffc9d6', face: [0.37, 0.18], z: 2.2, ar: 1.439, up: ['와, 댓글 너무 많아! 하나씩 다 읽을게!', '오늘 진짜 행복하다. 고마워!'], down: ['괜찮아... 내일은 더 재밌게 해 볼게.', '조금 속상하지만, 다시 해 보자.'] },
+    rin: { c: '#cfc8dc', face: [0.51, 0.22], z: 1.8, ar: 1.871, up: ['봤지? 이게 실력이야.', '흠. 나쁘지 않네.'], down: ['...오늘은 손이 안 풀렸어.', '다음 판엔 안 져.'] },
+    yuna: { c: '#c4dcf2', face: [0.57, 0.155], z: 2.2, ar: 1.459, up: ['자료 조사한 보람이 있네요.', '설명이 잘 전달됐나 봐요.'], down: ['원인을 분석해 볼게요. 다음엔 다를 거예요.', '제가 놓친 게 있었네요.'] },
+    sora: { c: '#ffd9a8', face: [0.53, 0.135], z: 2.2, ar: 1.394, up: ['대박!! 오늘 치킨 시켜도 돼?!', '이 기세로 하나 더 찍자!'], down: ['배고파서 그래... 밥 먹고 다시 간다!', '으아, 다음엔 진짜 터뜨린다!'] }
+  };
+  const CAT_COLOR = { '토크': '#f5a524', '게임': '#12b5a6', '먹방': '#ff7a59', '일상': '#ff8fb1', '쇼츠': '#ff3355', '예능': '#ffd23f', '지식': '#3f7cff', '요리': '#8ac926', '음악': '#9b5cf6', '스포츠': '#00a6e0', '기획': '#3a3542' };
+
+  let S = null;          // 게임 상태 (game.js가 만든 그대로 저장)
+  let C = null;          // 캐릭터 만들기 중인 값
+  let cur = 'title';
+  let busy = false;
+  let sheetKind = null;
+  let modalResolve = null;
+  let shownSubs = 0;
+
+  // ── 작은 도구 ──
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function kn(n) {
+    n = Math.round(n); const a = Math.abs(n), sg = n < 0 ? '-' : '';
+    if (a < 1e4) return sg + a.toLocaleString('ko-KR');
+    if (a < 1e8) { const v = a / 1e4; return sg + (v < 100 ? (Math.floor(v * 10) / 10) : Math.floor(v).toLocaleString('ko-KR')) + '만'; }
+    return sg + (Math.floor(a / 1e7) / 10).toLocaleString('ko-KR') + '억';
+  }
+  const won = (n) => (n < 0 ? '-' : '') + '₩' + Math.abs(Math.round(n)).toLocaleString('ko-KR');
+  function wonS(n) {
+    const a = Math.abs(Math.round(n)), sg = n < 0 ? '-' : '';
+    if (a < 1e4) return sg + '₩' + a.toLocaleString('ko-KR');
+    if (a < 1e8) return sg + '₩' + (Math.floor(a / 1e3) / 10).toLocaleString('ko-KR') + '만';
+    return sg + '₩' + (Math.floor(a / 1e7) / 10).toLocaleString('ko-KR') + '억';
+  }
+  const icon = (n) => 'img/items/' + n + '.svg';
+  const charImg = (id) => 'img/chars/' + id + '.webp';
+  const roomImg = (t) => 'img/bg/room' + t + '.webp';
+  const charOf = (id) => D.CHARS.find((c) => c.id === id) || D.CHARS[0];
+  const statOf = (k) => D.STATS.find((x) => x.id === k);
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const sleep = (ms) => new Promise((r) => setTimeout(r, RM ? 0 : ms));
+  // 얼굴을 가운데 둔 원형 아바타 (box: 안쪽 지름 px)
+  function faceImg(id, box) {
+    const L = LOOK[id] || LOOK.hana, w = box * L.z, h = w * L.ar;
+    const x = box / 2 - L.face[0] * w, y = box / 2 - L.face[1] * h;
+    return '<img src="' + charImg(id) + '" alt="" style="position:absolute;max-width:none;width:' + w.toFixed(1) + 'px;height:' + h.toFixed(1) + 'px;left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px">';
+  }
+  const starSVG = (on) => '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L10 15l-5.3 2.8 1.1-5.9L1.4 7.8l6-.8z" fill="' + (on ? '#ffb703' : '#e2dee8') + '" stroke="#16141b" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+  const stars = (n) => '<span class="stars" aria-label="별 ' + n + '개">' + [1, 2, 3, 4, 5].map((i) => starSVG(i <= n)).join('') + '</span>';
+
+  // ── 저장 ──
+  function save() { if (!S) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 저장 불가 환경 */ } }
+  function loadSave() { try { const t = localStorage.getItem(KEY); const s = t ? JSON.parse(t) : null; return s && s.v === 1 && s.stats ? s : null; } catch (e) { return null; } }
+  function clearSave() { try { localStorage.removeItem(KEY); } catch (e) { /* 무시 */ } }
+
+  // ── 화면 전환 ──
+  function show(id) {
+    ['title', 'create', 'lobby', 'end'].forEach((k) => { $(k).hidden = k !== id; });
+    cur = id;
+    $('backdrop').style.backgroundImage = 'url(' + (id === 'lobby' && S ? roomImg(S.gear.room) : 'img/key.webp') + ')';
+  }
+  // 로비 아래쪽 한 줄 소식
+  function tick(html) {
+    const el = $('ticker'); el.innerHTML = html;
+    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  }
+  const toast = (t) => tick(esc(t));
+
+  // ── 타이틀 ──
+  function showTitle() {
+    const sv = loadSave(), b = $('cont');
+    if (sv && (!sv.over || sv.endless)) {
+      b.hidden = false;
+      b.innerHTML = '이어하기 <small>' + esc(sv.channel) + ' · ' + sv.day + '일차 · 구독자 ' + kn(sv.subs) + '</small>';
+    } else if (sv && sv.over) {
+      b.hidden = false; b.innerHTML = '지난 채널 결산 보기 <small>' + esc(sv.channel) + '</small>';
+    } else b.hidden = true;
+    closeSheet(); $('modal').hidden = true;
+    show('title');
+  }
+
+  // ── 캐릭터 만들기 ──
+  function startCreate() {
+    const c = D.CHARS[0];
+    C = { step: 1, char: c.id, name: c.name, channel: c.name + 'TV', touched: false, rerolls: T.TUNE.rerolls, pool: T.rollPool(), trait: T.rollTrait(), alloc: {}, rolled: true };
+    T.STAT_IDS.forEach((k) => { C.alloc[k] = 0; });
+    show('create'); renderCreate();
+  }
+  const spent = () => T.STAT_IDS.reduce((a, k) => a + C.alloc[k], 0);
+  const allocCap = () => T.TUNE.startCap - T.TUNE.statBase;
+  function dieSVG(n) {
+    const P = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], 6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]] };
+    return '<svg class="die' + (C && C.rolled && !RM ? ' roll' : '') + '" viewBox="0 0 100 100" role="img" aria-label="주사위 ' + n + '"><rect x="4" y="4" width="92" height="92" rx="20" fill="#fff" stroke="#16141b" stroke-width="5"/>' +
+      P[n].map((p) => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="' + (n === 1 ? '#ff3355' : '#16141b') + '"/>').join('') + '</svg>';
+  }
+  function previewState() {
+    return T.newGame({ name: C.name, channel: C.channel, char: C.char, trait: C.trait, alloc: C.alloc }, () => 0.5);
+  }
+  function renderCreate() {
+    const el = $('create');
+    if (C.step === 1) {
+      el.innerHTML = '<h1 class="ch">누구로 방송할까?</h1><p class="cs">캐릭터는 말투와 그림만 다르다. 능력치는 다음 단계에서 주사위로 정한다.</p>' +
+        '<div class="picks">' + D.CHARS.map((c) => '<button class="pick" style="--c:' + LOOK[c.id].c + '" data-act="pick" data-arg="' + c.id + '" aria-pressed="' + (C.char === c.id) + '"><img src="' + charImg(c.id) + '" alt=""><span class="nm"><b>' + esc(c.name) + '</b><span>' + esc(c.tag) + '</span></span></button>').join('') + '</div>' +
+        '<div class="fields"><label>방송인 이름<input id="f-name" maxlength="10" autocomplete="off" value="' + esc(C.name) + '"></label><label>채널 이름<input id="f-chan" maxlength="16" autocomplete="off" value="' + esc(C.channel) + '"></label></div>' +
+        '<div class="row2"><button class="btn" data-act="title">처음으로</button><button class="btn red" data-act="step" data-arg="2">다음</button></div>';
+      return;
+    }
+    const left = C.pool.total - spent(), tr = T.traitOf(C.trait), mod = tr.mod || {};
+    const ps = previewState();
+    const reco = D.CONTENT.filter((c) => !T.lacks(ps, c).length)
+      .map((c) => ({ c: c, v: T.quality(ps, c) * c.appeal })).sort((a, b) => b.v - a.v).slice(0, 3)
+      .map((o) => esc(o.c.name) + ' ' + '★'.repeat(T.stars(ps, o.c))).join(' · ');
+    el.innerHTML = '<h1 class="ch">능력치 굴리기</h1><p class="cs">기본 3에 주사위 포인트를 나눠 준다. 시작할 땐 한 스탯 ' + T.TUNE.startCap + '까지.</p>' +
+      '<div class="dice">' + C.pool.dice.map(dieSVG).join('') + '<span class="eq">+ ' + T.TUNE.poolBase + ' =</span><span class="tot">' + C.pool.total + '</span></div>' +
+      '<div class="trait"><b>특성 · ' + esc(tr.name) + '</b><span>' + esc(tr.desc) + '</span></div>' +
+      '<div class="row2" style="margin-bottom:12px"><button class="btn" data-act="reroll"' + (C.rerolls ? '' : ' disabled') + '>다시 굴리기 (' + C.rerolls + ')</button><button class="btn" data-act="autoalloc">알아서 분배</button></div>' +
+      '<div class="left"><span>남은 포인트</span><span class="num">' + left + '</span></div>' +
+      '<div class="alloc">' + D.STATS.map((st) => {
+        const v = T.TUNE.statBase + C.alloc[st.id] + (mod[st.id] || 0);
+        return '<div class="arow" style="--sc:' + st.color + '"><span class="sn">' + st.name + '</span><span class="sb"><i style="width:' + Math.max(0, Math.min(100, v / 16 * 100)) + '%"></i></span>' +
+          '<button class="pm" data-act="am" data-arg="' + st.id + '" aria-label="' + st.name + ' 빼기"' + (C.alloc[st.id] > 0 ? '' : ' disabled') + '>−</button><span class="sv">' + v + '</span>' +
+          '<button class="pm" data-act="ap" data-arg="' + st.id + '" aria-label="' + st.name + ' 더하기"' + (left > 0 && C.alloc[st.id] < allocCap() ? '' : ' disabled') + '>+</button></div>';
+      }).join('') + '</div>' +
+      '<p class="reco">지금 능력치로 잘 맞는 콘텐츠: ' + (reco || '아직 없음') + '</p>' +
+      '<div class="row2"><button class="btn" data-act="step" data-arg="1">이전</button><button class="btn red" data-act="start"' + (left === 0 ? '' : ' disabled') + '>' + (left === 0 ? '채널 개설' : left + '포인트 남음') + '</button></div>';
+    C.rolled = false;
+  }
+  function autoAlloc() {
+    T.STAT_IDS.forEach((k) => { C.alloc[k] = 0; });
+    let left = C.pool.total; const cap = allocCap();
+    const order = T.STAT_IDS.slice().sort(() => Math.random() - 0.5);
+    // 둘은 굵게, 나머지는 고르게
+    [order[0], order[1]].forEach((k) => { const a = Math.min(cap, Math.ceil(left * 0.33)); C.alloc[k] += a; left -= a; });
+    let i = 0; while (left > 0 && i < 500) { const k = order[i % 6]; if (C.alloc[k] < cap) { C.alloc[k]++; left--; } i++; }
+  }
+
+  // ── 로비 ──
+  function enterLobby() {
+    show('lobby'); closeSheet();
+    shownSubs = S.subs;
+    $('char').src = charImg(S.char); $('char').alt = S.name;
+    render(); setMood(S.mood || 'base');
+    if (S.over && !S.endless) { showEnd(); return; }
+    say(S.day === 1 ? '채널 개설! 첫 방송 가 볼까?' : pick(charOf(S.char).lines));
+    tick(S.day === 1 ? '<b>1일차</b> 방송하기를 누르고 첫 콘텐츠를 골라 보자. 별이 많을수록 잘 뽑힌다.' : '<b>' + S.day + '일차</b> 이어서 방송한다. 구독자 ' + kn(S.subs) + '명');
+  }
+  function setBar(id, f) { $(id).style.width = Math.max(0, Math.min(100, f * 100)) + '%'; }
+  function render() {
+    if (!S) return;
+    $('day').textContent = S.day;
+    $('dayof').textContent = S.endless ? '· 연장' : '/ ' + S.days;
+    $('trend').textContent = '#' + S.trend + ' 유행 · ' + (7 - ((S.day - 1) % 7)) + '일';
+    $('chan').textContent = S.channel;
+    if ($('ava').dataset.c !== S.char) { $('ava').dataset.c = S.char; $('ava').style.setProperty('--c', LOOK[S.char].c); $('ava').innerHTML = faceImg(S.char, 48); }
+    countSubs(S.subs);
+    const h = S.hist, dd = h.length > 1 ? h[h.length - 1] - h[h.length - 2] : 0, de = $('delta');
+    de.textContent = h.length > 1 ? '어제 ' + (dd >= 0 ? '▲' : '▼') + kn(Math.abs(dd)) : '';
+    de.className = 'delta ' + (dd > 0 ? 'p' : dd < 0 ? 'm' : '');
+    $('money').textContent = won(S.money);
+    $('buffs').innerHTML = S.buffs.map((b) => '<span class="buff' + (b.mult < 1 ? ' bad' : '') + '">' + esc(b.label) + ' ×' + b.mult + ' · ' + b.uses + '편</span>').join('') +
+      (S.monetized ? '' : '<span class="buff">수익 창출까지 ' + kn(Math.max(0, 1000 - S.subs)) + '명</span>');
+    const me = T.maxEnergy(S);
+    setBar('g-en', S.energy / me); $('t-en').textContent = S.energy + '/' + me; $('b-en').classList.toggle('low', S.energy < me * 0.25);
+    setBar('g-mt', S.mental / 100); $('t-mt').textContent = S.mental; $('b-mt').classList.toggle('low', S.mental < 30);
+    const need = T.need(S.level); setBar('g-xp', S.exp / need); $('t-lv').textContent = 'Lv.' + S.level; $('t-xp').textContent = S.exp + '/' + need;
+    $('pts').hidden = !S.points; $('pts').textContent = S.points;
+    const room = roomImg(S.gear.room);
+    if ($('room').getAttribute('src') !== room) { $('room').src = room; $('backdrop').style.backgroundImage = 'url(' + room + ')'; }
+    document.querySelector('[data-act=outing]').disabled = S.money < 30000;
+    document.querySelector('[data-act=job]').disabled = S.energy < 22;
+  }
+  let countRaf = 0;
+  function countSubs(to) {
+    const el = $('subs'), from = shownSubs; shownSubs = to;
+    cancelAnimationFrame(countRaf);
+    if (RM || from === to) { el.textContent = kn(to); return; }
+    const t0 = performance.now(), dur = 700;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = kn(from + (to - from) * e); if (k < 1) countRaf = requestAnimationFrame(step); };
+    countRaf = requestAnimationFrame(step);
+  }
+  function sparkle(x, y, s, d, c) { return '<svg class="sp" style="left:' + x + '%;top:' + y + '%;width:' + s + 'px;height:' + s + 'px;animation-delay:' + d + 's" viewBox="0 0 20 20"><path d="M10 0C11 7 13 9 20 10C13 11 11 13 10 20C9 13 7 11 0 10C7 9 9 7 10 0Z" fill="' + c + '" stroke="#16141b" stroke-width="1"/></svg>'; }
+  function setMood(m) {
+    const box = $('charbox'); box.classList.remove('up', 'down'); void box.offsetWidth;
+    if (m === 'up' || m === 'down') box.classList.add(m);
+    $('fx').innerHTML = m === 'up' ? sparkle(8, 10, 26, 0, '#ffd23f') + sparkle(78, 6, 20, 0.5, '#fff') + sparkle(86, 30, 28, 0.9, '#ffd23f') + sparkle(2, 34, 18, 1.2, '#fff') + sparkle(60, -2, 16, 0.3, '#ff8fb1')
+      : m === 'down' ? '<svg class="gl" style="left:28%;top:-4%;width:44%;height:14%" viewBox="0 0 100 40"><path d="M15 2q6 8 0 16t0 16M40 0q6 8 0 16t0 16M65 2q6 8 0 16t0 16M88 4q6 8 0 16t0 16" stroke="#8fb0ff" stroke-width="4" fill="none" stroke-linecap="round"/></svg><svg style="left:68%;top:12%;width:22px;height:30px" viewBox="0 0 20 28"><path d="M10 1C14 10 18 14 18 19a8 8 0 0 1-16 0C2 14 6 10 10 1Z" fill="#bcd5ff" stroke="#16141b" stroke-width="1.5"/></svg>' : '';
+  }
+  let bubbleT = null;
+  function say(text, ms) {
+    const b = $('bubble'); b.textContent = text; b.hidden = false;
+    b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+    clearTimeout(bubbleT); bubbleT = setTimeout(() => { b.hidden = true; }, ms || 3400);
+  }
+  function poke() {
+    if (!S) return;
+    const L = LOOK[S.char], lines = charOf(S.char).lines.slice();
+    if (S.points) lines.push('스탯 포인트 ' + S.points + '개 남았어. 찍어 줘!');
+    if (S.energy < T.maxEnergy(S) * 0.25) lines.push('피곤해... 오늘은 좀 쉬고 싶어.');
+    if (S.mental < 30) lines.push('댓글 보기가 좀 무섭다...');
+    lines.push('요즘 #' + S.trend + ' 쪽이 잘 된대.');
+    if (S.mood === 'up') lines.push(pick(L.up)); if (S.mood === 'down') lines.push(pick(L.down));
+    say(pick(lines));
+    const ch = $('char'); ch.style.animation = 'none'; void ch.offsetWidth; ch.style.animation = RM ? '' : 'hop .45s ease-out';
+  }
+
+  // ── 시트 ──
+  function openSheet(kind) { sheetKind = kind; renderSheet(); $('sheet').hidden = false; $('sheet-b').scrollTop = 0; const x = $('sheet').querySelector('.sh .ib'); x && x.focus({ preventScroll: true }); }
+  function closeSheet() { $('sheet').hidden = true; sheetKind = null; }
+  function renderSheet() {
+    if (!sheetKind || !S) return;
+    const H = $('sheet-h'), M = $('sheet-meta'), B = $('sheet-b');
+    if (sheetKind === 'make') {
+      H.textContent = '오늘 뭐 찍지?'; M.textContent = '컨디션 ' + S.energy + '/' + T.maxEnergy(S);
+      const rows = D.CONTENT.map((c) => ({ c: c, k: T.canMake(S, c) })).sort((a, b) => (a.k.locked ? 1 : 0) - (b.k.locked ? 1 : 0));
+      B.innerHTML = rows.map((o) => {
+        const c = o.c, k = o.k, fat = T.fatigue(S, c), st = Object.keys(c.w).sort((a, b) => c.w[b] - c.w[a]).map((x) => statOf(x).name).join('·');
+        let d = (k.locked ? '' : stars(T.stars(S, c))) + '<span>' + st + '</span>';
+        if (c.price) d += '<span class="need">제작비 ' + wonS(c.price) + '</span>';
+        if (fat < 1) d += '<span class="tag fat">식상함 −' + Math.round((1 - fat) * 100) + '%</span>';
+        if (!k.ok) d += '<span class="lock">' + esc(k.why) + '</span>';
+        return '<button class="crow" data-act="make" data-arg="' + c.id + '"' + (k.ok ? '' : ' disabled') + '><img class="ci" src="' + icon(c.icon) + '" alt=""><span class="cn">' + esc(c.name) +
+          '<span class="tag">' + c.cat + '</span>' + (c.live ? '<span class="tag live">라이브</span>' : '') + (S.trend === c.cat ? '<span class="tag tr">유행</span>' : '') +
+          '</span><span class="cost">−' + T.costOf(S, c) + '<small>컨디션</small></span><span class="cd">' + d + '</span></button>';
+      }).join('');
+    } else if (sheetKind === 'stats') {
+      H.textContent = esc(S.name) + '의 능력치'; M.textContent = 'Lv.' + S.level;
+      const tr = T.traitOf(S.trait), nxt = D.CONTENT.filter((c) => T.lacks(S, c).length).slice(0, 3);
+      B.innerHTML = '<div class="lv"><span class="num">Lv.' + S.level + '</span><div class="bar xp"><i style="width:' + Math.min(100, S.exp / T.need(S.level) * 100) + '%"></i></div><span>' + S.exp + '/' + T.need(S.level) + '</span></div>' +
+        '<div id="alloc-zone">' + allocZone() + '</div>' +
+        '<div class="box"><h3>특성 · ' + esc(tr.name) + '</h3><p>' + esc(tr.desc) + '</p></div>' +
+        (nxt.length ? '<div class="box"><h3>아직 잠긴 콘텐츠</h3><p>' + nxt.map((c) => esc(c.name) + ' — ' + esc(T.lacks(S, c).join(', '))).join('<br>') + '</p></div>' : '');
+    } else if (sheetKind === 'shop') {
+      H.textContent = '장비 상점'; M.textContent = won(S.money);
+      B.innerHTML = Object.keys(D.GEAR).map((slot) => {
+        const g = D.GEAR[slot], lv = S.gear[slot], now = g.tiers[lv], nx = T.gearNext(S, slot);
+        const btn = nx ? '<button class="btn red" data-act="buy" data-arg="' + slot + '"' + (S.money >= nx.price ? '' : ' disabled') + '>' + wonS(nx.price) + '</button>' : '<button class="btn" disabled>최고 등급</button>';
+        return '<div class="grow"><img src="' + icon(g.icon) + '" alt=""><span class="gn">' + g.name + ' · ' + esc(now.name) + '</span>' + btn + '<span class="gt">' + (nx ? '다음: ' + esc(nx.name) + ' — ' + gearEffect(slot, lv + 1) : '더 좋은 건 없다.') + '</span></div>';
+      }).join('') + '<p class="cs" style="margin:4px 2px 0">장비는 하루를 쓰지 않는다. 작업실을 넓히면 방 배경도 바뀐다.</p>';
+    } else if (sheetKind === 'log') {
+      H.textContent = '채널 기록'; M.textContent = '영상 ' + S.videos + '편';
+      B.innerHTML = '<div class="fig" id="logfig"><span class="lab">구독자 추이 <b>' + kn(S.subs) + '</b></span><svg aria-label="날짜별 구독자 그래프"></svg></div>' +
+        (S.best ? '<div class="box"><h3>최고 조회수</h3><p>「' + esc(S.best.title) + '」 ' + kn(S.best.views) + '회 · ' + S.best.day + '일차</p></div>' : '') +
+        '<ul class="logl">' + S.log.slice(0, 40).map((l) => '<li><span class="d">' + l.day + '일</span><span class="' + (l.tone === 'up' ? 'up' : l.tone === 'down' ? 'down' : '') + '">' + esc(l.text) + '</span></li>').join('') + '</ul>';
+      chart($('logfig'), S.hist.concat([S.subs]));
+    } else if (sheetKind === 'menu') {
+      H.textContent = '메뉴'; M.textContent = '';
+      B.innerHTML = '<div class="box"><h3>규칙 한눈에</h3><p>하루에 하나: 방송하기, 휴식, 외출, 알바. 상점과 스탯 찍기는 하루를 쓰지 않는다.<br>콘텐츠마다 쓰는 스탯이 다르고, 별이 많을수록 잘 뽑힌다.<br>이번 주 유행 분야는 조회수가 크게 뛴다. 7일마다 바뀐다.<br>같은 콘텐츠만 하면 시청자가 질린다.<br>사건 선택지는 d20 + 스탯÷2가 목표 이상이면 성공. 20은 대성공, 1은 대실패.<br>구독자 1,000명부터 광고 수익이 들어온다. 멘탈이 0이 되면 강제로 쉰다.</p></div>' +
+        '<button class="btn wide" data-act="totitle">저장하고 타이틀로</button>' +
+        '<button class="btn wide" data-act="wipe" id="wipe">이 채널 지우고 새로 시작</button>' +
+        '<div class="box"><h3>만든 재료</h3><p>배경·캐릭터 그림: AI Horde 커뮤니티 GPU에서 Nova Anime XL로 생성<br>소품 아이콘: Kenney Generic Items (CC0)<br>글꼴: Black Han Sans, IBM Plex Sans KR (OFL)</p></div>';
+    }
+  }
+  function gearEffect(slot, lv) {
+    if (slot === 'room') return '모든 콘텐츠 품질 +' + Math.round((D.ROOM_BONUS[lv] - D.ROOM_BONUS[lv - 1]) * 100) + '%, 휴식 회복 ×' + D.ROOM_REST[lv] + ', 최대 컨디션 +8';
+    if (slot === 'staff') return '컨디션 소모 ×' + D.STAFF_COST[lv] + ', 품질 +' + Math.round((D.STAFF_Q[lv] - D.STAFF_Q[lv - 1]) * 100) + '%';
+    const cats = [...new Set(D.CONTENT.filter((c) => c.gear === slot).map((c) => c.cat))].join('·');
+    return cats + ' 콘텐츠 품질 +' + Math.round((D.GEAR_BONUS[lv] - D.GEAR_BONUS[lv - 1]) * 100) + '%';
+  }
+  function allocZone() {
+    return '<div class="left"><span>남은 포인트</span><span class="num">' + S.points + '</span></div><div class="alloc">' + D.STATS.map((st) => {
+      const v = S.stats[st.id];
+      return '<div class="srow" style="--sc:' + st.color + '"><span class="sn">' + st.name + '</span><span class="bar" style="--c:' + st.color + '"><i style="width:' + Math.min(100, v / 50 * 100) + '%"></i></span><span class="sv">' + v + '</span>' +
+        '<button class="pm" data-act="plus" data-arg="' + st.id + '" aria-label="' + st.name + ' 올리기"' + (S.points > 0 ? '' : ' disabled') + '>+</button><p>' + esc(st.desc) + '</p></div>';
+    }).join('') + '</div>';
+  }
+  function refreshAlloc() {
+    document.querySelectorAll('#alloc-zone').forEach((z) => { z.innerHTML = allocZone(); });
+    const done = document.getElementById('lvdone'); if (done) done.textContent = S.points ? '나중에 찍기' : '다 찍었다';
+    render(); save();
+  }
+  function chart(fig, hist) {
+    const svg = fig.querySelector('svg');
+    const draw = () => {
+      const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+      const n = hist.length, max = Math.max(10, ...hist) * 1.12;
+      const x = (i) => 10 + (W - 20) * (n > 1 ? i / (n - 1) : 0), y = (v) => H - 10 - (H - 46) * v / max;
+      const pts = hist.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      svg.innerHTML = '<line x1="10" x2="' + (W - 10) + '" y1="' + (H - 10) + '" y2="' + (H - 10) + '" stroke="#dedae4" stroke-width="2"/>' +
+        '<polygon points="' + x(0) + ',' + (H - 10) + ' ' + pts + ' ' + x(n - 1) + ',' + (H - 10) + '" fill="#ff335522"/>' +
+        '<polyline points="' + pts + '" fill="none" stroke="#ff3355" stroke-width="2.5" stroke-linejoin="round"/>' +
+        '<circle cx="' + x(n - 1) + '" cy="' + y(hist[n - 1]) + '" r="5" fill="#ff3355" stroke="#16141b" stroke-width="2"/>';
+    };
+    draw();
+    if (window.ResizeObserver) { const chartRO = new ResizeObserver(draw); chartRO.observe(svg); }
+  }
+
+  // ── 모달 ──
+  function openModal(html) {
+    $('modal-in').innerHTML = html; $('modal').hidden = false; $('modal').scrollTop = 0;
+    const b = $('modal-in').querySelector('button:not(:disabled)'); b && b.focus({ preventScroll: true });
+  }
+  function closeModal() { $('modal').hidden = true; $('modal-in').innerHTML = ''; }
+  const waitModal = () => new Promise((r) => { modalResolve = r; });
+  function fxLines(lines) {
+    if (!lines || !lines.length) return '';
+    return '<div class="fxl">' + lines.map((l) => '<span class="' + (l.v > 0 ? 'p' : l.v < 0 ? 'm' : '') + '">' + esc(l.label) + ' <b>' + esc(l.text) + '</b></span>').join('') + '</div>';
+  }
+  const band = (tone, ic, title, who) => '<div class="band ' + (tone || '') + '"><span class="ic"><img src="' + icon(ic) + '" alt=""></span><div><h2>' + esc(title) + '</h2>' + (who ? '<div class="who">' + esc(who) + '</div>' : '') + '</div></div>';
+
+  async function showUpload(rec) {
+    const c = T.CONTENT_BY[rec.cid];
+    const dur = rec.live ? '다시보기 ' + (1 + rec.cost % 3) + ':' + String(10 + rec.views % 50).padStart(2, '0') + ':' + String(rec.views % 60).padStart(2, '0') : (c.id === 'shorts' ? '0:' + (20 + rec.views % 40) : (6 + rec.cost % 14) + ':' + String(rec.views % 60).padStart(2, '0'));
+    const notes = [];
+    if (rec.trend) notes.push('유행 분야 보너스');
+    if (rec.buff && rec.buff !== 1) notes.push('효과 ×' + Math.round(rec.buff * 100) / 100);
+    if (rec.fatigue) notes.push('식상함 −' + rec.fatigue + '%');
+    if (rec.viral) notes.push('알고리즘이 이 영상을 밀어 줬다');
+    if (rec.flop) notes.push('추천에 거의 안 걸렸다');
+    const html = '<div class="thumb' + (rec.flop ? ' flop' : '') + '" style="--tc:' + (CAT_COLOR[c.cat] || '#888') + '">' +
+      '<img class="tc" src="' + charImg(S.char) + '" alt=""><img class="ti" src="' + icon(c.icon) + '" alt=""><span class="tt">' + esc(rec.thumb) + '</span>' +
+      '<span class="dur">' + dur + '</span>' +
+      (rec.viral ? '<span class="stamp up">떡상</span>' : rec.flop ? '<span class="stamp down">떡락</span>' : '') + '</div>' +
+      '<div class="mb"><div><div class="vt">' + esc(rec.title) + '</div><div class="vm">' + esc(S.channel) + ' · 조회수 <b id="vc">0</b>회 · 좋아요 ' + kn(rec.likes) + '</div></div>' +
+      '<div class="kpis"><div class="kpi ' + (rec.gained > 0 ? 'p' : '') + '"><small>구독자</small><b>+' + kn(rec.gained) + '</b></div>' +
+      '<div class="kpi"><small>' + (rec.dono ? '광고+후원' : '수익') + '</small><b>' + (S.monetized || rec.dono ? wonS(rec.money) : '—') + '</b></div>' +
+      '<div class="kpi"><small>완성도</small><b>' + rec.stars + '/5</b></div><div class="kpi"><small>경험치</small><b>+' + rec.exp + '</b></div></div>' +
+      (notes.length ? '<p class="quote">' + notes.map(esc).join(' · ') + (S.monetized ? '' : ' · 광고 수익은 구독자 1,000명부터') + '</p>' : (S.monetized ? '' : '<p class="quote">광고 수익은 구독자 1,000명부터</p>')) +
+      '<ul class="cmts">' + rec.comments.map((m) => '<li class="cmt"><span class="av" style="background:' + avColor(m.nick) + '">' + esc(m.nick.charAt(0)) + '</span><div><b>' + esc(m.nick) + '</b><p>' + esc(m.text) + '</p><small>좋아요 ' + kn(m.likes) + '</small></div></li>').join('') + '</ul>' +
+      '<button class="btn ink wide" data-act="mok">확인</button></div>';
+    openModal(html);
+    countUp($('vc'), rec.views, 900);
+    await waitModal(); closeModal();
+  }
+  function avColor(nick) { let h = 0; for (let i = 0; i < nick.length; i++) h = (h * 31 + nick.charCodeAt(i)) >>> 0; return ['#ff7a59', '#3f7cff', '#f5a524', '#12b5a6', '#9b5cf6', '#ff5d8f', '#5b5663'][h % 7]; }
+  function countUp(el, to, dur) {
+    if (!el) return; if (RM) { el.textContent = to.toLocaleString('ko-KR'); return; }
+    const t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e).toLocaleString('ko-KR'); if (k < 1 && el.isConnected) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+
+  function d20SVG(n, spin) {
+    return '<svg class="d20' + (spin && !RM ? ' spin' : '') + '" viewBox="0 0 100 100" role="img" aria-label="20면체 주사위 ' + n + '"><polygon points="50,3 92,27 92,73 50,97 8,73 8,27" fill="#fff" stroke="#16141b" stroke-width="4" stroke-linejoin="round"/>' +
+      '<polygon points="50,24 77,70 23,70" fill="#ffd23f" stroke="#16141b" stroke-width="3" stroke-linejoin="round"/><path d="M50 3L50 24M92 27L77 70M8 27L23 70M50 97L23 70M50 97L77 70M92 73L77 70M8 73L23 70M92 27L50 24M8 27L50 24" stroke="#16141b" stroke-width="2.5" fill="none"/>' +
+      '<text x="50" y="61" text-anchor="middle" font-family="Black Han Sans, sans-serif" font-size="21" fill="#16141b" id="d20n">' + n + '</text></svg>';
+  }
+  async function showEvent(ev) {
+    const head = band(ev.tone, ev.icon, ev.title, ev.who);
+    if (!ev.choices) {
+      const res = T.resolve(S, ev, 0);
+      openModal(band(res.tone, ev.icon, ev.title, ev.who) + '<div class="mb"><p>' + esc(ev.text) + '</p>' + fxLines(res.lines) + '<button class="btn ink wide" data-act="mok">확인</button></div>');
+      setMood(S.mood); render();
+      await waitModal(); closeModal(); return res;
+    }
+    openModal(head + '<div class="mb"><p>' + esc(ev.text) + '</p><div class="choices">' + ev.choices.map((c, i) => {
+      const poor = c.cost && S.money < c.cost;
+      let sub;
+      if (c.check) { const ch = T.chance(S, c.check), st = statOf(c.check.stat); sub = '<i style="--sc:' + st.color + '"></i>' + st.name + ' 판정 · 성공 ' + Math.round(ch.p * 100) + '%'; }
+      else if (c.coin) sub = '운에 맡긴다 · ' + Math.round(c.coin * 100) + '%';
+      else sub = '바로 결정';
+      if (c.cost) sub += ' · ' + won(c.cost) + (poor ? ' (돈이 모자라다)' : '');
+      return '<button class="choice" data-act="mok" data-arg="' + i + '"' + (poor ? ' disabled' : '') + '><b>' + esc(c.label) + '</b><small>' + sub + '</small></button>';
+    }).join('') + '</div></div>');
+    const idx = +(await waitModal());
+    const ch = ev.choices[idx], res = T.resolve(S, ev, idx);
+    let roll = '';
+    if (res.dice) {
+      const d = res.dice, st = statOf(d.stat);
+      roll = '<div class="roll">' + d20SVG(RM ? d.d : '?', true) + '<div><div class="calc">주사위 ' + d.d + ' + ' + st.name + ' 보너스 ' + d.mod + ' = ' + d.total + ' · 목표 ' + d.dc + '</div>' +
+        '<div class="res ' + (res.ok ? 'ok' : 'no') + '">' + (res.ok ? '성공' : '실패') + (res.crit === 'crit' ? '<span class="crit">대성공 효과 ×1.5</span>' : res.crit === 'fumble' ? '<span class="crit">대실패 효과 ×1.5</span>' : '') + '</div></div></div>';
+    }
+    openModal(band(res.tone, ev.icon, ev.title, ev.who) + '<div class="mb"><p class="who">선택: ' + esc(ch.label) + '</p>' + roll +
+      '<div id="evres"' + (res.dice && !RM ? ' style="visibility:hidden"' : '') + '><p>' + esc(res.text || '') + '</p>' + (res.lines.length ? '<div style="height:10px"></div>' + fxLines(res.lines) : '') + '</div>' +
+      '<button class="btn ink wide" data-act="mok">확인</button></div>');
+    if (res.dice && !RM) {
+      const n = $('d20n'), calc = document.querySelector('.roll .calc'), rr = document.querySelector('.roll .res');
+      calc.style.visibility = 'hidden'; rr.style.visibility = 'hidden';
+      for (let i = 0; i < 9; i++) { n.textContent = 1 + Math.floor(Math.random() * 20); await sleep(85); }
+      n.textContent = res.dice.d; calc.style.visibility = ''; rr.style.visibility = '';
+      const r2 = $('evres'); if (r2) r2.style.visibility = '';
+    }
+    setMood(S.mood); render();
+    await waitModal(); closeModal();
+    return res;
+  }
+
+  function plaqueSVG(kind) {
+    const G = { silver: ['#f4f6fa', '#aab3c0', '#6f7988'], gold: ['#fff4c2', '#e8b93a', '#a8740e'], diamond: ['#f2fbff', '#a9e0ff', '#5aa9d6'] }[kind] || ['#fff', '#ccc', '#999'];
+    const mark = kind === 'diamond'
+      ? '<path d="M75 40l30 28-30 40-30-40z" fill="#ffffffaa" stroke="#16141b" stroke-width="3" stroke-linejoin="round"/><path d="M45 68h60M60 54l15 54 15-54" stroke="#16141b" stroke-width="2" fill="none"/>'
+      : '<circle cx="75" cy="76" r="34" fill="#ffffff55" stroke="#16141b" stroke-width="4"/><path d="M65 58l28 18-28 18z" fill="#16141b"/>';
+    return '<svg class="plaque" viewBox="0 0 150 190" role="img" aria-label="' + kind + ' 상패"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + G[0] + '"/><stop offset=".5" stop-color="' + G[1] + '"/><stop offset="1" stop-color="' + G[2] + '"/></linearGradient></defs>' +
+      '<rect x="3" y="3" width="144" height="184" rx="12" fill="#16141b"/><rect x="12" y="12" width="126" height="166" rx="7" fill="url(#pg)"/><path d="M12 60L60 12h28L12 88z" fill="#ffffff55"/>' + mark +
+      '<rect x="26" y="134" width="98" height="28" rx="4" fill="#16141b"/><text x="75" y="153" text-anchor="middle" fill="#fff" font-size="12" font-family="IBM Plex Sans KR, sans-serif">' + esc(S.channel).slice(0, 14) + '</text></svg>';
+  }
+  function medalSVG(n) {
+    return '<svg class="medal" viewBox="0 0 120 120" role="img" aria-label="구독자 ' + kn(n) + '명 달성"><path d="M38 70L24 116l20-8 12 14 10-40zM82 70l14 46-20-8-12 14-10-40z" fill="#ff3355" stroke="#16141b" stroke-width="3" stroke-linejoin="round"/>' +
+      '<circle cx="60" cy="50" r="42" fill="#ffd23f" stroke="#16141b" stroke-width="4"/><circle cx="60" cy="50" r="32" fill="none" stroke="#16141b" stroke-width="2" stroke-dasharray="4 5"/>' +
+      '<text x="60" y="60" text-anchor="middle" font-family="Black Han Sans, sans-serif" font-size="' + (kn(n).length > 3 ? 24 : 30) + '" fill="#16141b">' + kn(n) + '</text></svg>';
+  }
+  async function showMilestone(m) {
+    say(pick(LOOK[S.char].up), 4000); setMood('up');
+    openModal('<div class="mb" style="text-align:center;justify-items:center">' + (m.award ? plaqueSVG(m.award) : medalSVG(m.subs)) + '<h2>' + esc(m.title) + '</h2><p>' + esc(m.text) + '</p>' +
+      '<div class="fxl" style="justify-content:center"><span class="p">스탯 포인트 <b>+' + m.points + '</b></span><span class="p">멘탈 <b>+' + m.mental + '</b></span>' + (m.monetize ? '<span class="p">광고 수익 <b>시작</b></span>' : '') + '</div>' +
+      '<button class="btn red wide" data-act="mok">좋았어</button></div>');
+    await waitModal(); closeModal();
+  }
+  async function showLevelUp(n) {
+    openModal('<div class="band up"><span class="ic"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path d="M20 5l14 16h-8v14H14V21H6z" fill="#ff3355" stroke="#16141b" stroke-width="2.5" stroke-linejoin="round"/></svg></span><div><h2>레벨 업! Lv.' + S.level + '</h2><div class="who">스탯 포인트 +' + n * T.TUNE.pointsPerLevel + '. 지금 찍어도 되고, 나중에 스탯 메뉴에서 찍어도 된다.</div></div></div>' +
+      '<div class="mb"><div id="alloc-zone">' + allocZone() + '</div><button class="btn ink wide" data-act="mok" id="lvdone">' + (S.points ? '나중에 찍기' : '다 찍었다') + '</button></div>');
+    await waitModal(); closeModal();
+  }
+  async function showBreakdown(br) {
+    setMood('down');
+    openModal(band('down', 'hourglass', '멘탈 붕괴', null) + '<div class="mb"><p>모든 게 버거워서 이틀 동안 방송을 쉬었다. 기다려 준 사람도 있었지만, 떠난 사람도 있었다.</p>' +
+      fxLines([{ label: '구독자', v: -1, text: '-' + br.lost.toLocaleString('ko-KR') }, { label: '멘탈', v: 1, text: '45로 회복' }]) + '<button class="btn ink wide" data-act="mok">다시 해 보자</button></div>');
+    await waitModal(); closeModal();
+  }
+  function dayStrip(d, note) {
+    const h = S.hist, net = h.length > 1 ? h[h.length - 1] - h[h.length - 2] : d.delta;
+    let t = '<b>' + d.day + '일차</b> ' + (note ? esc(note) + ' · ' : '') + '구독자 <span class="' + (net >= 0 ? 'up' : 'dn') + '">' + (net >= 0 ? '▲' : '▼') + kn(Math.abs(net)) + '</span>';
+    const parts = [];
+    if (d.tailSubs) parts.push('지난 영상 +' + kn(d.tailSubs));
+    if (d.churn) parts.push('이탈 −' + kn(d.churn));
+    if (d.tailMoney) parts.push('광고 ' + wonS(d.tailMoney));
+    if (d.trend) parts.push('새 유행 <b>#' + esc(d.trend) + '</b>');
+    tick(t + (parts.length ? '<br>' + parts.join(' · ') : ''));
+  }
+
+  // ── 하루 진행 ──
+  async function progress() {
+    const n = T.levelUps(S), ms = T.milestones(S);
+    render();
+    for (const m of ms) await showMilestone(m);
+    if (n) await showLevelUp(n);
+  }
+  async function act(kind, arg) {
+    if (busy || !S || (S.over && !S.endless)) return;
+    busy = true;
+    try {
+      let r, note = '';
+      if (kind === 'make') {
+        closeSheet();
+        r = T.produce(S, arg);
+        if (r.error) { toast(r.error); return; }
+        await showUpload(r.rec);
+        setMood(S.mood);
+        const L = LOOK[S.char];
+        say(r.rec.viral ? pick(L.up) : r.rec.flop ? pick(L.down) : r.rec.stars >= 4 ? '이번 건 잘 뽑혔다!' : pick(charOf(S.char).lines));
+        note = (r.rec.live ? '라이브' : '업로드') + ' 조회수 ' + kn(r.rec.views) + (r.rec.viral ? ' 떡상' : r.rec.flop ? ' 떡락' : '');
+      } else if (kind === 'rest') {
+        r = T.rest(S); setMood('base'); note = '휴식 · 컨디션 +' + r.energy + ' · 멘탈 +' + r.mental;
+        say(pick(['하루 푹 잤다. 개운해!', '오늘은 아무것도 안 할 거야.', '충전 완료!']));
+      } else if (kind === 'outing') {
+        r = T.outing(S); if (r.error) { toast(r.error); return; }
+        setMood('up'); note = '외출 · 멘탈 +' + r.mental + ' · ' + won(r.money);
+        say(pick(['바람 쐬니까 살 것 같다.', '산책하다 콘텐츠 아이디어 떠올랐어!', '오랜만에 친구 만났다.']));
+      } else if (kind === 'job') {
+        r = T.job(S); if (r.error) { toast(r.error); return; }
+        note = '알바 · ' + won(r.money);
+        say(pick(['장비값은 벌어야지...', '편의점 진열 장인이 되어 간다.', '다리 아파... 그래도 돈은 벌었다.']));
+      } else return;
+      render();
+      await progress();
+      const ev = T.pickEvent(S, r.ctx);
+      if (ev) {
+        await sleep(250);
+        const res = await showEvent(ev);
+        if (res.skip) { T.skipDays(S, res.skip); note += (note ? ' · ' : '') + res.skip + '일 휴방'; }
+        await progress();
+      }
+      if (S.over && !S.endless) { save(); await sleep(300); showEnd(); return; }
+      const d = T.endDay(S);
+      const br = T.breakdown(S);
+      if (br) await showBreakdown(br);
+      await progress();
+      save(); render(); dayStrip(d, note);
+      if (S.over && !S.endless) { await sleep(900); showEnd(); }
+    } finally { busy = false; }
+  }
+
+  // ── 엔딩 ──
+  function showEnd() {
+    closeSheet(); closeModal();
+    const e = T.ending(S), c = charOf(S.char), top = statOf(e.top);
+    const aw = S.subs >= 1e7 ? 'diamond' : S.subs >= 1e6 ? 'gold' : S.subs >= 1e5 ? 'silver' : null;
+    $('end').innerHTML = '<div class="endtop"><div><p class="who">' + (S.day - 1) + '일 결산 · ' + esc(S.channel) + '</p><h1>' + esc(e.title) + '</h1><p class="ep">‘' + esc(e.epithet) + '’ ' + esc(S.name) + '</p></div>' +
+      '<img src="' + charImg(S.char) + '" alt="' + esc(c.name) + '" style="--c:' + LOOK[S.char].c + '"></div>' +
+      '<div class="endl"><div class="big">' + kn(S.subs) + '<small style="font-size:.4em"> 명</small></div><p>' + esc(e.line) + '</p>' +
+      (e.note ? '<p class="quote">' + esc(e.note) + '</p>' : '') + (aw ? plaqueSVG(aw) : '') +
+      '<div class="fig" id="endfig"><span class="lab">구독자 추이 <b>최고 ' + kn(S.peak) + '</b></span><svg aria-label="날짜별 구독자 그래프"></svg></div>' +
+      '<div class="facts"><div><small>총 조회수</small><b>' + kn(S.views) + '</b></div><div><small>번 돈</small><b>' + wonS(S.earned) + '</b></div>' +
+      '<div><small>올린 영상</small><b>' + S.videos + '편</b></div><div><small>레벨</small><b>' + S.level + '</b></div>' +
+      '<div><small>떡상 / 떡락</small><b>' + S.counts.up + ' / ' + S.counts.down + '</b></div><div><small>가장 높은 스탯</small><b style="color:' + top.color + '">' + top.name + ' ' + S.stats[e.top] + '</b></div></div>' +
+      (S.best ? '<div class="box" style="background:#fff"><h3>최고의 영상</h3><p>「' + esc(S.best.title) + '」 ' + kn(S.best.views) + '회 · ' + S.best.day + '일차</p></div>' : '') +
+      '<button class="btn red wide" data-act="endless">기한 없이 계속 방송하기</button><button class="btn wide" data-act="newgame">새 채널 만들기</button><button class="btn wide" data-act="title">타이틀로</button></div>';
+    show('end');
+    chart($('endfig'), S.hist.concat([S.subs]));
+  }
+
+  // ── 입력 ──
+  const ACT = {
+    new: () => startCreate(),
+    continue: () => { const sv = loadSave(); if (!sv) { showTitle(); return; } S = sv; if (S.over && !S.endless) showEnd(); else enterLobby(); },
+    title: () => showTitle(),
+    pick: (id) => { C.char = id; if (!C.touched) { const c = charOf(id); C.name = c.name; C.channel = c.name + 'TV'; } renderCreate(); },
+    step: (n) => {
+      if (n === '2') { C.name = ($('f-name').value || '').trim() || charOf(C.char).name; C.channel = ($('f-chan').value || '').trim() || C.name + 'TV'; C.rolled = true; }
+      C.step = +n; renderCreate(); $('create').scrollTop = 0;
+    },
+    reroll: () => { if (C.rerolls <= 0) return; C.rerolls--; C.pool = T.rollPool(); C.trait = T.rollTrait(Math.random, C.trait); T.STAT_IDS.forEach((k) => { C.alloc[k] = 0; }); C.rolled = true; renderCreate(); },
+    ap: (k) => { if (C.pool.total - spent() > 0 && C.alloc[k] < allocCap()) { C.alloc[k]++; renderCreate(); } },
+    am: (k) => { if (C.alloc[k] > 0) { C.alloc[k]--; renderCreate(); } },
+    autoalloc: () => { autoAlloc(); renderCreate(); },
+    start: () => {
+      if (C.pool.total - spent() !== 0) return;
+      S = T.newGame({ name: C.name, channel: C.channel, char: C.char, trait: C.trait, alloc: C.alloc });
+      save(); enterLobby();
+    },
+    poke: () => poke(),
+    menu: () => openSheet('menu'),
+    sheet: (k) => { if (!busy) openSheet(k); },
+    'close-sheet': () => closeSheet(),
+    make: (cid) => act('make', cid),
+    rest: () => act('rest'),
+    outing: () => act('outing'),
+    job: () => act('job'),
+    buy: (slot) => {
+      const r = T.buy(S, slot);
+      if (r.error) { toast(r.error); return; }
+      toast(r.tier.name + ' 들였다!'); save(); render(); renderSheet();
+      if (slot === 'room') say('방이 달라졌다! 여기서 찍으면 느낌 다르겠다.');
+    },
+    plus: (k) => { if (T.allocate(S, k, 1)) { refreshAlloc(); if (sheetKind === 'stats') renderSheet(); } },
+    mok: (arg) => { const r = modalResolve; modalResolve = null; if (r) r(arg); },
+    totitle: () => { save(); showTitle(); },
+    wipe: (a, b) => {
+      if (b.dataset.armed) { clearSave(); S = null; closeSheet(); startCreate(); return; }
+      b.dataset.armed = '1'; b.textContent = '정말 지울까? 한 번 더 누르면 지워진다'; b.classList.add('red');
+    },
+    endless: () => { S.endless = true; S.over = false; save(); enterLobby(); toast('기한 없이 계속한다. 다이아 버튼까지 가 보자.'); },
+    newgame: () => { clearSave(); S = null; startCreate(); }
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    if (b.id === 'sheet' && e.target !== b) return;
+    const f = ACT[b.dataset.act];
+    if (f) f(b.dataset.arg, b);
+  });
+  document.addEventListener('input', (e) => {
+    if (!C) return;
+    if (e.target.id === 'f-name') { C.name = e.target.value; C.touched = true; }
+    if (e.target.id === 'f-chan') { C.channel = e.target.value; C.touched = true; }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
+
+  // ── 시작 ──
+  function boot(data) {
+    data = data || {};
+    if (data.S && data.S.stats) {
+      S = data.S;
+      if (data.cur === 'end' || (S.over && !S.endless)) showEnd(); else enterLobby();
+    } else if (data.cur === 'create' && data.C) { C = data.C; show('create'); renderCreate(); }
+    else showTitle();
+  }
+  window.claude?.hot?.snapshot?.(() => ({ S: S, C: C, cur: cur }));
+  if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+})();
