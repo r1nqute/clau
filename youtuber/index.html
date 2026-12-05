@@ -189,6 +189,21 @@ img{display:block;max-width:100%}
 .grow .gn{font-weight:700}
 .grow .gt{font-size:13px;color:var(--ink2);grid-column:2}
 .grow .btn{grid-row:span 2;min-height:44px;padding:6px 12px;font-size:14px}
+/* 매니저 */
+.shh{margin:6px 2px -2px;font:400 19px/1.2 var(--disp)}
+.shh:first-child{margin-top:0}
+.grow.off{background:var(--paper2)}.grow.off img{opacity:.45;filter:grayscale(1)}.grow.off .gn{color:#8a8592}
+.mgrnow{display:grid;grid-template-columns:44px 1fr auto;gap:6px 10px;align-items:center;padding:10px 12px;border:2px solid var(--ink);border-radius:14px;background:#fff6cf}
+.mgrnow img{width:44px;height:44px}
+.mn2{display:grid;line-height:1.3}.mn2 b{font-size:16px}.mn2 small{font-size:12.5px;color:var(--ink2)}
+.mgrnow .btn{min-height:40px;padding:6px 12px;font-size:14px}
+.sks{grid-column:1/4;display:flex;flex-wrap:wrap;gap:4px}
+.tag.sk{background:#fff;border-color:var(--ink);color:var(--ink)}
+.skl{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
+.skl li{display:grid;gap:2px;padding:8px 10px;border:2px solid var(--ink);border-radius:12px;background:var(--paper2)}
+.skl b{font-size:14px}.skl span{font-size:13px;line-height:1.45;color:var(--ink2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.buff.mg{background:#fff6cf}
 .lv{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-weight:700}
 .lv .num{font-size:28px}
 .logl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -279,6 +294,9 @@ img{display:block;max-width:100%}
 .cmt b{font-size:13px}
 .cmt p{margin:0}
 .cmt small{color:var(--ink2);font-size:12px}
+.cmt.pin{padding:8px;border-radius:12px;background:var(--paper2)}
+.cmt .av.face{position:relative;overflow:hidden}
+.pinl{margin-left:6px;font-size:11px;font-weight:700;padding:1px 6px;border-radius:8px;background:var(--ink);color:#fff;vertical-align:1px}
 .plaque{width:150px;height:auto;justify-self:center}
 .medal{justify-self:center;width:120px;height:120px}
 
@@ -368,7 +386,7 @@ img{display:block;max-width:100%}
       <p class="bubble" id="bubble" hidden></p>
       <nav class="side" aria-label="메뉴">
         <button data-act="sheet" data-arg="stats"><img src="img/items/idcard.svg" alt="">스탯<i class="badge" id="pts" hidden></i></button>
-        <button data-act="sheet" data-arg="shop"><img src="img/items/wallet.svg" alt="">상점</button>
+        <button data-act="sheet" data-arg="shop"><img src="img/items/wallet.svg" alt="">상점<i class="badge" id="shopn" hidden>N</i></button>
         <button data-act="sheet" data-arg="log"><img src="img/items/newspaper.svg" alt="">기록</button>
       </nav>
       <p class="ticker" id="ticker" aria-live="polite"></p>

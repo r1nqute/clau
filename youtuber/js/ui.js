@@ -8,10 +8,10 @@
 
   // 캐릭터별 그림 정보: 카드 배경색, 얼굴 위치(그림 대비 비율), 세로/가로 비
   const LOOK = {
-    hana: { c: '#ffc9d6', face: [0.37, 0.18], z: 2.2, ar: 1.439, reg: (n) => '이제 ' + T.jo(n, '은') + ' 우리 채널 간판이야!', up: ['와, 댓글 너무 많아! 하나씩 다 읽을게!', '오늘 진짜 행복하다. 고마워!'], down: ['괜찮아... 내일은 더 재밌게 해 볼게.', '조금 속상하지만, 다시 해 보자.'] },
-    rin: { c: '#cfc8dc', face: [0.51, 0.22], z: 1.8, ar: 1.871, reg: (n) => '...' + n + ', 이제 우리 채널 간판이네.', up: ['봤지? 이게 실력이야.', '흠. 나쁘지 않네.'], down: ['...오늘은 손이 안 풀렸어.', '다음 판엔 안 져.'] },
-    yuna: { c: '#c4dcf2', face: [0.57, 0.155], z: 2.2, ar: 1.459, reg: (n) => '이제 ' + T.jo(n, '이') + ' 우리 채널 대표 코너예요.', up: ['자료 조사한 보람이 있네요.', '설명이 잘 전달됐나 봐요.'], down: ['원인을 분석해 볼게요. 다음엔 다를 거예요.', '제가 놓친 게 있었네요.'] },
-    sora: { c: '#ffd9a8', face: [0.53, 0.135], z: 2.2, ar: 1.394, reg: (n) => n + ' 정규 편성!! 앞으로도 쭉 간다!', up: ['대박!! 오늘 치킨 시켜도 돼?!', '이 기세로 하나 더 찍자!'], down: ['배고파서 그래... 밥 먹고 다시 간다!', '으아, 다음엔 진짜 터뜨린다!'] }
+    hana: { c: '#ffc9d6', face: [0.37, 0.18], z: 2.2, ar: 1.439, mgr: '매니저님 생겼다! 이제 진짜 유튜버 같아!', reg: (n) => '이제 ' + T.jo(n, '은') + ' 우리 채널 간판이야!', up: ['와, 댓글 너무 많아! 하나씩 다 읽을게!', '오늘 진짜 행복하다. 고마워!'], down: ['괜찮아... 내일은 더 재밌게 해 볼게.', '조금 속상하지만, 다시 해 보자.'] },
+    rin: { c: '#cfc8dc', face: [0.51, 0.22], z: 1.8, ar: 1.871, mgr: '...매니저라. 나쁘지 않네.', reg: (n) => '...' + n + ', 이제 우리 채널 간판이네.', up: ['봤지? 이게 실력이야.', '흠. 나쁘지 않네.'], down: ['...오늘은 손이 안 풀렸어.', '다음 판엔 안 져.'] },
+    yuna: { c: '#c4dcf2', face: [0.57, 0.155], z: 2.2, ar: 1.459, mgr: '일정을 맡길 사람이 생겼네요. 효율이 오르겠어요.', reg: (n) => '이제 ' + T.jo(n, '이') + ' 우리 채널 대표 코너예요.', up: ['자료 조사한 보람이 있네요.', '설명이 잘 전달됐나 봐요.'], down: ['원인을 분석해 볼게요. 다음엔 다를 거예요.', '제가 놓친 게 있었네요.'] },
+    sora: { c: '#ffd9a8', face: [0.53, 0.135], z: 2.2, ar: 1.394, mgr: '매니저 생겼다!! 오늘은 회식이다!', reg: (n) => n + ' 정규 편성!! 앞으로도 쭉 간다!', up: ['대박!! 오늘 치킨 시켜도 돼?!', '이 기세로 하나 더 찍자!'], down: ['배고파서 그래... 밥 먹고 다시 간다!', '으아, 다음엔 진짜 터뜨린다!'] }
   };
   const CAT_COLOR = { '토크': '#f5a524', '게임': '#12b5a6', '먹방': '#ff7a59', '일상': '#ff8fb1', '쇼츠': '#ff3355', '예능': '#ffd23f', '지식': '#3f7cff', '요리': '#8ac926', '음악': '#9b5cf6', '스포츠': '#00a6e0', '기획': '#3a3542' };
 
@@ -168,12 +168,14 @@
     $('money').textContent = won(S.money);
     $('buffs').innerHTML = S.buffs.map((b) => '<span class="buff' + (b.mult < 1 ? ' bad' : '') + '">' + esc(b.label) + ' ×' + b.mult + ' · ' + b.uses + '편</span>').join('') +
       (S.flags.crew ? '<span class="buff">크루 떡상즈 ×' + T.TUNE.crewMult + '</span>' : '') +
+      (S.mgr ? '<span class="buff mg">매니저 ' + esc(T.mgrOf(S).name) + '</span>' : '') +
       (S.monetized ? '' : '<span class="buff">수익 창출까지 ' + kn(Math.max(0, 1000 - S.subs)) + '명</span>');
     const me = T.maxEnergy(S);
     setBar('g-en', S.energy / me); $('t-en').textContent = S.energy + '/' + me; $('b-en').classList.toggle('low', S.energy < me * 0.25);
     setBar('g-mt', S.mental / 100); $('t-mt').textContent = S.mental; $('b-mt').classList.toggle('low', S.mental < 30);
     const need = T.need(S.level); setBar('g-xp', S.exp / need); $('t-lv').textContent = 'Lv.' + S.level; $('t-xp').textContent = S.exp + '/' + need;
     $('pts').hidden = !S.points; $('pts').textContent = S.points;
+    $('shopn').hidden = !newMgr();
     const room = roomImg(S.gear.room);
     if ($('room').getAttribute('src') !== room) { $('room').src = room; $('backdrop').style.backgroundImage = 'url(' + room + ')'; }
     document.querySelector('[data-act=outing]').disabled = S.money < 30000;
@@ -214,7 +216,16 @@
   }
 
   // ── 시트 ──
-  function openSheet(kind) { sheetKind = kind; renderSheet(); $('sheet').hidden = false; $('sheet-b').scrollTop = 0; const x = $('sheet').querySelector('.sh .ib'); x && x.focus({ preventScroll: true }); }
+  // 새로 고용할 수 있게 된 매니저가 있는데 아직 상점을 안 열어 봤으면 상점 버튼에 N
+  const newMgr = () => D.MANAGERS.some((m) => S.subs >= m.need && m.need > (S.mgrSeen || 0));
+  function openSheet(kind) {
+    const jump = kind === 'shop' && newMgr();
+    if (jump) { S.mgrSeen = Math.max.apply(null, D.MANAGERS.filter((m) => S.subs >= m.need).map((m) => m.need)); save(); render(); }
+    sheetKind = kind; renderSheet(); $('sheet').hidden = false;
+    const B = $('sheet-b'); B.scrollTop = 0;
+    if (jump) B.scrollTop = $('mgr-h').getBoundingClientRect().top - B.getBoundingClientRect().top - 8;   // 새 매니저가 있으면 매니저 칸으로
+    const x = $('sheet').querySelector('.sh .ib'); x && x.focus({ preventScroll: true });
+  }
   function closeSheet() { $('sheet').hidden = true; sheetKind = null; }
   function renderSheet() {
     if (!sheetKind || !S) return;
@@ -242,12 +253,13 @@
         '<div class="box"><h3>특성 · ' + esc(tr.name) + '</h3><p>' + esc(tr.desc) + '</p></div>' + matesBox() +
         (nxt.length ? '<div class="box"><h3>아직 잠긴 콘텐츠</h3><p>' + nxt.map((c) => esc(c.name) + ' — ' + esc(T.lacks(S, c).join(', '))).join('<br>') + '</p></div>' : '');
     } else if (sheetKind === 'shop') {
-      H.textContent = '장비 상점'; M.textContent = won(S.money);
-      B.innerHTML = Object.keys(D.GEAR).map((slot) => {
+      H.textContent = '상점'; M.textContent = won(S.money);
+      B.innerHTML = '<h3 class="shh">장비</h3>' + Object.keys(D.GEAR).map((slot) => {
         const g = D.GEAR[slot], lv = S.gear[slot], now = g.tiers[lv], nx = T.gearNext(S, slot);
         const btn = nx ? '<button class="btn red" data-act="buy" data-arg="' + slot + '"' + (S.money >= nx.price ? '' : ' disabled') + '>' + wonS(nx.price) + '</button>' : '<button class="btn" disabled>최고 등급</button>';
         return '<div class="grow"><img src="' + icon(g.icon) + '" alt=""><span class="gn">' + g.name + ' · ' + esc(now.name) + '</span>' + btn + '<span class="gt">' + (nx ? '다음: ' + esc(nx.name) + ' — ' + gearEffect(slot, lv + 1) : '더 좋은 건 없다.') + '</span></div>';
-      }).join('') + '<p class="cs" style="margin:4px 2px 0">장비는 하루를 쓰지 않는다. 작업실을 넓히면 방 배경도 바뀐다.</p>';
+      }).join('') + '<p class="cs" style="margin:4px 2px 0">장비는 하루를 쓰지 않는다. 작업실을 넓히면 방 배경도 바뀐다.</p>' +
+        '<h3 class="shh" id="mgr-h">매니저</h3>' + mgrBox();
     } else if (sheetKind === 'log') {
       H.textContent = '채널 기록'; M.textContent = '영상 ' + S.videos + '편';
       B.innerHTML = '<div class="fig" id="logfig"><span class="lab">구독자 추이 <b>' + kn(S.subs) + '</b></span><svg aria-label="날짜별 구독자 그래프"></svg></div>' + mixBox() +
@@ -256,12 +268,71 @@
       chart($('logfig'), S.hist.concat([S.subs]));
     } else if (sheetKind === 'menu') {
       H.textContent = '메뉴'; M.textContent = '';
-      B.innerHTML = '<div class="box"><h3>규칙 한눈에</h3><p>하루에 하나: 방송하기, 휴식, 외출, 알바. 상점과 스탯 찍기는 하루를 쓰지 않는다.<br>콘텐츠마다 쓰는 스탯이 다르고, 별이 많을수록 잘 뽑힌다.<br>이번 주 유행 분야는 조회수가 크게 뛴다. 7일마다 바뀐다.<br>같은 콘텐츠만 하면 시청자가 질린다. 단, 채널 영상의 30% 이상(6편 이상)을 차지하면 정규 콘텐츠가 되어 질리지 않는다. 고정 시청자 덕에 떡락은 덜하지만, 새로울 게 없어서 떡상과 새 구독은 조금 줄어든다.<br>다른 스트리머와 합방하면 사이가 깊어진다. 친구가 되면 깜짝 게스트로 오고, 크루 제안도 온다.<br>사건 선택지는 d20 + 스탯÷2가 목표 이상이면 성공. 20은 대성공, 1은 대실패.<br>구독자 1,000명부터 광고 수익이 들어온다. 멘탈이 0이 되면 강제로 쉰다.</p></div>' +
+      B.innerHTML = '<div class="box"><h3>규칙 한눈에</h3><p>하루에 하나: 방송하기, 휴식, 외출, 알바. 상점과 스탯 찍기는 하루를 쓰지 않는다.<br>콘텐츠마다 쓰는 스탯이 다르고, 별이 많을수록 잘 뽑힌다.<br>이번 주 유행 분야는 조회수가 크게 뛴다. 7일마다 바뀐다.<br>같은 콘텐츠만 하면 시청자가 질린다. 단, 채널 영상의 30% 이상(6편 이상)을 차지하면 정규 콘텐츠가 되어 질리지 않는다. 고정 시청자 덕에 떡락은 덜하지만, 새로울 게 없어서 떡상과 새 구독은 조금 줄어든다.<br>상점에서 매니저를 고용하면 댓글 관리, 떡락 방지 같은 능력이 붙는다. 한 명만 둘 수 있고, 매일 일당이 나간다.<br>다른 스트리머와 합방하면 사이가 깊어진다. 친구가 되면 깜짝 게스트로 오고, 크루 제안도 온다.<br>사건 선택지는 d20 + 스탯÷2가 목표 이상이면 성공. 20은 대성공, 1은 대실패.<br>구독자 1,000명부터 광고 수익이 들어온다. 멘탈이 0이 되면 강제로 쉰다.</p></div>' +
         '<button class="btn wide" data-act="totitle">저장하고 타이틀로</button>' +
         '<button class="btn wide" data-act="wipe" id="wipe">이 채널 지우고 새로 시작</button>' +
         '<div class="box"><h3>만든 재료</h3><p>배경·캐릭터 그림: AI Horde 커뮤니티 GPU에서 Nova Anime XL로 생성<br>소품 아이콘: Kenney Generic Items (CC0)<br>글꼴: Black Han Sans, IBM Plex Sans KR (OFL)</p></div>';
     }
   }
+  // 매니저: 지금 매니저 + 후보들
+  const skillList = (ks) => '<ul class="skl">' + ks.map((k) => '<li><b>' + esc(D.SKILLS[k].name) + '</b><span>' + esc(D.SKILLS[k].desc) + '</span></li>').join('') + '</ul>';
+  function mgrBox() {
+    const cur = T.mgrOf(S);
+    let h = '';
+    if (cur) {
+      const days = S.day - S.mgr.since;
+      h += '<div class="mgrnow"><img src="' + icon(cur.icon) + '" alt=""><span class="mn2"><b>' + esc(cur.name) + '</b><small>' + esc(cur.role) + ' · ' + (days ? days + '일째' : '오늘부터') + ' · 하루 ' + wonS(S.mgr.pay) + '</small></span>' +
+        '<button class="btn" data-act="fire">내보내기</button><span class="sks">' + cur.skills.map((k) => '<span class="tag sk">' + esc(D.SKILLS[k].name) + '</span>').join('') + '</span></div>';
+    }
+    h += D.MANAGERS.filter((m) => !(S.mgr && S.mgr.id === m.id)).map((m) => {
+      const k = T.canHire(S, m.id);
+      const btn = k.locked ? '<button class="btn" disabled>구독자 ' + kn(m.need) + '</button>' : '<button class="btn red" data-act="hire" data-arg="' + m.id + '"' + (k.ok ? '' : ' disabled') + '>' + wonS(m.fee) + '</button>';
+      return '<div class="grow' + (k.locked ? ' off' : '') + '"><img src="' + icon(m.icon) + '" alt=""><span class="gn">' + esc(m.name) + ' · ' + esc(m.role) + '</span>' + btn +
+        '<span class="gt">' + m.skills.map((x) => esc(D.SKILLS[x].name)).join(' · ') + ' — 하루 ' + wonS(m.pay) + '</span></div>';
+    }).join('');
+    return h + '<p class="cs" style="margin:4px 2px 0">매니저는 한 명만 둘 수 있다. 버튼에 적힌 건 계약금. 매일 일당이 나가고, 일당을 못 주면 그만둔다.</p>';
+  }
+  async function hireFlow(id) {
+    if (busy || !S) return;
+    const m = T.MGR_BY[id], k = T.canHire(S, id);
+    if (!m) return;
+    if (!k.ok) { toast(k.why); return; }
+    busy = true;
+    try {
+      const old = T.mgrOf(S);
+      openModal(mdl(band('', m.icon, m.name, m.role) + '<div class="mb"><p>' + esc(m.hello) + '</p>' + skillList(m.skills) +
+        fxLines([{ label: '계약금', v: -1, text: won(m.fee) }, { label: '일당', v: -1, text: won(m.pay) }]) +
+        (old ? '<p class="who" style="margin-top:10px">지금 매니저 ' + esc(old.name) + ja(old.name, '은') + ' 떠난다. 계약금은 돌려받지 못한다.</p>' : '') + '</div>',
+        '<div class="two"><button class="btn wide" data-act="mok" data-arg="0">다음에</button><button class="btn red wide" data-act="mok" data-arg="1">고용한다</button></div>'));
+      const yes = (await waitModal()) === '1'; closeModal();
+      if (!yes) return;
+      const r = T.hire(S, id);
+      if (r.error) { toast(r.error); return; }
+      save(); render(); renderSheet();
+      toast(m.role + ' ' + m.name + ' 고용. 하루 ' + won(m.pay));
+      say(LOOK[S.char].mgr); setMood('up');
+    } finally { busy = false; }
+  }
+  async function fireFlow() {
+    if (busy || !S || !S.mgr) return;
+    const m = T.mgrOf(S);
+    busy = true;
+    try {
+      openModal(mdl(band('down', m.icon, m.name + ' 내보내기', m.role) + '<div class="mb"><p>' + esc(m.name) + ja(m.name, '과') + ' 계약을 끝낼까? 일당은 더 나가지 않지만, 계약금은 돌려받지 못한다.</p></div>',
+        '<div class="two"><button class="btn wide" data-act="mok" data-arg="0">같이 간다</button><button class="btn ink wide" data-act="mok" data-arg="1">내보낸다</button></div>'));
+      const yes = (await waitModal()) === '1'; closeModal();
+      if (!yes) return;
+      T.fire(S); save(); render(); renderSheet();
+      toast(m.name + ja(m.name, '과') + ' 계약을 끝냈다');
+    } finally { busy = false; }
+  }
+  async function showMgrQuit(q) {
+    openModal(mdl(band('down', q.icon, '매니저가 그만뒀다', q.role + ' ' + q.name) + '<div class="mb"><p>일당 줄 돈이 모자랐다. ' + esc(q.name) + ja(q.name, '이') + ' 짐을 싸서 나갔다. "돈 생기면 다시 불러 주세요..."</p></div>',
+      '<button class="btn ink wide" data-act="mok">미안해...</button>'));
+    setMood('down');
+    await waitModal(); closeModal();
+  }
+
   // 인맥: 만나 본 스트리머와 사이
   function matesBox() {
     const mt = T.mates(S);
@@ -359,6 +430,8 @@
     if (rec.regular) notes.push('정규 콘텐츠라 식상함 없음');
     if (rec.viral) notes.push('알고리즘이 이 영상을 밀어 줬다');
     if (rec.flop) notes.push('추천에 거의 안 걸렸다');
+    if (rec.saved) notes.push(rec.mgr + ja(rec.mgr, '이') + ' 올리기 전에 썸네일을 바꿔서 떡락을 막았다');
+    if (rec.cleaned) notes.push(rec.mgr + ja(rec.mgr, '이') + ' 악플 ' + rec.cleaned + '개를 지웠다');
     const body = '<div class="thumb' + (rec.flop ? ' flop' : '') + '" style="--tc:' + (CAT_COLOR[c.cat] || '#888') + '">' +
       '<img class="tc" src="' + charImg(S.char) + '" alt=""><img class="ti" src="' + icon(c.icon) + '" alt=""><span class="tt">' + esc(rec.thumb) + '</span>' +
       '<span class="dur">' + dur + '</span>' +
@@ -368,7 +441,9 @@
       '<div class="kpi"><small>' + (rec.dono ? '광고+후원' : '수익') + '</small><b>' + (S.monetized || rec.dono ? wonS(rec.money) : '—') + '</b></div>' +
       '<div class="kpi"><small>완성도</small><b>' + rec.stars + '/5</b></div><div class="kpi"><small>경험치</small><b>+' + rec.exp + '</b></div></div>' +
       (notes.length ? '<p class="quote">' + notes.map(esc).join(' · ') + (S.monetized ? '' : ' · 광고 수익은 구독자 1,000명부터') + '</p>' : (S.monetized ? '' : '<p class="quote">광고 수익은 구독자 1,000명부터</p>')) +
-      '<ul class="cmts">' + rec.comments.map((m) => '<li class="cmt"><span class="av" style="background:' + avColor(m.nick) + '">' + esc(m.nick.charAt(0)) + '</span><div><b>' + esc(m.nick) + '</b><p>' + esc(m.text) + '</p><small>좋아요 ' + kn(m.likes) + '</small></div></li>').join('') + '</ul></div>';
+      '<ul class="cmts">' + rec.comments.map((m) => m.pinned
+        ? '<li class="cmt pin"><span class="av face" style="background:' + LOOK[S.char].c + '">' + faceImg(S.char, 34) + '</span><div><b>' + esc(m.nick) + '</b><span class="pinl">고정됨</span><p>' + esc(m.text) + '</p><small>좋아요 ' + kn(m.likes) + ' · 매니저 ' + esc(m.by) + ja(m.by, '이') + ' 고정</small></div></li>'
+        : '<li class="cmt"><span class="av" style="background:' + avColor(m.nick) + '">' + esc(m.nick.charAt(0)) + '</span><div><b>' + esc(m.nick) + '</b><p>' + esc(m.text) + '</p><small>좋아요 ' + kn(m.likes) + '</small></div></li>').join('') + '</ul></div>';
     openModal(mdl(body, '<button class="btn ink wide" data-act="mok">확인</button>'));
     countUp($('vc'), rec.views, 900);
     await waitModal(); closeModal();
@@ -397,7 +472,7 @@
     openModal(mdl(head + '<div class="mb"><p>' + esc(ev.text) + '</p><div class="choices">' + ev.choices.map((c, i) => {
       const poor = c.cost && S.money < c.cost;
       let sub;
-      if (c.check) { const ch = T.chance(S, c.check), st = statOf(c.check.stat); sub = '<i style="--sc:' + st.color + '"></i>' + st.name + ' 판정 · 성공 ' + Math.round(ch.p * 100) + '%'; }
+      if (c.check) { const ch = T.chance(S, c.check, ev), st = statOf(c.check.stat); sub = '<i style="--sc:' + st.color + '"></i>' + st.name + ' 판정 · 성공 ' + Math.round(ch.p * 100) + '%' + (ch.bonus ? ' · 매니저 +' + ch.bonus : ''); }
       else if (c.coin) sub = '운에 맡긴다 · ' + Math.round(c.coin * 100) + '%';
       else sub = '바로 결정';
       if (c.cost) sub += ' · ' + won(c.cost) + (poor ? ' (돈이 모자라다)' : '');
@@ -408,7 +483,7 @@
     let roll = '';
     if (res.dice) {
       const d = res.dice, st = statOf(d.stat);
-      roll = '<div class="roll">' + d20SVG(RM ? d.d : '?', true) + '<div><div class="calc">주사위 ' + d.d + ' + ' + st.name + ' 보너스 ' + d.mod + ' = ' + d.total + ' · 목표 ' + d.dc + '</div>' +
+      roll = '<div class="roll">' + d20SVG(RM ? d.d : '?', true) + '<div><div class="calc">주사위 ' + d.d + ' + ' + st.name + ' 보너스 ' + d.mod + (d.bonus ? ' + 매니저 ' + d.bonus : '') + ' = ' + d.total + ' · 목표 ' + d.dc + '</div>' +
         '<div class="res ' + (res.ok ? 'ok' : 'no') + '">' + (res.ok ? '성공' : '실패') + (res.crit === 'crit' ? '<span class="crit">대성공 효과 ×1.5</span>' : res.crit === 'fumble' ? '<span class="crit">대실패 효과 ×1.5</span>' : '') + '</div></div></div>';
     }
     const spin = res.dice && !RM;
@@ -445,7 +520,7 @@
   async function showMilestone(m) {
     say(pick(LOOK[S.char].up), 4000); setMood('up');
     openModal(mdl('<div class="mb" style="text-align:center;justify-items:center">' + (m.award ? plaqueSVG(m.award) : medalSVG(m.subs)) + '<h2>' + esc(m.title) + '</h2><p>' + esc(m.text) + '</p>' +
-      '<div class="fxl" style="justify-content:center"><span class="p">스탯 포인트 <b>+' + m.points + '</b></span><span class="p">멘탈 <b>+' + m.mental + '</b></span>' + (m.monetize ? '<span class="p">광고 수익 <b>시작</b></span>' : '') + '</div></div>',
+      '<div class="fxl" style="justify-content:center"><span class="p">스탯 포인트 <b>+' + m.points + '</b></span><span class="p">멘탈 <b>+' + m.mental + '</b></span>' + (m.monetize ? '<span class="p">광고 수익 <b>시작</b></span>' : '') + D.MANAGERS.filter((x) => x.need === m.subs).map((x) => '<span class="p">고용 가능 <b>' + esc(x.role) + ' ' + esc(x.name) + '</b></span>').join('') + '</div></div>',
       '<button class="btn red wide" data-act="mok">좋았어</button>'));
     await waitModal(); closeModal();
   }
@@ -475,6 +550,8 @@
     if (d.tailSubs) parts.push('지난 영상 +' + kn(d.tailSubs));
     if (d.churn) parts.push('이탈 −' + kn(d.churn));
     if (d.tailMoney) parts.push('광고 ' + wonS(d.tailMoney));
+    if (d.mgrPay) parts.push('매니저 일당 −' + wonS(d.mgrPay));
+    if (d.mgrQuit) parts.push('매니저 ' + esc(d.mgrQuit.name) + ' 퇴사');
     if (d.trend) parts.push('새 유행 <b>#' + esc(d.trend) + '</b>');
     tick(t + (parts.length ? '<br>' + parts.join(' · ') : ''));
   }
@@ -529,6 +606,7 @@
       }
       if (S.over && !S.endless) { save(); await sleep(300); showEnd(); return; }
       const d = T.endDay(S);
+      if (d.mgrQuit) await showMgrQuit(d.mgrQuit);
       const br = T.breakdown(S);
       if (br) await showBreakdown(br);
       await progress();
@@ -589,6 +667,8 @@
       toast(r.tier.name + ' 들였다!'); save(); render(); renderSheet();
       if (slot === 'room') say('방이 달라졌다! 여기서 찍으면 느낌 다르겠다.');
     },
+    hire: (id) => hireFlow(id),
+    fire: () => fireFlow(),
     plus: (k) => { if (T.allocate(S, k, 1)) { refreshAlloc(); if (sheetKind === 'stats') renderSheet(); } },
     mok: (arg) => { const r = modalResolve; modalResolve = null; if (r) r(arg); },
     totitle: () => { save(); showTitle(); },

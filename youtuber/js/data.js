@@ -67,6 +67,31 @@
   var STAFF_COST = [1, 0.8, 0.65];
   var STAFF_Q = [0, 0.03, 0.1];
 
+  // ── 매니저 ── 한 번에 한 명. 계약금을 내고 고용하면 매일 일당이 나간다. 일당을 못 주면 그만둔다.
+  var SKILLS = {
+    cmt: { name: '댓글 관리', desc: '악플을 지우고 고정 댓글로 분위기를 잡는다. 악플 테러와 어그로 논란이 덜 오고, 망한 영상에도 멘탈이 덜 깎인다.' },
+    flop: { name: '떡락 방지', desc: '올리기 전에 썸네일과 제목을 검수한다. 떡락 확률이 절반.' },
+    sched: { name: '일정 관리', desc: '촬영 동선을 짜 준다. 방송 컨디션 소모 −20%, 번아웃이 덜 온다.' },
+    fans: { name: '팬 관리', desc: '커뮤니티 탭과 팬카페를 챙긴다. 구독자 이탈 −30%.' },
+    deal: { name: '협찬 영업', desc: '광고주를 물어 온다. 협찬 단가 +30%. 뒷광고 제안은 알아서 거른다.' },
+    pr: { name: '위기 대응', desc: '논란이 터지면 대응을 같이 짠다. 논란·악플·저작권 사건 판정 +3.' }
+  };
+  var MANAGERS = [
+    { id: 'saebom', name: '박새봄', role: '새내기 매니저', icon: 'clipboard', need: 1000, fee: 300000, pay: 10000, skills: ['cmt', 'fans'],
+      hello: '"댓글창은 제가 지킬게요! 악플은 보이는 족족 지웁니다."' },
+    { id: 'doyun', name: '최도윤', role: '경력 매니저', icon: 'briefcase', need: 10000, fee: 1500000, pay: 50000, skills: ['flop', 'sched'],
+      hello: '"썸네일은 올리기 전에 저한테 먼저 보여 주세요. 망할 영상은 딱 보면 압니다."' },
+    { id: 'jiseok', name: '한지석', role: '영업 팀장', icon: 'calculator', need: 30000, fee: 3000000, pay: 100000, skills: ['deal', 'pr', 'fans'],
+      hello: '"광고는 제가 물어 오고, 불은 제가 끕니다. 이상한 광고는 제 선에서 자릅니다."' },
+    { id: 'sera', name: '오세라', role: '전설의 매니저', icon: 'lanyard', need: 100000, fee: 12000000, pay: 300000, skills: ['cmt', 'flop', 'sched', 'pr'],
+      hello: '"골드 버튼 셋을 만들어 본 사람이에요. 다음은 이 채널 차례예요."' }
+  ];
+  var MGR_BY = {}; MANAGERS.forEach(function (m) { MGR_BY[m.id] = m; });
+  function mgrSkill(s, k) { var m = s.mgr && MGR_BY[s.mgr.id]; return !!(m && m.skills.indexOf(k) >= 0); }
+  // 댓글 관리 매니저가 영상마다 박아 두는 고정 댓글
+  var PINS = ['오늘도 끝까지 봐 주셔서 감사합니다! 다음 편도 기대해 주세요.', '악플은 보이는 대로 정리하고 있어요. 예쁜 말만 남겨 주세요!',
+    '타임라인 정리해 뒀어요. 좋아요 한 번씩 부탁드려요!', '채널 공지: 비방·도배 댓글은 바로 정리합니다. 즐겁게 봐 주세요.', '다음 영상 주제는 댓글로 받습니다. 많이 남겨 주세요!'];
+
   var TRAITS = [
     { id: 'stomach', name: '강철 위장', desc: '먹방·요리 품질 +25%' },
     { id: 'glass', name: '유리 멘탈', desc: '멘탈 피해 +40%. 대신 창의력 +3' , mod: { cre: 3 } },
@@ -221,6 +246,8 @@
   // ── 이벤트 ──
   // fx 키: subsPct, subsMin, subs, money, moneySubs(구독자당 원), moneyMin, mental, energy, exp, points,
   //        boost:[a,b](직전 영상 추가 조회 배수), buff:{mult,uses,label}, flag, unflag, skip(쉬는 날), removeLast, unpaid, gearUp, staff, trend, sponsor(배수)
+  //        hire(지원한 매니저 고용), fire(매니저가 떠남), mgrRaise(일당 인상 비율)
+  // 매니저 사건: mgr:'offer'는 지금 고를 수 있는 가장 좋은 후보를 {cand}로, mgr:'cur'는 지금 매니저를 {mgr}로 넣는다.
   // check: {stat, dc} → d20 + floor(stat/2) ≥ dc. coin: 확률.
   var EVENTS = [
     // ▲ 떡상 쪽
@@ -410,6 +437,33 @@
       choices: [
         { label: '채용한다 (₩800,000)', cost: 800000, ok: { text: '이제 촬영만 하면 된다. 컨디션 소모가 줄었다.', fx: { money: -800000, staff: 1 } } },
         { label: '아직은 혼자 할게요', ok: { text: '조금만 더 버텨 보자.', fx: {} } }] },
+    { id: 'mgrapply', tone: 'mid', title: '매니저 지원서', icon: 'clipboard', mgr: 'offer', who: '{candrole} {cand}',
+      when: function (s) { return !s.mgr && s.subs >= 1000 && s.day >= 10; }, weight: function () { return 1.1; },
+      text: '"채널 관리, 제가 같이 해 보고 싶어요." {cand:이} 보낸 이력서가 메일로 왔다. 이 채널이 좋아서 계약금은 반만 받겠다고 한다.',
+      choices: function (n, s, d) {
+        return [
+          { label: '계약한다 ({candfee})', cost: d.cand.fee, ok: { text: '{cand:이} 오늘부터 출근한다. "잘 부탁드려요!"', fx: { hire: 1 } } },
+          { label: '아직은 혼자 할게요', ok: { text: '정중하게 답장을 보냈다. 상점에서 언제든 다시 부를 수 있다.', fx: {} } }];
+      } },
+    { id: 'mgrdeal', tone: 'up', title: '매니저가 잡아 온 광고', icon: 'cash', mgr: 'cur', who: '{mgrrole} {mgr}',
+      when: function (s) { return s.subs >= 5000 && mgrSkill(s, 'deal'); }, weight: function () { return 1.2; },
+      text: '{mgr:이} 계약서를 들고 왔다. "브랜드 쪽에서 먼저 연락 왔어요. 유료광고 표기도 확실히 하기로 했고, 단가도 좋습니다."',
+      choices: [
+        { label: '진행해요', ok: { text: '깔끔한 광고 하나로 통장이 두둑해졌다.', fx: { sponsor: 1.2 } } },
+        { label: '이번엔 쉬어 갈게요', ok: { text: '"알겠습니다. 다음 건도 물어 올게요."', fx: { mental: 2 } } }] },
+    { id: 'mgrcare', tone: 'up', title: '매니저의 챙김', icon: 'cup', mgr: 'cur', who: '{mgrrole} {mgr}',
+      when: function (s) { return !!s.mgr; }, weight: function () { return 0.8; },
+      text: '촬영이 끝나자 {mgr:이} 따뜻한 국밥을 사 왔다. "오늘 진짜 고생 많으셨어요. 내일 일정은 제가 다 짜 놨어요."',
+      fx: { mental: 10, energy: 15 } },
+    { id: 'mgrpoach', tone: 'mid', title: '매니저 스카우트', icon: 'briefcase', mgr: 'cur', who: '{mgrrole} {mgr}',
+      when: function (s) { return s.mgr && s.day - s.mgr.since >= 12; }, weight: function () { return 0.7; },
+      text: '큰 기획사가 {mgr}에게 지금의 두 배를 주겠다고 했다. {mgr:이} 머뭇거리며 말을 꺼냈다. "저... 어떻게 할까요?"',
+      choices: [
+        { label: '일당을 올려 준다 (+50%)', ok: { text: '"의리, 잊지 않을게요." {mgr:이} 남기로 했다.', fx: { mgrRaise: 0.5, mental: 3 } } },
+        { label: '진심으로 붙잡는다', check: { stat: 'kind', dc: 14 },
+          ok: { text: '"돈보다 이 채널이 좋아서요." {mgr:이} 제안을 거절했다.', fx: { mental: 8 } },
+          fail: { text: '"죄송해요. 이번 기회는 놓칠 수가 없어서..." {mgr:이} 떠났다.', fx: { fire: 1, mental: -8 } } },
+        { label: '좋은 기회니까 보내 준다', ok: { text: '마지막 날 {mgr:이} 손편지를 두고 갔다.', fx: { fire: 1, mental: -3 } } }] },
     { id: 'trendshift', tone: 'mid', title: '트렌드 급변', icon: 'compass',
       text: '갑자기 「{newtrend}」 콘텐츠가 뜨기 시작했다. 다들 비슷한 영상을 올리는 중.',
       fx: { trend: 1 } },
@@ -431,14 +485,18 @@
     { id: 'haters', tone: 'down', title: '악플 테러', icon: 'tablet',
       when: function (s) { return s.subs >= 500; }, weight: function (s) { return Math.max(0.3, 1.2 - s.stats.kind / 50); },
       text: '하룻밤 사이에 악플이 400개. 똑같은 문장이 복사 붙여넣기로 달려 있다.',
-      choices: [
-        { label: '고소한다 (₩500,000)', cost: 500000, check: { stat: 'int', dc: 14 },
-          ok: { text: '"선처 없습니다" 공지 하나에 악플이 싹 사라졌다.', fx: { money: -500000, mental: 12 } },
-          fail: { text: '절차가 길고 복잡해서 지쳐 버렸다.', fx: { money: -500000, mental: -10 } } },
-        { label: '악플 읽기 콘텐츠로 승화', check: { stat: 'talk', dc: 16 },
-          ok: { text: '악플 읽으며 받아치는 영상이 오히려 떴다.', fx: { subsPct: 0.06, subsMin: 50, mental: 5 } },
-          fail: { text: '웃으면서 읽다가 결국 울었다.', fx: { mental: -20 } } },
-        { label: '못 본 척한다', ok: { text: '안 보려고 해도 자꾸 눈에 밟힌다.', fx: { mental: -12 } } }] },
+      choices: function (n, s) {
+        var out = [
+          { label: '고소한다 (₩500,000)', cost: 500000, check: { stat: 'int', dc: 14 },
+            ok: { text: '"선처 없습니다" 공지 하나에 악플이 싹 사라졌다.', fx: { money: -500000, mental: 12 } },
+            fail: { text: '절차가 길고 복잡해서 지쳐 버렸다.', fx: { money: -500000, mental: -10 } } },
+          { label: '악플 읽기 콘텐츠로 승화', check: { stat: 'talk', dc: 16 },
+            ok: { text: '악플 읽으며 받아치는 영상이 오히려 떴다.', fx: { subsPct: 0.06, subsMin: 50, mental: 5 } },
+            fail: { text: '웃으면서 읽다가 결국 울었다.', fx: { mental: -20 } } },
+          { label: '못 본 척한다', ok: { text: '안 보려고 해도 자꾸 눈에 밟힌다.', fx: { mental: -12 } } }];
+        if (mgrSkill(s, 'cmt')) out.unshift({ label: '매니저에게 맡긴다', ok: { text: '{mgr:이} 밤새 신고하고 차단했다. 아침에 보니 댓글창이 조용하다. "보지 마세요. 제가 다 봤어요."', fx: { mental: 4 } } });
+        return out;
+      } },
     { id: 'copyright', tone: 'down', title: '저작권 경고', icon: 'disc',
       when: function (s, c) { return c.content && c.last && (c.last.cid === 'react' || c.last.cid === 'cover'); },
       weight: function (s) { return Math.max(0.4, 2.2 - s.stats.int / 15); },
@@ -536,7 +594,7 @@
 
   root.TS_DATA = {
     STATS: STATS, CONTENT: CONTENT, CATS: CATS, GEAR: GEAR, GEAR_BONUS: GEAR_BONUS, ROOM_BONUS: ROOM_BONUS, ROOM_REST: ROOM_REST,
-    STAFF_COST: STAFF_COST, STAFF_Q: STAFF_Q, TRAITS: TRAITS, CHARS: CHARS, NPCS: NPCS, MILESTONES: MILESTONES, ENDINGS: ENDINGS, EPITHETS: EPITHETS,
+    STAFF_COST: STAFF_COST, STAFF_Q: STAFF_Q, SKILLS: SKILLS, MANAGERS: MANAGERS, PINS: PINS, TRAITS: TRAITS, CHARS: CHARS, NPCS: NPCS, MILESTONES: MILESTONES, ENDINGS: ENDINGS, EPITHETS: EPITHETS,
     FILL: FILL, TITLES: TITLES, THUMB: THUMB, NICKS: NICKS, COMMENTS: COMMENTS, EVENTS: EVENTS, FORCED: FORCED
   };
 })(typeof window !== 'undefined' ? window : globalThis);
