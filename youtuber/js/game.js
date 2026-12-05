@@ -58,10 +58,24 @@
     cupNoShow: 0.02,                            // 신청하고 안 나가면 구독자 −2%, 멘탈 −8
     // 소속사 옮기기
     moveFree: 30, moveFee: 3000000, moveWait: 7,   // 소속 30일이 안 돼서 나가면 위약금 300만 원. 떨어지면 7일 뒤에 다시 지원
-    vtQuitLoss: 0.12, vtReborn: 30                 // 기획사 아바타를 두고 나가면 구독자 12%가 떠난다. 30일 안에 새 아바타로 다시 데뷔하면 더 떠나지 않는다
+    vtQuitLoss: 0.12, vtReborn: 30,                // 기획사 아바타를 두고 나가면 구독자 12%가 떠난다. 30일 안에 새 아바타로 다시 데뷔하면 더 떠나지 않는다
+    // 스탯 만렙·스탯 대회
+    statMax: 50,                                 // 스탯 만렙. 처음 찍으면 만렙 사건과 칭호
+    maxViral: 0.01, maxW: 0.3, maxCup: 2,        // 칭호: 그 스탯 비중 30% 이상 콘텐츠 떡상 +1%p, 그 스탯 대회 판정 +2
+    hype: [0.04, 0.025, 0.015], hypeDays: 5     // 스탯 대회 우승·준우승·4강: 닷새 동안 그 스탯 콘텐츠 떡상 +4·2.5·1.5%p
   };
 
   var STAT_IDS = D.STATS.map(function (x) { return x.id; });
+  // 스탯은 만렙(TUNE.statMax)까지. 처음 만렙을 찍으면 칭호가 붙고 만렙 사건이 줄을 선다. 실제로 오른 만큼 돌려준다.
+  function addStat(s, k, v) {
+    var b = s.stats[k]; s.stats[k] = Math.max(1, Math.min(TUNE.statMax, b + v));
+    if (s.stats[k] >= TUNE.statMax) {
+      if (!s.maxed) s.maxed = {};
+      if (!s.maxed[k]) { s.maxed[k] = s.day || 1; (s.maxQ = s.maxQ || []).push(k); if (s.log) addLog(s, statName(k) + ' 만렙! 칭호 「' + D.MAXSTAT[k].title + '」', 'up'); }
+    }
+    return s.stats[k] - b;
+  }
+  function isMax(s, k) { return !!(s.maxed && s.maxed[k]); }
   var CONTENT_BY = {}; D.CONTENT.forEach(function (c) { CONTENT_BY[c.id] = c; });
   var NPC_BY = {}; D.NPCS.forEach(function (n) { NPC_BY[n.id] = n; });
   var MGR_BY = {}; D.MANAGERS.forEach(function (m) { MGR_BY[m.id] = m; });
@@ -130,7 +144,7 @@
       counts: { up: 0, down: 0, viral: 0, flop: 0, live: 0, rest: 0, out: 0, job: 0, scandal: 0, collab: 0, cup: 0, cupWin: 0 },
       lastUpload: 0, lowStreak: 0, shadyMoney: 0, mood: 'base', today: null,
       plat: 'yt', platN: 3, platDay: 0, platLive: {}, ptn: {}, vt: null,
-      game: null, tiers: {}, cups: newCups(), corpApp: {}, corpHist: {}
+      game: null, tiers: {}, cups: newCups(), corpApp: {}, corpHist: {}, maxed: {}, maxQ: [], hype: null
     };
     s.energy = maxEnergy(s);
     addLog(s, '채널 「' + s.channel + '」 개설. 구독자 0명에서 시작한다.', 'mid');
@@ -166,6 +180,8 @@
     if (!s.corpApp) s.corpApp = {};
     if (!s.corpHist) s.corpHist = {};
     if (s.counts.cup == null) { s.counts.cup = 0; s.counts.cupWin = 0; }
+    if (!s.maxed) { s.maxed = {}; s.maxQ = []; STAT_IDS.forEach(function (k) { if (s.stats[k] >= TUNE.statMax) { s.maxed[k] = s.day || 1; s.maxQ.push(k); } }); }
+    if (!s.maxQ) s.maxQ = [];
     var vc = corpOf(s);   // 버튜버 기획사 소속이던 예전 저장: 기획사가 준 아바타로 방송하고 있었던 셈
     if (vc && vc.perk.avatar && !s.vt) s.vt = { tier: vc.perk.avatar, since: s.corp.since || 1, agency: vc.id };
     if (s.flags && s.flags.collab) {
@@ -350,9 +366,16 @@
     return e.t;
   }
 
+  // 만렙 칭호와 스탯 대회 화제: 그 스탯 비중이 큰 콘텐츠의 떡상 확률
+  function statViral(s, c) {
+    var p = 0, w = c.w || {};
+    if (s.maxed) Object.keys(s.maxed).forEach(function (k) { if ((w[k] || 0) >= TUNE.maxW) p += TUNE.maxViral; });
+    if (s.hype && s.day <= s.hype.until && (w[s.hype.stat] || 0) >= TUNE.maxW) p += s.hype.v;
+    return p;
+  }
   function trendMult(s, c) { return s.trend === c.cat ? TUNE.trendMult + s.stats.agi * TUNE.trendAgi : 1; }
   function viralChance(s, c) {
-    var p = TUNE.viralBase + s.stats.cre * TUNE.viralCre + (c.viral || 0) + (s.trend === c.cat ? TUNE.viralTrend : 0) + (s.trait === 'lucky' ? 0.03 : 0) + perk(s, 'viral', 0) + platViral(s, c) + tierViral(s, c);
+    var p = TUNE.viralBase + s.stats.cre * TUNE.viralCre + (c.viral || 0) + (s.trend === c.cat ? TUNE.viralTrend : 0) + (s.trait === 'lucky' ? 0.03 : 0) + perk(s, 'viral', 0) + platViral(s, c) + tierViral(s, c) + statViral(s, c);
     return clamp(p, 0, TUNE.viralCap) * (isRegular(s, c.id) ? TUNE.regViral : 1);
   }
   // 채널이 클수록 구독 전환은 둔해진다(이미 볼 사람은 다 봤다)
@@ -636,7 +659,7 @@
     var subs = npcSubs(s, n), met = s.rel && Object.prototype.hasOwnProperty.call(s.rel, n.id), P = PLAT_BY[n.plat] || PLAT_BY.yt;
     return {
       id: n.id, name: n.name, channel: n.channel, char: n.char || null, icon: n.icon || null, img: n.img || null, subs: subs, rel: relOf(s, n.id), met: !!met,
-      plat: P.id, platName: P.short, unit: P.unit, vt: !!n.vt, face: !!n.face, big: !!n.big, cat: n.cat, stat: n.stat, prof: n.prof || null,
+      plat: P.id, platName: P.short, unit: P.unit, vt: !!n.vt, face: !!n.face, big: !!n.big, cat: n.cat, stat: n.stat, prof: n.prof || null, game: n.game || null, gameTxt: n.game && GAME_BY[n.game] ? GAME_BY[n.game].short + ' ' + tierName(n.game, n.gtier || 0) : null,
       who: (n.channel.indexOf(n.name) >= 0 ? '「' + n.channel + '」' : n.name + ' · 「' + n.channel + '」') + ' ' + (P.id === 'yt' ? '' : P.short + ' ') + P.unit + ' ' + man(subs) + (met ? ' · ' + relLabel(relOf(s, n.id)) : '')
     };
   }
@@ -673,9 +696,12 @@
       var H = PLAT_BY[K.host];
       out.push({ key: 'host', ok: s.plat === K.host || !!(K.invite && s.subs >= K.invite), have: platOf(s).short, label: H.short + '에서 라이브' + (K.invite ? ' (구독자 ' + man(K.invite) + '명부터는 초청)' : '') });
     }
-    if (K.games) out.push({ key: 'game', ok: !!g && K.games.indexOf(g.id) >= 0, have: g ? g.short : '없음', label: K.games.map(function (id) { return GAME_BY[id].short; }).join('·') + ' 주 종목' });
+    if (K.stat) {
+      out.push({ key: 'stat', ok: s.stats[K.stat] >= K.need.stat, have: s.stats[K.stat], label: statName(K.stat) + ' ' + K.need.stat + ' 이상' });
+      if (K.noVt) out.push({ key: 'vt', ok: !s.vt, have: '버튜버', label: '얼굴 방송(버튜버 불가)' });
+    } else if (K.games) out.push({ key: 'game', ok: !!g && K.games.indexOf(g.id) >= 0, have: g ? g.short : '없음', label: K.games.map(function (id) { return GAME_BY[id].short; }).join('·') + ' 주 종목' });
     else out.push({ key: 'game', ok: !!g, have: '없음', label: '주 종목' });
-    if (K.need.tier != null) out.push({ key: 'tier', ok: t >= K.need.tier, have: g ? tierName(g.id, t) : '—', label: D.TIER_NAMES[K.need.tier] + ' 이상' });
+    if (!K.stat && K.need.tier != null) out.push({ key: 'tier', ok: t >= K.need.tier, have: g ? tierName(g.id, t) : '—', label: D.TIER_NAMES[K.need.tier] + ' 이상' });
     if (K.need.subs) out.push({ key: 'subs', ok: s.subs >= K.need.subs, have: s.subs, label: '구독자 ' + man(K.need.subs) + '명' });
     return out;
   }
@@ -721,6 +747,8 @@
     if (st.state === 'signed' || st.state === 'today') return { error: '이미 신청했다' };
     if (st.state === 'locked') return { error: '참가 조건이 모자라다' };
     if (st.state !== 'open') return { error: st.state === 'soon' ? st.opens + '일차부터 신청할 수 있다' : '남은 대회가 없다' };
+    var clash = Object.keys(s.cups.signed).filter(function (id) { return s.cups.signed[id].day === st.day && CUP_BY[id]; })[0];
+    if (clash) return { error: '그날은 ' + CUP_BY[clash].name + ' 신청이 돼 있다' };
     s.cups.signed[K.id] = { day: st.day, mate: mate || null, pledge: null, since: s.day };
     addLog(s, K.name + ' 참가 신청 (' + st.day + '일차)', 'mid');
     return { ok: true, K: K, day: st.day };
@@ -730,7 +758,7 @@
     var team = [];
     if (sg && sg.mate && NPC_BY[sg.mate]) team.push(NPC_BY[sg.mate]);
     npcCands(s, 'peer').filter(function (n) { return relOf(s, n.id) >= 1; })
-      .sort(function (a, b) { return ((b.cat === '게임') - (a.cat === '게임')) || (relOf(s, b.id) - relOf(s, a.id)); })
+      .sort(function (a, b) { return ((b.game === s.game) - (a.game === s.game)) || ((b.cat === '게임') - (a.cat === '게임')) || (relOf(s, b.id) - relOf(s, a.id)); })
       .forEach(function (n) { if (team.length < 2 && team.indexOf(n) < 0) team.push(n); });
     return team.map(function (n) { var r = relOf(s, n.id); return { id: n.id, name: n.name, rel: r, bonus: r >= 2 ? 1 : r >= 1 ? 0.5 : 0, npc: npcInfo(s, n) }; });
   }
@@ -750,9 +778,10 @@
     R = R || Math.random;
     var K = CUP_BY[id], sg = K && s.cups && s.cups.signed[K.id], g = gameOf(s);
     if (!K || !sg || sg.day !== s.day) return { error: '오늘 나갈 대회가 없다' };
-    if (!g) return { error: '주 종목이 없다' };
-    var t = Math.max(0, tierOf(s)), teamPlay = !!K.team && !g.solo, team = teamPlay ? cupTeam(s, sg) : [];
-    var bonus = [{ label: '게임 실력', v: Math.floor(gameSkill(s) / TUNE.cupSkill) }, { label: tierName(g.id, t), v: D.TIERS[t].cup || 0 }];
+    if (!g && !K.stat) return { error: '주 종목이 없다' };
+    var t = g ? Math.max(0, tierOf(s)) : 0, teamPlay = !!K.team && !!g && !g.solo, team = teamPlay ? cupTeam(s, sg) : [];
+    var bonus = K.stat ? [{ label: statName(K.stat), v: Math.floor(s.stats[K.stat] / TUNE.cupSkill) }].concat(isMax(s, K.stat) ? [{ label: '만렙 칭호', v: TUNE.maxCup }] : [])
+      : [{ label: '게임 실력', v: Math.floor(gameSkill(s) / TUNE.cupSkill) }, { label: tierName(g.id, t), v: D.TIERS[t].cup || 0 }];
     var tb = Math.floor(team.reduce(function (a, m) { return a + m.bonus; }, 0));
     if (tb) bonus.push({ label: '팀워크', v: tb });
     if (sg.pledge) bonus.push({ label: '공약 응원', v: 1 });
@@ -788,9 +817,12 @@
     var dm = place ? [0, 15, 8, 5, 3][place] : -4;
     if (sg.pledge === 'penalty' && place !== 1) dm -= 5;
     var m0 = s.mental; s.mental = clamp(s.mental + dm, 0, 100); if (s.mental !== m0) lines.push({ label: '멘탈', v: s.mental - m0, text: (s.mental > m0 ? '+' : '') + (s.mental - m0) });
-    var e0 = s.energy; s.energy = Math.max(0, s.energy - TUNE.cupCost); if (s.energy !== e0) lines.push({ label: '컨디션', v: -1, text: String(s.energy - e0) });
+    var e0 = s.energy; s.energy = Math.max(0, s.energy - (K.cost || TUNE.cupCost)); if (s.energy !== e0) lines.push({ label: '컨디션', v: -1, text: String(s.energy - e0) });
     var exp = 30 + 15 * wins; s.exp += exp; lines.push({ label: '경험치', v: 1, text: '+' + exp });
-    var lp = wins ? addLp(s, TUNE.cupLp * wins) : null;
+    var lp = wins && !K.stat ? addLp(s, TUNE.cupLp * wins) : null;
+    // 스탯 대회에서 입상하면 며칠 동안 그 스탯 콘텐츠가 화제가 된다(떡상 확률)
+    var hype = K.stat && place && place <= 3 ? { stat: K.stat, v: TUNE.hype[place - 1], until: s.day + TUNE.hypeDays, name: K.name } : null;
+    if (hype && !(s.hype && s.hype.until >= s.day && s.hype.v > hype.v)) { s.hype = hype; lines.push({ label: '화제', v: 1, text: TUNE.hypeDays + '일 동안 ' + statName(K.stat) + ' 콘텐츠 떡상 +' + Math.round(hype.v * 1000) / 10 + '%p' }); }
     if (lp) lines.push({ label: g.short + ' LP', v: 1, text: '+' + lp.d + ' (' + lp.lp + (lp.t < topTier() ? '/' + TUNE.lpPromo : '') + ')' });
     team.forEach(function (m) {
       var r0 = relOf(s, m.id), r1 = wins ? clamp(r0 + 1, -3, 5) : r0;
@@ -803,15 +835,15 @@
     s.views += views; s.pool += views * 0.25; s.videos += 1; s.lastUpload = s.day; s.counts.live++;
     s.counts.cup = (s.counts.cup || 0) + 1; if (place === 1) s.counts.cupWin = (s.counts.cupWin || 0) + 1;
     delete s.cups.signed[K.id];
-    s.cups.last = { id: K.id, name: K.name, day: s.day, place: place, label: label, wins: wins, prize: prize, subs: gain, mates: team.map(function (m) { return m.id; }), game: g.id };
-    s.cups.hist.unshift({ id: K.id, name: K.name, day: s.day, place: place, label: label, prize: prize, game: g.id });
+    s.cups.last = { id: K.id, name: K.name, day: s.day, place: place, label: label, wins: wins, prize: prize, subs: gain, mates: team.map(function (m) { return m.id; }), game: g ? g.id : null, stat: K.stat || null };
+    s.cups.hist.unshift({ id: K.id, name: K.name, day: s.day, place: place, label: label, prize: prize, game: g ? g.id : null, stat: K.stat || null });
     if (s.cups.hist.length > 20) s.cups.hist.pop();
     s.cups.prize = (s.cups.prize || 0) + prize;
     if (place && (!s.cups.best || place < s.cups.best)) s.cups.best = place;
     s.mood = place === 1 || place === 2 ? 'up' : place ? 'base' : 'down';
     addLog(s, K.name + ' ' + label + (prize ? ' — 상금 ' + won(prize) : '') + ', 구독자 +' + gain.toLocaleString('ko-KR'), place && place <= 2 ? 'up' : place ? 'mid' : 'down');
     var fan = prize > 0 && !(sg.pledge === 'share' && place === 1);
-    return { K: K, game: g, tier: t, team: team, teamPlay: teamPlay, bonus: bonus, mod: mod, rounds: rounds, wins: wins, n: n, place: place, label: label, prize: prize, give: give, subs: gain,
+    return { K: K, game: g, stat: K.stat || null, hype: hype, tier: t, team: team, teamPlay: teamPlay, bonus: bonus, mod: mod, rounds: rounds, wins: wins, n: n, place: place, label: label, prize: prize, give: give, subs: gain,
       views: views, story: story, pledge: sg.pledge, host: !!host, lines: lines, fan: fan, ctx: { content: false, cup: true, fan: fan } };
   }
 
@@ -1073,7 +1105,8 @@
     if (d > 0 && s.points <= 0) return false;
     if (d < 0) return false;
     if (k === 'look' && s.vt) return false;   // 버튜버는 외모를 안 쓴다
-    s.stats[k] += 1; s.points -= 1;
+    if (s.stats[k] >= TUNE.statMax) return false;
+    addStat(s, k, 1); s.points -= 1;
     if (k === 'hp') s.energy = Math.min(maxEnergy(s), s.energy + 3);
     return true;
   }
@@ -1156,6 +1189,7 @@
   function pickEvent(s, ctx, R) {
     R = R || Math.random; ctx = ctx || {};
     if (ctx.cup) return ctx.fan && s.cups && s.cups.last ? instance(D.FORCED.cupfan, s, ctx, R) : null;   // 대회 날은 대회 뒤 구독자 이벤트만
+    if (s.maxQ && s.maxQ.length && !inSchool(s)) { var mk = s.maxQ.shift(); return instance(D.FORCED['max_' + mk], s, ctx, R); }   // 스탯 만렙 사건
     if (s.flags.shady && s.day - (s.flags.shadyDay || 0) >= 4 && R() < 0.28) { s.seen.exposed = s.day; return instance(D.FORCED.exposed, s, ctx, R); }
     if (ctx.content && ctx.last && ctx.last.lp && promoReady(s)) return instance(D.FORCED.promo, s, ctx, R);   // LP 100이면 바로 승급전
     if (s.lowStreak >= 2 && !(s.seen.burnout && s.day - s.seen.burnout < 6) && R() < 0.6 * (hasSkill(s, 'sched') ? TUNE.mgrBurnout : 1)) { s.seen.burnout = s.day; return instance(D.FORCED.burnout, s, ctx, R); }
@@ -1251,7 +1285,7 @@
     if (fx.energy) { var be = s.energy; s.energy = clamp(s.energy + Math.round(m(fx.energy)), 0, maxEnergy(s)); add('컨디션', s.energy - be); }
     if (fx.exp) { s.exp += Math.round(m(fx.exp)); add('경험치', Math.round(m(fx.exp))); }
     if (fx.points) { s.points += fx.points; add('스탯 포인트', fx.points); }
-    if (fx.stats) Object.keys(fx.stats).forEach(function (k) { var v = Math.max(1, Math.round(m(fx.stats[k]))); s.stats[k] += v; add(statName(k), v); });
+    if (fx.stats) Object.keys(fx.stats).forEach(function (k) { var v = addStat(s, k, Math.max(1, Math.round(m(fx.stats[k])))); if (v) add(statName(k), v); });
     if (fx.study && s.school) { var sv = Math.round(m(fx.study)), s0 = s.school.study; s.school.study = Math.max(TUNE.studyMin, s0 + sv); add('공부 점수', s.school.study - s0); }
     if (fx.buff) {
       s.buffs.push({ mult: fx.buff.mult, uses: fx.buff.uses, label: fx.buff.label });
@@ -1370,7 +1404,7 @@
     var term = termOf(s), lines = [];
     Object.keys(a.gain).forEach(function (st, i) {
       var v = a.gain[st] + (term.vac && i === 0 ? 1 : 0);   // 방학엔 시간이 많다
-      s.stats[st] += v; lines.push({ label: statName(st), v: 1, text: '+' + v });
+      v = addStat(s, st, v); if (v) lines.push({ label: statName(st), v: 1, text: '+' + v });
     });
     if (a.study) { var s0 = s.school.study; s.school.study = Math.max(TUNE.studyMin, s0 + a.study); if (s.school.study !== s0) lines.push({ label: '공부 점수', v: a.study, text: (a.study > 0 ? '+' : '') + (s.school.study - s0) }); }
     if (a.money) { var mb = s.money; s.money = Math.max(0, s.money + a.money); lines.push({ label: '돈', v: a.money, text: (a.money > 0 ? '+' : '-') + won(Math.abs(s.money - mb)) }); }
@@ -1521,7 +1555,7 @@
     maxEnergy: maxEnergy, costOf: costOf, quality: quality, stars: stars, fatigue: fatigue, canMake: canMake, lacks: lacks, viralChance: viralChance, trendMult: trendMult,
     produce: produce, rest: rest, outing: outing, job: job, gearNext: gearNext, buy: buy,
     endDay: endDay, breakdown: breakdown, skipDays: skipDays, need: need, levelUps: levelUps, milestones: milestones, allocate: allocate,
-    pickEvent: pickEvent, resolve: resolve, chance: chance, ending: ending, statName: statName, won: won, sponsorFee: sponsorFee,
+    isMax: isMax, statViral: statViral, addStat: addStat, pickEvent: pickEvent, resolve: resolve, chance: chance, ending: ending, statName: statName, won: won, sponsorFee: sponsorFee,
     upgrade: upgrade, jo: jo, man: man, isRegular: isRegular, shareOf: shareOf, toRegular: toRegular, mix: mix,
     relOf: relOf, relLabel: relLabel, mates: mates, NPC_BY: NPC_BY,
     MGR_BY: MGR_BY, mgrOf: mgrOf, hasSkill: hasSkill, mgrOffer: mgrOffer, canHire: canHire, hire: hire, fire: fire,

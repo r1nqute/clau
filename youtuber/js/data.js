@@ -132,6 +132,19 @@
       prize: [30000000, 12000000, 5000000, 2000000], fame: 2, dc: [15, 17, 19, 21],
       about: '구독자 3만 명이 넘는 크리에이터만 나오는 큰 리그. 플랫폼 상관없이 누구나 신청할 수 있다.' }
   ];
+  // 스탯 대회: 게임이 아니라 스탯 하나로 겨루는 개인전. 주 종목이 없어도 된다. 입상하면 며칠 동안 그 스탯 콘텐츠가 화제가 된다(떡상 확률 +).
+  // stat: 겨루는 스탯 / need.stat: 그 스탯 조건. 대회 이름과 내용은 전부 게임 속 설정이다.
+  var STAT_CUP = { need: { stat: 16, subs: 1000 }, team: false, prize: [5000000, 2000000, 800000], fame: 0.7, dc: [13, 16, 19], cost: 25 };
+  [
+    { id: 'ironrace', stat: 'hp', name: '크리에이터 철인 레이스', icon: 'bottle', days: [18, 58], about: '달리기, 자전거, 수영을 하루에 끝내는 체력 대회. 숨이 턱까지 차오르는 모습이 그대로 생중계된다.' },
+    { id: 'quizking', stat: 'int', name: '크리에이터 퀴즈왕', icon: 'book-open', days: [22, 64], about: '시사부터 잡학까지 묻는 퀴즈 토너먼트. 정답 하나에 채팅창이 "와 이걸 아네"로 도배된다.' },
+    { id: 'talkbattle', stat: 'talk', name: '입담 배틀 토너먼트', icon: 'mic', days: [28, 68], about: '주제 하나로 3분씩 말로 붙는 토크 배틀. 명대사 하나면 클립이 온 커뮤니티에 돈다.' },
+    { id: 'reflex', stat: 'agi', name: '순발력 챌린지 대회', icon: 'hourglass', days: [40, 78], about: '반응 속도, 리듬 게임, 몸으로 하는 미션까지. 손이 빠른 사람이 이긴다.' },
+    { id: 'shortsfest', stat: 'cre', name: '쇼츠 영상제', icon: 'phone', days: [20, 44, 74], about: '1분짜리 영상 하나로 겨루는 영상제. 심사위원 앞에서 기획 의도를 발표한다.' },
+    { id: 'charity', stat: 'kind', name: '자선 방송 페스티벌', icon: 'coin', days: [33, 88], about: '하루 동안 모금 방송을 하는 축제. 시청자 마음을 가장 많이 움직인 사람이 상을 받고, 상금은 이름을 걸고 쓴다.' },
+    { id: 'fashionweek', stat: 'look', name: '크리에이터 패션위크', icon: 'brushes', days: [38, 76], noVt: true, about: '크리에이터들이 런웨이에 서는 날. 사진 한 장이 썸네일 백 장보다 세다.' },
+    { id: 'singking', stat: 'sing', name: '스트리머 노래왕', icon: 'headphones', days: [42, 80], about: '예선 녹음, 본선 라이브, 결승 무반주. 마지막 소절에서 채팅창이 멈춘다.' }
+  ].forEach(function (k) { Object.keys(STAT_CUP).forEach(function (x) { if (k[x] == null) k[x] = STAT_CUP[x]; }); k.host = null; k.games = null; TOURNEYS.push(k); });
   // 상대 팀 이름이 모자랄 때 쓴다
   var CUP_FOES = ['팀 고인물', '팀 새벽세시', '치킨은반반', '민초연합', '랭크 지박령', '피지컬 괴물들', '퇴근하고싶다', '탕수육부먹파', '팀 에임핵아님', '버스기사 협회'];
   var GAME_BY = {}; GAMES.forEach(function (g) { GAME_BY[g.id] = g; });
@@ -228,7 +241,7 @@
       ok: '두 시간 내내 웃음이 끊이지 않았다. 「하나랑 수다」 시청자들이 우르르 넘어왔다.',
       fail: '둘 다 말이 많아서 서로 말을 자꾸 끊었다. 채팅창: "한 명씩 말해 주세요 ㅋㅋ"',
       prof: { tag: '다정한 수다쟁이', line: '오늘도 와 줬네? 고마워!', like: '라면, 썸네일 글씨체 고르기', bio: '구독자 닉네임을 하나하나 기억하는 토크 유튜버. 댓글 읽다가 방송 시간을 넘기기 일쑤다.' } },
-    { id: 'rin', char: 'rin', name: '린', channel: 'RIN', plat: 'chzzk', cat: '게임', k: 1.6, stat: 'agi', go: '랭크 듀오 간다',
+    { id: 'rin', char: 'rin', name: '린', channel: 'RIN', plat: 'chzzk', cat: '게임', game: 'lol', gtier: 5, k: 1.6, stat: 'agi', go: '랭크 듀오 간다',
       offer: '"...「RIN」 린이야. 랭크 듀오 할래? 못하면 버스 태워 줄게."',
       again: '"오늘 듀오 돼? ...딱히 기다린 건 아니고."',
       ok: '마지막 판, 둘이서 1대3 역전승. 하이라이트가 양쪽 채널에서 동시에 돌았다.',
@@ -270,7 +283,7 @@
       ok: '서로 웃음을 참다가 동시에 터졌다. 그 장면이 그대로 밈이 됐다.',
       fail: '첫 판에 바로 웃어서 벌칙 풀코스. 얼굴에 밀가루를 뒤집어썼다.',
       prof: { tag: '밈 장인', line: '웃으면 벌칙!!', like: '웃참 챌린지, 밀가루 벌칙', bio: '숲에서 예능 방송을 하는 스트리머. 요즘 도는 밈은 다 이 방송에서 시작됐다는 소문이 있다.' } },
-    { id: 'dodo', img: 'dodo', name: '도도', channel: '도도한 FPS', plat: 'chzzk', cat: '게임', k: 1.4, stat: 'agi', go: '스크림 간다',
+    { id: 'dodo', img: 'dodo', name: '도도', channel: '도도한 FPS', plat: 'chzzk', cat: '게임', game: 'pubg', gtier: 6, k: 1.4, stat: 'agi', go: '스크림 간다',
       offer: '"치지직에서 FPS 하는 도도예요. 이번 주 스트리머 스크림에 한 자리 비는데, 올래요?"',
       again: '"자리 하나 비워 뒀어요. 이번엔 캐리해 줘요."',
       ok: '마지막 라운드 클러치. 도도가 처음으로 마이크에 대고 소리를 질렀다.',
@@ -282,13 +295,13 @@
       ok: '사연 하나에 둘 다 울컥했다. 애청자들이 별풍선으로 박수를 보냈다.',
       fail: '긴장해서 사연 보낸 분 닉네임을 잘못 읽었다. 별하가 웃으며 다시 읽어 줬다.',
       prof: { tag: '새벽 감성 라디오', line: '오늘 밤도 별 하나 띄워 둘게요.', like: '사연, 캐모마일 차', bio: '숲에서 보이는 라디오를 하는 스트리머. 목소리 하나로 새벽 두 시를 책임진다.' } },
-    { id: 'mia', img: 'mia', name: '미아', channel: 'Mia Plays', plat: 'twitch', cat: '게임', k: 1.1, stat: 'int', go: '영어 합방 도전',
+    { id: 'mia', img: 'mia', name: '미아', channel: 'Mia Plays', plat: 'twitch', cat: '게임', game: 'valo', gtier: 6, k: 1.1, stat: 'int', go: '영어 합방 도전',
       offer: '"Hi! 트위치에서 해외 시청자랑 방송하는 미아예요. 같이 영어 합방 해요! 통역은 반반!"',
       again: '"My chat misses you! 또 해요!"',
       ok: '어설픈 영어에도 해외 채팅이 터졌다. "KOREAN FRIEND!!" 클립이 돌았다.',
       fail: '영어가 안 나와서 "예스"만 열두 번 했다. 그 장면이 밈이 됐다.',
       prof: { tag: '두 나라 말 게이머', line: 'Chat, say hi!', like: '인디 게임, 떡볶이', bio: '미국에서 자라 서울로 온 트위치 스트리머. 해외 시청자에게 한국을 소개하는 게 취미다.' } },
-    { id: 'nabi', img: 'nabi', name: '나비', channel: '나비 NABI', plat: 'chzzk', vt: true, cat: '게임', k: 1.2, stat: 'agi', go: '버튜버 합방 콜',
+    { id: 'nabi', img: 'nabi', name: '나비', channel: '나비 NABI', plat: 'chzzk', vt: true, cat: '게임', game: 'ow', gtier: 4, k: 1.2, stat: 'agi', go: '버튜버 합방 콜',
       offer: '"치지직 버튜버 나비예요! 같이 공포게임 해요! 저 혼자는 무서워요..."',
       again: '"또 무서운 거 나왔어요... 같이 해 줄 거죠?"',
       ok: '비명 합창 두 시간. 아바타 둘이 동시에 튀어 오르는 클립이 퍼졌다.',
@@ -300,7 +313,7 @@
       ok: '둘의 목소리가 포개지자 채팅창이 "zzz"로 가득 찼다. 칭찬이다.',
       fail: '내가 먼저 졸아 버렸다. 하루의 아바타가 조용히 이불을 덮어 줬다.',
       prof: { tag: '졸린 목소리', line: '...자장자장...', like: '베개, 빗소리', bio: '트위치에서 ASMR과 자장가를 하는 버튜버. 해외 팬들이 잠들기 전에 틀어 둔다.' } },
-    { id: 'jun', img: 'jun', name: '준', channel: '캐스터 준', plat: 'chzzk', cat: '게임', k: 1.5, stat: 'talk', go: '같이 중계한다',
+    { id: 'jun', img: 'jun', name: '준', channel: '캐스터 준', plat: 'chzzk', cat: '게임', game: 'sc', gtier: 6, k: 1.5, stat: 'talk', go: '같이 중계한다',
       offer: '"치지직에서 e스포츠 같이 보기를 하는 캐스터 준입니다. 결승전 날 해설로 모시고 싶습니다!"',
       again: '"이번 시즌도 같이 중계하시죠. 자리는 비워 뒀습니다."',
       ok: '역전승 순간 둘이 동시에 소리쳤다. 그 중계 클립이 커뮤니티 1위에 올랐다.',
@@ -1218,6 +1231,10 @@
       about: 'ANYCOLOR 주식회사(도쿄)의 VTuber 기획사. 얼굴 대신 아바타로 방송한다.',
       need: { talk: 16, agi: 12, int: 10 }, move: { subs: 15000, talk: 18, agi: 13, int: 10 }, needNote: '일본어 실력은 지능으로 본다', test: { stat: 'talk', dc: 17, label: '오디션' },
       perk: { cut: 0.7, debut: 10000, avatar: 2, cats: { '토크': 1.08, '게임': 1.04 }, collab: 1.5 } },
+    { id: 'stellive', name: '스텔라이브', where: '한국 · VTuber 기획사', kind: 'vtuber', icon: 'mp3',
+      about: '한국의 VTuber 기획사. 노래와 게임 방송을 하는 버튜버들이 소속돼 있다. 얼굴 대신 아바타로 방송한다.',
+      need: { sing: 14, talk: 13, agi: 10 }, move: { subs: 10000, sing: 16, talk: 14, agi: 11 }, test: { stat: 'sing', dc: 16, label: '오디션' },
+      perk: { cut: 0.7, debut: 8000, avatar: 2, cats: { '음악': 1.06, '게임': 1.06 }, dono: 1.25 } },
     { id: 'ytkr', name: '유튜브 코리아', where: '한국 · 구글코리아', kind: 'job', icon: 'laptop',
       about: '구글코리아 안의 유튜브 팀. 대학을 마치고 들어가 크리에이터 파트너 업무를 한다. 방송은 퇴근 후에.',
       need: { suneung: 2, int: 16 }, test: { stat: 'int', dc: 15, label: '직무 면접' },
@@ -1230,6 +1247,26 @@
 
   var CORP_KIND = {}, CORP_AV = {};
   COMPANIES.forEach(function (c) { CORP_KIND[c.id] = c.kind; if (c.perk.avatar) CORP_AV[c.id] = c.perk.avatar; });
+
+  // 스탯 만렙(50) 사건. 처음 찍으면 칭호가 붙는다: 그 스탯 비중이 큰 콘텐츠 떡상 +1%p, 그 스탯 대회 판정 +2
+  var MAXSTAT = {
+    hp: { title: '강철 체력', icon: 'bottle', text: '아침 운동을 마치고 거울을 봤다. 지쳤다는 느낌이 뭔지 기억이 안 난다. 커뮤니티에 「{name} 체력은 버그다」라는 글이 올라왔다.',
+      a: ['24시간 연속 생방송에 도전한다', '하루 종일 버틴 방송이 클립으로 쪼개져 사방에 돌았다.'], b: ['구독자들과 홈트 챌린지를 연다', '수천 명이 따라 하고 인증을 올렸다.'] },
+    int: { title: '걸어 다니는 백과사전', icon: 'book-open', text: '시청자 질문에 출처까지 달아 답했다. 「{name}한테 물어보면 다 나옴」이라는 말이 밈이 됐다.',
+      a: ['구독자 질문 1000개 답변 방송', '여덟 시간 동안 질문 천 개에 답했다. 검색으로 들어오는 사람이 늘었다.'], b: ['공부법 강의 영상을 올린다', '시험 기간마다 다시 찾아오는 영상이 됐다.'] },
+    talk: { title: '입담의 신', icon: 'mic', text: '말 한마디 한마디가 클립이 된다. 다른 방송인들이 「{name} 말투」를 따라 하기 시작했다.',
+      a: ['게스트 없이 혼자 3시간 토크쇼', '혼자서 세 시간을 채웠는데 아무도 나가지 않았다.'], b: ['명대사 모음집을 직접 고른다', '「명대사 모음」이 쇼츠로 퍼졌다.'] },
+    agi: { title: '반응속도 0.1초', icon: 'hourglass', text: '반응 속도 측정 사이트에서 말도 안 되는 기록이 나왔다. 채팅창: "핵 아님?"',
+      a: ['반응 속도 챌린지 생방송', '시청자 도전자들을 전부 이겼다. 「인간 맞냐」 클립이 돌았다.'], b: ['손 캠을 켜고 방송한다', '손만 보여 주는 방송인데 시청자가 몰렸다.'] },
+    cre: { title: '알고리즘의 총아', icon: 'pencils', text: '기획 노트 한 권이 아이디어로 꽉 찼다. 「{name} 썸네일 따라 하기」가 유행이 됐다.',
+      a: ['구독자 아이디어로 영상 열 편 기획', '구독자 아이디어로 만든 시리즈가 다 잘됐다.'], b: ['기획 비법을 공개한다', '다른 크리에이터들이 영상에서 이 채널 이름을 말하기 시작했다.'] },
+    kind: { title: '국민 호감', icon: 'bell', text: '악플을 단 사람이 스스로 사과 댓글을 남겼다. 「{name}은 욕할 데가 없다」는 말이 돈다.',
+      a: ['구독자 이름으로 기부 방송', '모금액이 목표를 세 배 넘겼다. 기사도 났다.'], b: ['구독자 고민 상담 방송', '"덕분에 버텼어요" 댓글이 수백 개 달렸다.'] },
+    look: { title: '화면 찢는 비주얼', icon: 'brushes', text: '방송 캡처 한 장이 커뮤니티 인기글에 올랐다. 「{name} 실물 궁금하다」는 댓글이 줄을 잇는다.',
+      a: ['화보 촬영 비하인드를 공개한다', '비하인드 영상 썸네일만으로 클릭이 쏟아졌다.'], b: ['구독자 코디 추천 방송', '추천 코디가 저장되고 공유됐다.'] },
+    sing: { title: '천상의 목소리', icon: 'headphones', text: '노래 클립 하나가 반복 재생 기록을 세웠다. 「{name} 음원 내 주세요」 댓글이 쌓인다.',
+      a: ['신청곡 100곡 라이브', '목이 쉴 때까지 불렀다. 다시보기가 플레이리스트처럼 돌았다.'], b: ['첫 자작곡을 공개한다', '자작곡이 쇼츠 배경음으로 쓰이기 시작했다.'] }
+  };
 
   // 따로 굴리는 사건: 뒷광고 폭로, 번아웃, 승급전, 대회 뒤 구독자 이벤트
   var FORCED = {
@@ -1275,11 +1312,20 @@
       } }
   };
 
+  Object.keys(MAXSTAT).forEach(function (k) {
+    var M = MAXSTAT[k], nm = STATS.filter(function (x) { return x.id === k; })[0].name;
+    FORCED['max_' + k] = { id: 'max_' + k, tone: 'up', title: nm + ' 만렙! 「' + M.title + '」', icon: M.icon, who: nm + ' 50 · 칭호 「' + M.title + '」',
+      text: M.text + ' (칭호: ' + nm + ' 콘텐츠 떡상 +1%p, ' + nm + ' 대회 판정 +2)',
+      choices: [
+        { label: M.a[0], ok: { text: M.a[1], fx: { subsPct: 0.025, subsMin: 300, energy: -20, buff: { mult: 1.3, uses: 3, label: '만렙 화제' } } } },
+        { label: M.b[0], ok: { text: M.b[1], fx: { subsPct: 0.015, subsMin: 150, mental: 12, exp: 40 } } }] };
+  });
+
   root.TS_DATA = {
     STATS: STATS, CONTENT: CONTENT, CATS: CATS, GEAR: GEAR, GEAR_BONUS: GEAR_BONUS, ROOM_BONUS: ROOM_BONUS, ROOM_REST: ROOM_REST,
     STAFF_COST: STAFF_COST, STAFF_Q: STAFF_Q, SKILLS: SKILLS, MANAGERS: MANAGERS, PINS: PINS, TRAITS: TRAITS, CHARS: CHARS, NPCS: NPCS, MILESTONES: MILESTONES, ENDINGS: ENDINGS, EPITHETS: EPITHETS,
     FILL: FILL, TITLES: TITLES, THUMB: THUMB, NICKS: NICKS, COMMENTS: COMMENTS, EVENTS: EVENTS, FORCED: FORCED,
     TERMS: TERMS, SCHOOL_ACTS: SCHOOL_ACTS, SCHOOL_EVENTS: SCHOOL_EVENTS, COMPANIES: COMPANIES,
-    PLATFORMS: PLATFORMS, AVATARS: AVATARS, GAMES: GAMES, TIER_NAMES: TIER_NAMES, TIERS: TIERS, TOURNEYS: TOURNEYS, CUP_FOES: CUP_FOES
+    PLATFORMS: PLATFORMS, AVATARS: AVATARS, GAMES: GAMES, TIER_NAMES: TIER_NAMES, TIERS: TIERS, TOURNEYS: TOURNEYS, CUP_FOES: CUP_FOES, MAXSTAT: MAXSTAT
   };
 })(typeof window !== 'undefined' ? window : globalThis);
