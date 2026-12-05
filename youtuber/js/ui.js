@@ -106,8 +106,26 @@
     return '<svg class="die' + (C && C.rolled && !RM ? ' roll' : '') + '" viewBox="0 0 100 100" role="img" aria-label="주사위 ' + n + '"><rect x="4" y="4" width="92" height="92" rx="20" fill="#fff" stroke="#16141b" stroke-width="5"/>' +
       P[n].map((p) => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="' + (n === 1 ? '#ff3355' : '#16141b') + '"/>').join('') + '</svg>';
   }
+  const createOpts = () => ({ name: C.name, channel: C.channel, char: C.char, trait: C.trait, alloc: C.alloc, op: !!C.op, stats: C.op ? C.ops : null });
   function previewState() {
-    return T.newGame({ name: C.name, channel: C.channel, char: C.char, trait: C.trait, alloc: C.alloc }, () => 0.5);
+    return T.newGame(createOpts(), () => 0.5);
+  }
+  // OP 모드: 주사위 대신 스탯을 직접 정한다
+  function opCreate(reco) {
+    const MX = T.TUNE.statMax;
+    return '<h1 class="ch">OP 모드</h1><p class="cs">주사위 없이 원하는 스탯으로 시작한다. 스탯마다 1~' + MX + '. 만렙(' + MX + ')으로 시작한 스탯은 방송을 시작하면 만렙 사건과 칭호가 나온다.</p>' +
+      '<div class="row2" style="margin-bottom:8px"><button class="btn red" data-act="opmode">OP 모드 끄기</button><button class="btn" data-act="opall" data-arg="' + MX + '">전부 ' + MX + '</button></div>' +
+      '<div class="row2" style="margin-bottom:12px"><button class="btn" data-act="opall" data-arg="20">전부 20</button><button class="btn" data-act="opall" data-arg="' + T.TUNE.statBase + '">전부 ' + T.TUNE.statBase + '</button></div>' +
+      '<div class="alloc">' + D.STATS.map((st) => {
+        const v = C.ops[st.id];
+        return '<div class="arow op" style="--sc:' + st.color + '"><span class="sn">' + st.name + '</span><span class="sb"><i style="width:' + (v / MX * 100) + '%"></i></span>' +
+          '<button class="pm" data-act="opd" data-arg="' + st.id + ':-5" aria-label="' + st.name + ' 5 빼기"' + (v > 1 ? '' : ' disabled') + '>−5</button>' +
+          '<button class="pm" data-act="opd" data-arg="' + st.id + ':-1" aria-label="' + st.name + ' 빼기"' + (v > 1 ? '' : ' disabled') + '>−</button><span class="sv">' + v + '</span>' +
+          '<button class="pm" data-act="opd" data-arg="' + st.id + ':1" aria-label="' + st.name + ' 더하기"' + (v < MX ? '' : ' disabled') + '>+</button>' +
+          '<button class="pm" data-act="opd" data-arg="' + st.id + ':5" aria-label="' + st.name + ' 5 더하기"' + (v < MX ? '' : ' disabled') + '>+5</button></div>';
+      }).join('') + '</div>' +
+      '<p class="reco">이 스탯이면 잘 맞을 콘텐츠: ' + (reco || '아직 모른다') + '</p>' +
+      '<div class="row2"><button class="btn" data-act="step" data-arg="1">이전</button><button class="btn red" data-act="start">고등학교 입학</button></div>';
   }
   function renderCreate() {
     const el = $('create');
@@ -123,10 +141,12 @@
     const reco = D.CONTENT.filter((c) => T.visible(ps, c) && !T.gate(ps, c) && !T.lacks(ps, c).length)
       .map((c) => ({ c: c, v: T.quality(ps, c) * c.appeal })).sort((a, b) => b.v - a.v).slice(0, 3)
       .map((o) => esc(o.c.name)).join(' · ');
+    if (C.op) { el.innerHTML = opCreate(reco); C.rolled = false; return; }
     el.innerHTML = '<h1 class="ch">열일곱, 타고난 것</h1><p class="cs">기본 ' + T.TUNE.statBase + '에 주사위 포인트를 나눠 준다. 지금은 한 스탯 ' + T.TUNE.startCap + '까지. 나머지는 고등학교 3년 동안 키운다.</p>' +
       '<div class="dice">' + C.pool.dice.map(dieSVG).join('') + '<span class="eq">+ ' + T.TUNE.poolBase + ' =</span><span class="tot">' + C.pool.total + '</span></div>' +
       '<div class="trait"><b>특성 · ' + esc(tr.name) + '</b><span>' + esc(tr.desc) + '</span></div>' +
       '<div class="row2" style="margin-bottom:12px"><button class="btn" data-act="reroll"' + (C.rerolls ? '' : ' disabled') + '>다시 굴리기 (' + C.rerolls + ')</button><button class="btn" data-act="autoalloc">알아서 분배</button></div>' +
+      '<button class="btn wide opb" data-act="opmode" style="margin-bottom:12px">OP 모드 · 원하는 스탯으로 시작</button>' +
       '<div class="left"><span>남은 포인트</span><span class="num">' + left + '</span></div>' +
       '<div class="alloc">' + D.STATS.map((st) => {
         const v = T.TUNE.statBase + C.alloc[st.id] + (mod[st.id] || 0);
@@ -173,7 +193,7 @@
     $('money').textContent = won(S.money);
     const P = T.platOf(S), pt = T.ptnOf(S), A = T.avatarOf(S);
     $('buffs').innerHTML = '<button class="buff pl" data-act="plats" style="--pc:' + P.color + '" aria-label="생방송 플랫폼: ' + esc(P.name) + '">' + esc(P.short) + (pt ? ' · ' + esc(pt.name) : '') + '</button>' +
-      (A ? '<span class="buff vt">버튜버 · ' + esc(A.short) + '</span>' : '') + S.buffs.map((b) => '<span class="buff' + (b.mult < 1 ? ' bad' : '') + '">' + esc(b.label) + ' ×' + b.mult + ' · ' + b.uses + '편</span>').join('') +
+      (S.op ? '<span class="buff op">OP 모드</span>' : '') + (A ? '<span class="buff vt">버튜버 · ' + esc(A.short) + '</span>' : '') + S.buffs.map((b) => '<span class="buff' + (b.mult < 1 ? ' bad' : '') + '">' + esc(b.label) + ' ×' + b.mult + ' · ' + b.uses + '편</span>').join('') +
       (S.flags.crew ? '<span class="buff">크루 떡상즈 ×' + T.TUNE.crewMult + '</span>' : '') +
       (S.hype && S.hype.until >= S.day ? '<span class="buff hy">' + esc(T.statName(S.hype.stat)) + ' 화제 +' + Math.round(S.hype.v * 1000) / 10 + '%p · ' + (S.hype.until - S.day + 1) + '일</span>' : '') +
       cupChip() +
@@ -1307,7 +1327,7 @@
       '<div class="facts"><div><small>총 조회수</small><b>' + kn(S.views) + '</b></div><div><small>번 돈</small><b>' + wonS(S.earned) + '</b></div>' +
       '<div><small>올린 영상</small><b>' + S.videos + '편</b></div><div><small>레벨</small><b>' + S.level + '</b></div>' +
       '<div><small>떡상 / 떡락</small><b>' + S.counts.up + ' / ' + S.counts.down + '</b></div><div><small>가장 높은 스탯</small><b style="color:' + top.color + '">' + top.name + ' ' + S.stats[e.top] + '</b></div></div>' +
-      '<div class="box" style="background:#fff"><h3>지나온 길</h3><p>' + (e.suneung ? '고교 내신 ' + (e.naesin || '—') + '등급 · 수능 ' + e.suneung + '등급 → ' : '') + (e.corp ? esc(e.corp) + ' 소속' : '독립 크리에이터') + (e.vt ? ' · 버튜버(' + esc(e.vt) + ')' : '') +
+      '<div class="box" style="background:#fff"><h3>지나온 길</h3><p>' + (S.op ? 'OP 모드로 시작 · ' : '') + (e.suneung ? '고교 내신 ' + (e.naesin || '—') + '등급 · 수능 ' + e.suneung + '등급 → ' : '') + (e.corp ? esc(e.corp) + ' 소속' : '독립 크리에이터') + (e.vt ? ' · 버튜버(' + esc(e.vt) + ')' : '') +
         (e.left.length ? '<br>거쳐 간 곳: ' + e.left.map(esc).join(', ') : '') +
         '<br>라이브는 ' + esc(e.plat) + (e.ptn.length ? ' · ' + e.ptn.map(esc).join(', ') : '') +
         (e.game ? '<br>주 종목 ' + esc(e.game) + (e.cups ? ' · 대회 ' + e.cups + '번 출전' + (e.cupWin ? ', 우승 ' + e.cupWin + '번' : '') + (e.prize ? ', 상금 ' + wonS(e.prize) : '') : '') : '') + '</p></div>' +
@@ -1331,9 +1351,16 @@
     ap: (k) => { if (C.pool.total - spent() > 0 && C.alloc[k] < allocCap()) { C.alloc[k]++; renderCreate(); } },
     am: (k) => { if (C.alloc[k] > 0) { C.alloc[k]--; renderCreate(); } },
     autoalloc: () => { autoAlloc(); renderCreate(); },
+    opmode: () => {
+      C.op = !C.op;
+      if (C.op && !C.ops) { const ps = T.newGame(Object.assign(createOpts(), { op: false }), () => 0.5); C.ops = {}; T.STAT_IDS.forEach((k) => { C.ops[k] = Math.min(T.TUNE.statMax, ps.stats[k]); }); }
+      renderCreate(); $('create').scrollTop = 0;
+    },
+    opd: (a) => { const [k, d] = a.split(':'); C.ops[k] = Math.max(1, Math.min(T.TUNE.statMax, C.ops[k] + +d)); renderCreate(); },
+    opall: (v) => { T.STAT_IDS.forEach((k) => { C.ops[k] = +v; }); renderCreate(); },
     start: () => {
-      if (C.pool.total - spent() !== 0) return;
-      S = T.newSchool({ name: C.name, channel: C.channel, char: C.char, trait: C.trait, alloc: C.alloc });
+      if (!C.op && C.pool.total - spent() !== 0) return;
+      S = T.newSchool(createOpts());
       save(); enterSchool();
     },
     poke: () => poke(),

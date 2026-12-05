@@ -130,6 +130,8 @@
     STAT_IDS.forEach(function (k) { stats[k] = TUNE.statBase + ((o.alloc && o.alloc[k]) || 0); });
     var t = traitOf(o.trait);
     if (t && t.mod) Object.keys(t.mod).forEach(function (k) { stats[k] = Math.max(1, stats[k] + t.mod[k]); });
+    // OP 모드: 주사위 없이 원하는 스탯으로 시작(1~만렙)
+    if (o.op && o.stats) STAT_IDS.forEach(function (k) { stats[k] = Math.max(1, Math.min(TUNE.statMax, Math.round(+o.stats[k] || 1))); });
     var s = {
       v: 1, qRef: TUNE.qRef, day: 1, days: TUNE.days, over: false, endless: false,
       name: o.name || '하나', channel: o.channel || '하나TV', char: o.char || 'hana', trait: o.trait || 'lucky',
@@ -146,8 +148,9 @@
       plat: 'yt', platN: 3, platDay: 0, platLive: {}, ptn: {}, vt: null,
       game: null, tiers: {}, cups: newCups(), corpApp: {}, corpHist: {}, maxed: {}, maxQ: [], hype: null
     };
+    if (o.op) { s.op = true; STAT_IDS.forEach(function (k) { if (stats[k] >= TUNE.statMax) { s.maxed[k] = 1; s.maxQ.push(k); } }); }
     s.energy = maxEnergy(s);
-    addLog(s, '채널 「' + s.channel + '」 개설. 구독자 0명에서 시작한다.', 'mid');
+    addLog(s, '채널 「' + s.channel + '」 개설. 구독자 0명에서 시작한다.' + (o.op ? ' (OP 모드)' : ''), 'mid');
     return s;
   }
   // 예전 저장에 없던 칸 채우기 (여러 번 불러도 같다)
