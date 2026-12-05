@@ -269,11 +269,15 @@
         '<button class="pm" data-act="plus" data-arg="' + st.id + '" aria-label="' + st.name + ' 올리기"' + (S.points > 0 ? '' : ' disabled') + '>+</button><p>' + esc(st.desc) + '</p></div>';
     }).join('') + '</div>';
   }
+  const lvLabel = () => S.points ? S.points + '개는 나중에 찍기' : '다 찍었다';
   function refreshAlloc() {
+    const a = document.activeElement, keep = a && a.dataset && a.dataset.act === 'plus' ? a.dataset.arg : null;
     document.querySelectorAll('#alloc-zone').forEach((z) => { z.innerHTML = allocZone(); });
-    const done = document.getElementById('lvdone'); if (done) done.textContent = S.points ? '나중에 찍기' : '다 찍었다';
+    const done = document.getElementById('lvdone'); if (done) done.textContent = lvLabel();
+    if (keep) { const b = document.querySelector('#alloc-zone [data-act=plus][data-arg="' + keep + '"]:not(:disabled)') || done; b && b.focus({ preventScroll: true }); }
     render(); save();
   }
+  let chartRO = null;
   function chart(fig, hist) {
     const svg = fig.querySelector('svg');
     const draw = () => {
@@ -288,15 +292,29 @@
         '<circle cx="' + x(n - 1) + '" cy="' + y(hist[n - 1]) + '" r="5" fill="#ff3355" stroke="#16141b" stroke-width="2"/>';
     };
     draw();
-    if (window.ResizeObserver) { const chartRO = new ResizeObserver(draw); chartRO.observe(svg); }
+    if (window.ResizeObserver) { if (chartRO) chartRO.disconnect(); chartRO = new ResizeObserver(draw); chartRO.observe(svg); }
   }
 
   // ── 모달 ──
+  // 카드 = 스크롤되는 본문 + 늘 보이는 버튼 줄. 화면이 작아도 다음으로 넘어가는 버튼은 가려지지 않는다.
+  const mdl = (body, foot) => '<div class="mscroll">' + body + '</div>' + (foot ? '<div class="mfoot">' + foot + '</div>' : '');
+  let modalRO = null;
   function openModal(html) {
-    $('modal-in').innerHTML = html; $('modal').hidden = false; $('modal').scrollTop = 0;
-    const b = $('modal-in').querySelector('button:not(:disabled)'); b && b.focus({ preventScroll: true });
+    const m = $('modal-in');
+    if (modalRO) { modalRO.disconnect(); modalRO = null; }
+    m.innerHTML = html; m.classList.remove('more'); $('modal').hidden = false;
+    const sc = m.querySelector('.mscroll');
+    if (sc) {
+      sc.scrollTop = 0;
+      // 아래에 더 있으면 버튼 줄 위에 흐림과 선을 깐다
+      const upd = () => m.classList.toggle('more', sc.scrollHeight - sc.scrollTop - sc.clientHeight > 4);
+      sc.addEventListener('scroll', upd, { passive: true });
+      if (window.ResizeObserver) { modalRO = new ResizeObserver(upd); modalRO.observe(sc); [...sc.children].forEach((c) => modalRO.observe(c)); }
+      upd();
+    }
+    const b = m.querySelector('button:not(:disabled)'); b && b.focus({ preventScroll: true });
   }
-  function closeModal() { $('modal').hidden = true; $('modal-in').innerHTML = ''; }
+  function closeModal() { if (modalRO) { modalRO.disconnect(); modalRO = null; } $('modal').hidden = true; $('modal-in').innerHTML = ''; }
   const waitModal = () => new Promise((r) => { modalResolve = r; });
   function fxLines(lines) {
     if (!lines || !lines.length) return '';
@@ -313,7 +331,7 @@
     if (rec.fatigue) notes.push('식상함 −' + rec.fatigue + '%');
     if (rec.viral) notes.push('알고리즘이 이 영상을 밀어 줬다');
     if (rec.flop) notes.push('추천에 거의 안 걸렸다');
-    const html = '<div class="thumb' + (rec.flop ? ' flop' : '') + '" style="--tc:' + (CAT_COLOR[c.cat] || '#888') + '">' +
+    const body = '<div class="thumb' + (rec.flop ? ' flop' : '') + '" style="--tc:' + (CAT_COLOR[c.cat] || '#888') + '">' +
       '<img class="tc" src="' + charImg(S.char) + '" alt=""><img class="ti" src="' + icon(c.icon) + '" alt=""><span class="tt">' + esc(rec.thumb) + '</span>' +
       '<span class="dur">' + dur + '</span>' +
       (rec.viral ? '<span class="stamp up">떡상</span>' : rec.flop ? '<span class="stamp down">떡락</span>' : '') + '</div>' +
@@ -322,9 +340,8 @@
       '<div class="kpi"><small>' + (rec.dono ? '광고+후원' : '수익') + '</small><b>' + (S.monetized || rec.dono ? wonS(rec.money) : '—') + '</b></div>' +
       '<div class="kpi"><small>완성도</small><b>' + rec.stars + '/5</b></div><div class="kpi"><small>경험치</small><b>+' + rec.exp + '</b></div></div>' +
       (notes.length ? '<p class="quote">' + notes.map(esc).join(' · ') + (S.monetized ? '' : ' · 광고 수익은 구독자 1,000명부터') + '</p>' : (S.monetized ? '' : '<p class="quote">광고 수익은 구독자 1,000명부터</p>')) +
-      '<ul class="cmts">' + rec.comments.map((m) => '<li class="cmt"><span class="av" style="background:' + avColor(m.nick) + '">' + esc(m.nick.charAt(0)) + '</span><div><b>' + esc(m.nick) + '</b><p>' + esc(m.text) + '</p><small>좋아요 ' + kn(m.likes) + '</small></div></li>').join('') + '</ul>' +
-      '<button class="btn ink wide" data-act="mok">확인</button></div>';
-    openModal(html);
+      '<ul class="cmts">' + rec.comments.map((m) => '<li class="cmt"><span class="av" style="background:' + avColor(m.nick) + '">' + esc(m.nick.charAt(0)) + '</span><div><b>' + esc(m.nick) + '</b><p>' + esc(m.text) + '</p><small>좋아요 ' + kn(m.likes) + '</small></div></li>').join('') + '</ul></div>';
+    openModal(mdl(body, '<button class="btn ink wide" data-act="mok">확인</button>'));
     countUp($('vc'), rec.views, 900);
     await waitModal(); closeModal();
   }
@@ -345,11 +362,11 @@
     const head = band(ev.tone, ev.icon, ev.title, ev.who);
     if (!ev.choices) {
       const res = T.resolve(S, ev, 0);
-      openModal(band(res.tone, ev.icon, ev.title, ev.who) + '<div class="mb"><p>' + esc(ev.text) + '</p>' + fxLines(res.lines) + '<button class="btn ink wide" data-act="mok">확인</button></div>');
+      openModal(mdl(band(res.tone, ev.icon, ev.title, ev.who) + '<div class="mb"><p>' + esc(ev.text) + '</p>' + fxLines(res.lines) + '</div>', '<button class="btn ink wide" data-act="mok">확인</button>'));
       setMood(S.mood); render();
       await waitModal(); closeModal(); return res;
     }
-    openModal(head + '<div class="mb"><p>' + esc(ev.text) + '</p><div class="choices">' + ev.choices.map((c, i) => {
+    openModal(mdl(head + '<div class="mb"><p>' + esc(ev.text) + '</p><div class="choices">' + ev.choices.map((c, i) => {
       const poor = c.cost && S.money < c.cost;
       let sub;
       if (c.check) { const ch = T.chance(S, c.check), st = statOf(c.check.stat); sub = '<i style="--sc:' + st.color + '"></i>' + st.name + ' 판정 · 성공 ' + Math.round(ch.p * 100) + '%'; }
@@ -357,7 +374,7 @@
       else sub = '바로 결정';
       if (c.cost) sub += ' · ' + won(c.cost) + (poor ? ' (돈이 모자라다)' : '');
       return '<button class="choice" data-act="mok" data-arg="' + i + '"' + (poor ? ' disabled' : '') + '><b>' + esc(c.label) + '</b><small>' + sub + '</small></button>';
-    }).join('') + '</div></div>');
+    }).join('') + '</div></div>'));
     const idx = +(await waitModal());
     const ch = ev.choices[idx], res = T.resolve(S, ev, idx);
     let roll = '';
@@ -366,15 +383,17 @@
       roll = '<div class="roll">' + d20SVG(RM ? d.d : '?', true) + '<div><div class="calc">주사위 ' + d.d + ' + ' + st.name + ' 보너스 ' + d.mod + ' = ' + d.total + ' · 목표 ' + d.dc + '</div>' +
         '<div class="res ' + (res.ok ? 'ok' : 'no') + '">' + (res.ok ? '성공' : '실패') + (res.crit === 'crit' ? '<span class="crit">대성공 효과 ×1.5</span>' : res.crit === 'fumble' ? '<span class="crit">대실패 효과 ×1.5</span>' : '') + '</div></div></div>';
     }
-    openModal(band(res.tone, ev.icon, ev.title, ev.who) + '<div class="mb"><p class="who">선택: ' + esc(ch.label) + '</p>' + roll +
-      '<div id="evres"' + (res.dice && !RM ? ' style="visibility:hidden"' : '') + '><p>' + esc(res.text || '') + '</p>' + (res.lines.length ? '<div style="height:10px"></div>' + fxLines(res.lines) : '') + '</div>' +
-      '<button class="btn ink wide" data-act="mok">확인</button></div>');
-    if (res.dice && !RM) {
+    const spin = res.dice && !RM;
+    openModal(mdl(band(res.tone, ev.icon, ev.title, ev.who) + '<div class="mb"><p class="who">선택: ' + esc(ch.label) + '</p>' + roll +
+      '<div id="evres"' + (spin ? ' style="visibility:hidden"' : '') + '><p>' + esc(res.text || '') + '</p>' + (res.lines.length ? '<div style="height:10px"></div>' + fxLines(res.lines) : '') + '</div></div>',
+      '<button class="btn ink wide" data-act="mok" id="evok"' + (spin ? ' disabled' : '') + '>확인</button>'));
+    if (spin) {
       const n = $('d20n'), calc = document.querySelector('.roll .calc'), rr = document.querySelector('.roll .res');
       calc.style.visibility = 'hidden'; rr.style.visibility = 'hidden';
       for (let i = 0; i < 9; i++) { n.textContent = 1 + Math.floor(Math.random() * 20); await sleep(85); }
       n.textContent = res.dice.d; calc.style.visibility = ''; rr.style.visibility = '';
       const r2 = $('evres'); if (r2) r2.style.visibility = '';
+      const ok = $('evok'); if (ok) { ok.disabled = false; ok.focus({ preventScroll: true }); }
     }
     setMood(S.mood); render();
     await waitModal(); closeModal();
@@ -397,20 +416,20 @@
   }
   async function showMilestone(m) {
     say(pick(LOOK[S.char].up), 4000); setMood('up');
-    openModal('<div class="mb" style="text-align:center;justify-items:center">' + (m.award ? plaqueSVG(m.award) : medalSVG(m.subs)) + '<h2>' + esc(m.title) + '</h2><p>' + esc(m.text) + '</p>' +
-      '<div class="fxl" style="justify-content:center"><span class="p">스탯 포인트 <b>+' + m.points + '</b></span><span class="p">멘탈 <b>+' + m.mental + '</b></span>' + (m.monetize ? '<span class="p">광고 수익 <b>시작</b></span>' : '') + '</div>' +
-      '<button class="btn red wide" data-act="mok">좋았어</button></div>');
+    openModal(mdl('<div class="mb" style="text-align:center;justify-items:center">' + (m.award ? plaqueSVG(m.award) : medalSVG(m.subs)) + '<h2>' + esc(m.title) + '</h2><p>' + esc(m.text) + '</p>' +
+      '<div class="fxl" style="justify-content:center"><span class="p">스탯 포인트 <b>+' + m.points + '</b></span><span class="p">멘탈 <b>+' + m.mental + '</b></span>' + (m.monetize ? '<span class="p">광고 수익 <b>시작</b></span>' : '') + '</div></div>',
+      '<button class="btn red wide" data-act="mok">좋았어</button>'));
     await waitModal(); closeModal();
   }
   async function showLevelUp(n) {
-    openModal('<div class="band up"><span class="ic"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path d="M20 5l14 16h-8v14H14V21H6z" fill="#ff3355" stroke="#16141b" stroke-width="2.5" stroke-linejoin="round"/></svg></span><div><h2>레벨 업! Lv.' + S.level + '</h2><div class="who">스탯 포인트 +' + n * T.TUNE.pointsPerLevel + '. 지금 찍어도 되고, 나중에 스탯 메뉴에서 찍어도 된다.</div></div></div>' +
-      '<div class="mb"><div id="alloc-zone">' + allocZone() + '</div><button class="btn ink wide" data-act="mok" id="lvdone">' + (S.points ? '나중에 찍기' : '다 찍었다') + '</button></div>');
+    openModal(mdl('<div class="band up"><span class="ic"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><path d="M20 5l14 16h-8v14H14V21H6z" fill="#ff3355" stroke="#16141b" stroke-width="2.5" stroke-linejoin="round"/></svg></span><div><h2>레벨 업! Lv.' + S.level + '</h2><div class="who">스탯 포인트 +' + n * T.TUNE.pointsPerLevel + '. 지금 찍어도 되고, 나중에 스탯 메뉴에서 찍어도 된다.</div></div></div>' +
+      '<div class="mb"><div id="alloc-zone">' + allocZone() + '</div></div>', '<button class="btn ink wide" data-act="mok" id="lvdone">' + lvLabel() + '</button>'));
     await waitModal(); closeModal();
   }
   async function showBreakdown(br) {
     setMood('down');
-    openModal(band('down', 'hourglass', '멘탈 붕괴', null) + '<div class="mb"><p>모든 게 버거워서 이틀 동안 방송을 쉬었다. 기다려 준 사람도 있었지만, 떠난 사람도 있었다.</p>' +
-      fxLines([{ label: '구독자', v: -1, text: '-' + br.lost.toLocaleString('ko-KR') }, { label: '멘탈', v: 1, text: '45로 회복' }]) + '<button class="btn ink wide" data-act="mok">다시 해 보자</button></div>');
+    openModal(mdl(band('down', 'hourglass', '멘탈 붕괴', null) + '<div class="mb"><p>모든 게 버거워서 이틀 동안 방송을 쉬었다. 기다려 준 사람도 있었지만, 떠난 사람도 있었다.</p>' +
+      fxLines([{ label: '구독자', v: -1, text: '-' + br.lost.toLocaleString('ko-KR') }, { label: '멘탈', v: 1, text: '45로 회복' }]) + '</div>', '<button class="btn ink wide" data-act="mok">다시 해 보자</button>'));
     await waitModal(); closeModal();
   }
   function dayStrip(d, note) {

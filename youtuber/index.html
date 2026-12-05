@@ -18,7 +18,7 @@ LAYOUT  세로 한 화면(폭 480px까지): 위 HUD, 가운데 캐릭터, 아래
 */
 :root{color-scheme:dark;--night:#100e15;--ink:#16141b;--ink2:#5b5663;--paper:#fff;--paper2:#f3f1f6;--rule:#dedae4;--up:#ff3355;--down:#2b6cff;--hi:#ffd23f;--en:#14b39a;--mt:#ff5d8f;--xp:#ffb703;--disp:'Black Han Sans','IBM Plex Sans KR',sans-serif;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
 html,body{height:100%}
 body{margin:0;background:var(--night);color:var(--ink);font:16px/1.5 'IBM Plex Sans KR',system-ui,sans-serif;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
@@ -27,8 +27,9 @@ button:disabled{cursor:default}
 :focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 img{display:block;max-width:100%}
 .backdrop{position:fixed;inset:-60px;background:var(--night) center/cover no-repeat;filter:blur(26px) brightness(.4);transform:scale(1.08)}
-#app{position:relative;margin:0 auto;max-width:480px;height:100dvh;overflow:hidden;background:var(--night)}
-@media (min-width:700px){body{display:grid;place-items:center}#app{width:440px;height:min(calc(100dvh - 40px),900px);border-radius:22px;outline:2px solid #000;box-shadow:0 0 0 8px #0006}}
+#app{position:relative;margin:0 auto;max-width:480px;height:100vh;height:100dvh;overflow:hidden;background:var(--night)}
+@media (max-width:480px){.backdrop{display:none}}
+@media (min-width:700px) and (min-height:560px){body{display:grid;place-items:center}#app{width:440px;height:min(calc(100dvh - 40px),900px);border-radius:22px;outline:2px solid #000;box-shadow:0 0 0 8px #0006}}
 .scr{position:absolute;inset:0}
 .disp{font-family:var(--disp);font-weight:400;letter-spacing:0}
 .num{font-family:var(--disp);font-variant-numeric:tabular-nums}
@@ -44,10 +45,10 @@ img{display:block;max-width:100%}
 .ib svg{width:22px;height:22px}
 
 /* 타이틀 */
-#title{display:flex;flex-direction:column;justify-content:flex-end;color:#fff}
+#title{display:flex;flex-direction:column;overflow-y:auto;color:#fff}
 #title .key{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 #title .veil{position:absolute;inset:0;background:linear-gradient(#0000 30%,#000c 72%,#000e)}
-#title .in{position:relative;padding:24px 22px calc(26px + var(--safe-b))}
+#title .in{position:relative;margin-top:auto;padding:24px 22px calc(26px + var(--safe-b))}
 .logo{margin:0;font:400 clamp(58px,19vw,84px)/.95 var(--disp);color:#fff;text-shadow:0 4px 0 var(--ink)}
 .logo .ar{display:inline-block;color:var(--up);transform:translateY(-.06em)}
 #title .sub{margin:10px 0 22px;font-size:16px;color:#ffffffd9}
@@ -104,7 +105,7 @@ img{display:block;max-width:100%}
 .fx .sp{animation:twinkle 1.6s ease-in-out infinite}
 .fx .gl{animation:gloom 2.2s ease-in-out infinite}
 .poke{position:absolute;inset:0 15%;background:none;border:0;padding:0}
-.bubble{position:absolute;left:12px;bottom:250px;max-width:62%;margin:0;padding:10px 14px;background:var(--paper);border:2px solid var(--ink);border-radius:16px 16px 16px 4px;font-weight:500;font-size:15px;box-shadow:0 3px 0 var(--ink);animation:pop .2s ease-out}
+.bubble{position:absolute;left:12px;bottom:calc(100% + 14px);max-width:62%;margin:0;padding:10px 14px;background:var(--paper);border:2px solid var(--ink);border-radius:16px 16px 16px 4px;font-weight:500;font-size:15px;box-shadow:0 3px 0 var(--ink);animation:pop .2s ease-out}
 .hud{position:absolute;left:10px;right:10px;top:calc(10px + var(--safe-t));display:grid;gap:8px}
 .hrow{display:flex;align-items:center;gap:8px}
 .pill{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;background:var(--ink);color:#fff;font-size:14px;font-weight:700;white-space:nowrap}
@@ -125,7 +126,7 @@ img{display:block;max-width:100%}
 .buffs{display:flex;gap:6px;flex-wrap:wrap}
 .buff{font-size:12px;font-weight:700;padding:3px 8px;border-radius:10px;background:var(--paper);border:2px solid var(--ink)}
 .buff.bad{background:#dfe8ff}
-.side{position:absolute;right:10px;top:calc(196px + var(--safe-t));display:grid;gap:8px}
+.side{position:absolute;right:10px;bottom:calc(100% + 12px);display:grid;gap:8px}
 .side button{position:relative;width:58px;min-height:58px;border:2px solid var(--ink);border-radius:14px;background:var(--paper);box-shadow:0 3px 0 var(--ink);display:grid;justify-items:center;align-content:center;gap:0;padding:4px 0;font-size:12px;font-weight:700}
 .side img{width:28px;height:28px}
 .badge{position:absolute;right:-6px;top:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--up);color:#fff;font:400 14px/22px var(--disp);font-style:normal;border:2px solid var(--ink)}
@@ -198,9 +199,18 @@ img{display:block;max-width:100%}
 .fig .lab b{font:400 18px/1 var(--disp);color:var(--ink)}
 
 /* 모달 */
-.modal-wrap{position:absolute;inset:0;z-index:30;background:#000b;display:flex;flex-direction:column;overflow-y:auto;padding:14px 12px calc(14px + var(--safe-b));overscroll-behavior:contain}
-.modal{margin:auto 0;width:100%;background:var(--paper);border:2px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 #000;overflow:hidden;animation:pop .24s ease-out}
+/* 카드가 화면보다 길면 본문(.mscroll)만 스크롤되고, 버튼 줄(.mfoot)은 늘 화면 안에 있다 */
+.modal-wrap{position:absolute;inset:0;z-index:30;background:#000b;display:flex;align-items:center;justify-content:center;padding:calc(12px + var(--safe-t)) 12px calc(12px + var(--safe-b))}
+.modal{width:100%;max-height:100%;display:flex;flex-direction:column;background:var(--paper);border:2px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 #000;overflow:hidden;animation:pop .24s ease-out}
+.mscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.mfoot{position:relative;flex:none;padding:10px 16px 14px;border-top:2px solid transparent;background:var(--paper)}
+.mfoot::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% + 2px);height:30px;background:linear-gradient(#fff0,#fff);pointer-events:none;opacity:0;transition:opacity .15s}
+.modal.more .mfoot{border-top-color:var(--rule)}
+.modal.more .mfoot::before{opacity:1}
 .mb{padding:14px 16px 16px;display:grid;gap:12px}
+#modal .alloc{margin:0}
+#modal .srow{gap:2px 8px;padding:6px 10px}
+#modal .srow p{font-size:12.5px;line-height:1.4}
 .mb h2{margin:0;font:400 28px/1.1 var(--disp);text-wrap:balance}
 .mb p{margin:0}
 .who{font-size:13px;font-weight:700;color:var(--ink2)}
@@ -281,8 +291,16 @@ img{display:block;max-width:100%}
 @keyframes stamp{from{transform:rotate(12deg) scale(2.4);opacity:0}}
 @keyframes spin{0%{transform:rotate(0) scale(.7)}70%{transform:rotate(700deg) scale(1.08)}100%{transform:rotate(720deg) scale(1)}}
 @keyframes roll{0%{transform:rotate(-30deg) translateY(-10px)}60%{transform:rotate(15deg)}}
+/* 폰을 눕혔을 때: 세로 게임이라 안내만 띄운다(이름 입력 중에는 띄우지 않음) */
+.rotate{display:none}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:4/3){:root:not(:has(input:focus)) .rotate{position:fixed;inset:0;z-index:99;display:grid;place-content:center;justify-items:center;gap:6px;padding:20px;background:var(--night);color:#fff;text-align:center}}
+.rotate svg{width:64px;height:64px;margin-bottom:6px}
+.rotate b{font:400 26px/1.1 var(--disp)}
+.rotate span{font-size:14px;color:#ffffffb3}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media (max-height:700px){.charbox{height:50%}.side{top:calc(176px + var(--safe-t))}.side button{min-height:50px;width:54px}.side img{width:24px;height:24px}.bubble{bottom:236px}.dock{gap:8px}.acts button{min-height:52px}}
+@media (max-height:700px){.charbox{height:50%}.side button{min-height:50px;width:54px}.side img{width:24px;height:24px}.dock{gap:8px}.acts button{min-height:52px}.band{padding:10px 14px}.band .ic{width:46px;height:46px}.band .ic img{width:34px;height:34px}.band h2{font-size:23px}}
+@media (max-height:620px){.dock{padding:8px 10px calc(8px + var(--safe-b));gap:7px}.ticker{min-height:0;padding:5px 9px;font-size:12.5px;line-height:1.4}.gauges{gap:3px}.bar{height:8px}.acts button{min-height:48px}.acts button img{width:22px;height:22px}.side{gap:7px}.side button{min-height:48px;width:52px}.hud{gap:6px}}
+@media (max-height:520px){.side{gap:6px}.side button{width:46px;min-height:46px;font-size:0}.side img{width:26px;height:26px}.bubble{font-size:14px;padding:8px 12px}}
 @media (max-width:360px){.acts{grid-template-columns:1.35fr 1fr 1fr 1fr;gap:6px}.acts .go{font-size:17px;gap:6px}.go .dot{width:9px;height:9px}.kpis{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -315,7 +333,6 @@ img{display:block;max-width:100%}
         <div class="fx" id="fx" aria-hidden="true"></div>
         <button class="poke" data-act="poke" aria-label="말 걸기"></button>
       </div>
-      <p class="bubble" id="bubble" hidden></p>
     </div>
     <header class="hud">
       <div class="hrow">
@@ -331,12 +348,13 @@ img{display:block;max-width:100%}
       </div>
       <div class="hrow"><span class="money"><img src="img/items/coin.svg" alt=""><span id="money">₩0</span></span><span class="buffs" id="buffs"></span></div>
     </header>
-    <nav class="side" aria-label="메뉴">
-      <button data-act="sheet" data-arg="stats"><img src="img/items/idcard.svg" alt="">스탯<i class="badge" id="pts" hidden></i></button>
-      <button data-act="sheet" data-arg="shop"><img src="img/items/wallet.svg" alt="">상점</button>
-      <button data-act="sheet" data-arg="log"><img src="img/items/newspaper.svg" alt="">기록</button>
-    </nav>
     <footer class="dock">
+      <p class="bubble" id="bubble" hidden></p>
+      <nav class="side" aria-label="메뉴">
+        <button data-act="sheet" data-arg="stats"><img src="img/items/idcard.svg" alt="">스탯<i class="badge" id="pts" hidden></i></button>
+        <button data-act="sheet" data-arg="shop"><img src="img/items/wallet.svg" alt="">상점</button>
+        <button data-act="sheet" data-arg="log"><img src="img/items/newspaper.svg" alt="">기록</button>
+      </nav>
       <p class="ticker" id="ticker" aria-live="polite"></p>
       <div class="gauges">
         <div class="g"><span>컨디션</span><div class="bar en" id="b-en"><i id="g-en"></i></div><b id="t-en">0</b></div>
@@ -366,6 +384,7 @@ img{display:block;max-width:100%}
   </div>
 
 </main>
+<div class="rotate"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="22" height="40" rx="5" fill="#16141b" stroke="#fff" stroke-width="3"/><path d="M29 41h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M8 34a24 24 0 0 0 22 24" fill="none" stroke="#ffd23f" stroke-width="3.5" stroke-linecap="round"/><path d="M24 52l6 6-6 5" fill="none" stroke="#ffd23f" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>폰을 세로로 돌려 줘</b><span>떡상일지는 세로 화면에서 하는 게임이야</span></div>
 <script src="js/data.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
