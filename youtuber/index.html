@@ -92,6 +92,83 @@ img{display:block;max-width:100%}
 .reco{font-size:14px;color:var(--ink2);margin:0 0 14px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 
+/* 학창 시절 */
+#school{background:var(--paper2);overflow-y:auto;padding:calc(14px + var(--safe-t)) 14px calc(24px + var(--safe-b));overscroll-behavior:contain}
+.stop{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.stop .who{margin:0}
+.stag{flex:none;font-size:12px;font-weight:700;padding:4px 9px;border-radius:10px;border:2px solid var(--ink);background:var(--paper);white-space:nowrap;margin-bottom:6px}
+.stag.vac{background:var(--hi)}.stag.ex{background:var(--ink);color:#fff}
+.terms{display:flex;gap:4px;margin:6px 0 12px}
+.terms i{flex:1;height:7px;border-radius:4px;background:var(--rule)}
+.terms i.ex{box-shadow:inset 0 -3px 0 #0002}
+.terms i.done{background:var(--ink)}.terms i.now{background:var(--up)}
+.me{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:stretch}
+.me .pic{position:relative;min-height:176px;border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--c,#ddd)}
+.me .pic img{position:absolute;left:50%;top:6px;height:250px;width:auto;max-width:none;transform:translateX(-50%)}
+.mside{display:grid;gap:7px;align-content:start}
+.sbub{position:relative;margin:0;padding:7px 10px;background:var(--paper);border:2px solid var(--ink);border-radius:12px 12px 12px 3px;font-size:14px;font-weight:500;line-height:1.4}
+.facts2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.facts2 div{background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:4px 8px;text-align:right}
+.facts2 small{display:block;text-align:left;font-size:11.5px;font-weight:700;color:var(--ink2)}
+.facts2 b{font:400 17px/1.15 var(--disp);white-space:nowrap}
+.mside .g{grid-template-columns:34px 1fr 26px}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin:10px 0 4px;padding:8px 10px;background:var(--paper);border:2px solid var(--ink);border-radius:12px}
+.mini .r{display:grid;grid-template-columns:42px 1fr 24px;align-items:center;gap:6px;font-size:13px;font-weight:700}
+.mini .r span:first-child{color:var(--sc)}
+.mini .bb{display:block;height:7px;border-radius:4px;background:var(--rule);overflow:hidden}
+.mini .bb i{display:block;height:100%;background:var(--sc)}
+.mini .r b{font:400 15px/1 var(--disp);text-align:right}
+.sh2{margin:12px 2px 8px;font:400 21px/1.1 var(--disp)}
+.sacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sact{display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto 1fr;gap:1px 8px;align-items:start;text-align:left;min-height:96px;padding:8px 10px;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink)}
+.sact:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.sact img{grid-row:1/3;width:34px;height:34px}
+.sact b{font-size:15px;line-height:1.25}
+.sact .gl2{font-size:12px;font-weight:700;color:#0a7d55;line-height:1.35}
+.sact .dd{grid-column:1/-1;font-size:12px;color:var(--ink2);line-height:1.4;margin-top:3px}
+.sact.tube{background:#fff3f5}
+.sact:disabled{opacity:.45}
+.snote{margin:12px 2px}
+.grade{display:flex;align-items:baseline;gap:8px}
+.grade b{font:400 64px/1 var(--disp);color:var(--ink)}
+.grade span{font-weight:700;font-size:16px}
+.grade i{font-style:normal;font-size:14px;color:var(--ink2)}
+.grade i.p{color:#c8102e}.grade i.m{color:var(--down)}
+.gsum{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.gsum span{font-size:13px;font-weight:700;padding:4px 10px;border-radius:10px;border:2px solid var(--ink);background:var(--paper)}
+.gsum b{font:400 15px/1 var(--disp)}
+.corp{display:grid;grid-template-columns:40px 1fr auto;gap:4px 10px;align-items:center;margin:0 0 10px;padding:10px 12px;background:var(--paper);border:2px solid var(--ink);border-radius:14px}
+.corp>img{width:40px;height:40px}
+.cn2 b{display:block;font-size:16px;line-height:1.25}
+.cn2 small{font-size:12px;color:var(--ink2);font-weight:700}
+.corp .btn{min-height:42px;padding:6px 14px;font-size:14px}
+.corp .ab,.corp .needs,.corp .pk,.corp .tst{grid-column:1/-1;margin:0}
+.corp .ab{font-size:13px;color:var(--ink2);line-height:1.45}
+.corp.locked{background:#faf9fb}
+.corp.locked>img,.corp.fail>img{opacity:.5}
+.corp.pass{box-shadow:0 0 0 3px var(--up)}
+.corp.solo{border-style:dashed}
+.needs{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.needs span{font-size:12px;font-weight:700;padding:1px 8px;border-radius:9px;border:1.5px solid var(--ink)}
+.needs .y{background:#e3f6ea}.needs .n{background:#ffe3e8;color:#9b1230}
+.needs small{font-size:11.5px;color:var(--ink2)}
+.pk{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 0}
+.pk span{font-size:12px;font-weight:700;padding:1px 8px;border-radius:9px}
+.pk .pg{background:#e3f6ea;color:#0a5d40}.pk .pb{background:#eef0f4;color:#5b5663}
+.tst{font-size:12.5px;font-weight:700;color:var(--ink2)}
+.tst.ok{color:#c8102e}
+.cst{font-size:13px;font-weight:700;padding:4px 10px;border-radius:10px;white-space:nowrap}
+.cst.no{background:#e1e9ff;color:var(--down)}.cst.lk{background:var(--paper2);color:var(--ink2)}
+.cst.ok{background:#e3f6ea;color:#0a5d40}.cst.w{background:#fff4d6;color:#7a5200}
+.needs .w{background:#fff8e4;border-style:dashed;color:#7a5200}
+.goalb{margin:8px 0 2px;min-height:44px;font-size:15px}
+.goalb img{width:22px;height:22px}
+.goalb span{font-size:12.5px;color:var(--ink2);font-weight:700}
+.mb.goals .corp{margin-bottom:8px}
+.disc{margin:14px 2px 0;font-size:12px;color:var(--ink2);line-height:1.5}
+.cw2{font-size:12.5px!important;font-weight:700}
+.buff.corp{background:var(--ink);color:#fff}
+
 /* 로비 */
 .stage{position:absolute;inset:0;overflow:hidden;background:#1b1622}
 .room{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 45%}
@@ -124,7 +201,7 @@ img{display:block;max-width:100%}
 .money{justify-self:start;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 6px;border-radius:16px;background:var(--paper);border:2px solid var(--ink);font-weight:700;font-size:15px}
 .money img{width:22px;height:22px}
 .buffs{display:flex;gap:6px;flex-wrap:wrap}
-.buff{font-size:12px;font-weight:700;padding:3px 8px;border-radius:10px;background:var(--paper);border:2px solid var(--ink)}
+.buff{font-size:12px;font-weight:700;padding:3px 8px;border-radius:10px;background:var(--paper);border:2px solid var(--ink);white-space:nowrap}
 .buff.bad{background:#dfe8ff}
 .side{position:absolute;right:10px;bottom:calc(100% + 12px);display:grid;gap:8px}
 .side button{position:relative;width:58px;min-height:58px;border:2px solid var(--ink);border-radius:14px;background:var(--paper);box-shadow:0 3px 0 var(--ink);display:grid;justify-items:center;align-content:center;gap:0;padding:4px 0;font-size:12px;font-weight:700}
@@ -347,9 +424,9 @@ img{display:block;max-width:100%}
     <div class="veil"></div>
     <div class="in">
       <h1 class="logo">떡상<span class="ar">▲</span><br>일지</h1>
-      <p class="sub">원룸 구석에서 시작해 100일 안에 몇 명까지 모을 수 있을까. 스탯을 찍고, 콘텐츠를 고르고, 사건을 넘겨라.</p>
+      <p class="sub">열일곱 살 고등학생으로 시작해 진로를 정하고, 100일 안에 몇 명까지 모을 수 있을까. 스탯을 찍고, 콘텐츠를 고르고, 사건을 넘겨라.</p>
       <div class="btns">
-        <button class="btn red wide" data-act="new">새 채널 만들기</button>
+        <button class="btn red wide" data-act="new">새로 시작하기</button>
         <button class="btn wide cont" data-act="continue" id="cont" hidden></button>
       </div>
       <p class="cred">그림 AI Horde(Nova Anime XL) · 소품 아이콘 Kenney(CC0)</p>
@@ -357,6 +434,8 @@ img{display:block;max-width:100%}
   </section>
 
   <section class="scr" id="create" hidden></section>
+
+  <section class="scr" id="school" hidden></section>
 
   <section class="scr" id="lobby" hidden>
     <div class="stage">

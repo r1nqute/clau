@@ -6,9 +6,9 @@
   var TUNE = {
     days: 100,
     startMoney: 300000,
-    statBase: 3, poolBase: 12, poolDice: 3, rerolls: 3, startCap: 15,
+    statBase: 2, poolBase: 10, poolDice: 3, rerolls: 3, startCap: 12,   // 열일곱 살: 기본 2에 10+3d6을 8개 스탯에 나눈다
     pointsPerLevel: 3,
-    baseReach: 300, subsReach: 12.5, subsExp: 0.68, qRef: 16, qExp: 1.6,
+    baseReach: 300, subsReach: 12.5, subsExp: 0.68, qRef: 26, qExp: 1.6,   // qRef: 별 세 개쯤 되는 품질. 학창 시절이 생기기 전 저장은 16
     conv: 0.035, convS0: 10000, convK: 0.2, fatigue: 0.1,
     rpm: 1.8,
     viralBase: 0.03, viralCre: 0.0016, viralTrend: 0.02, viralCap: 0.3,
@@ -30,13 +30,26 @@
     mgrFans: 0.7,          // 팬 관리: 이탈 ×0.7
     mgrDeal: 1.3,          // 협찬 영업: 협찬 단가 ×1.3
     mgrPr: 3,              // 위기 대응: 논란 사건 판정 +3
-    mgrApply: 0.5          // 지원서로 오면 계약금 절반
+    mgrApply: 0.5,         // 지원서로 오면 계약금 절반
+    // 학창 시절
+    allowance: 50000,      // 학기마다 용돈
+    termMental: 3,         // 학기마다 멘탈 회복
+    schoolEvent: 0.6,      // 학기마다 학교 사건이 생길 확률
+    studyMin: -20,         // 공부 점수 바닥
+    examBase: 20, examInt: 2.5, examStudy: 0.5, examNoise: 1.5, examLow: -8, sunNoise: 1.4,
+    examCut: [95, 80, 66, 54, 42, 31, 21, 12],   // 시험 점수가 이 이상이면 1, 2, … 등급. 모자라면 9등급
+    tubeBase: 60, tubeQ: 12,                    // 학생 채널: 영상 몇 편에 60~120명 × (실력/12)^1.6 × 할수록 +50%
+    tries: 3               // 진로 지원 기회
   };
 
   var STAT_IDS = D.STATS.map(function (x) { return x.id; });
   var CONTENT_BY = {}; D.CONTENT.forEach(function (c) { CONTENT_BY[c.id] = c; });
   var NPC_BY = {}; D.NPCS.forEach(function (n) { NPC_BY[n.id] = n; });
   var MGR_BY = {}; D.MANAGERS.forEach(function (m) { MGR_BY[m.id] = m; });
+  var CORP_BY = {}; D.COMPANIES.forEach(function (c) { CORP_BY[c.id] = c; });
+  var ACT_BY = {}; D.SCHOOL_ACTS.forEach(function (a) { ACT_BY[a.id] = a; });
+  // 소속사가 있으면 연락이 더 자주 오는 합방 사건
+  var COLLAB_EVENTS = { collab: 1, guest: 1, crew: 1, rewind: 1, jointcharity: 1, bigcollab: 1 };
   // 위기 대응 매니저가 판정을 돕는 사건
   var PR_EVENTS = { past: 1, haters: 1, copyright: 1, wrecker: 1, exposed: 1, collabfire: 1, beef: 1 };
 
@@ -82,7 +95,7 @@
     var t = traitOf(o.trait);
     if (t && t.mod) Object.keys(t.mod).forEach(function (k) { stats[k] = Math.max(1, stats[k] + t.mod[k]); });
     var s = {
-      v: 1, day: 1, days: TUNE.days, over: false, endless: false,
+      v: 1, qRef: TUNE.qRef, day: 1, days: TUNE.days, over: false, endless: false,
       name: o.name || '하나', channel: o.channel || '하나TV', char: o.char || 'hana', trait: o.trait || 'lucky',
       stats: stats, points: 0, level: 1, exp: 0,
       energy: 0, mental: 80,
@@ -91,7 +104,7 @@
       trend: pick(R, D.CATS), trendDay: 1,
       buffs: [], videos: 0, recent: [], best: null, pool: 0,
       hist: [0], log: [], flags: {}, seen: {}, reached: {},
-      made: {}, regular: {}, rel: {}, duo: {}, collabWith: null, mgr: null,
+      made: {}, regular: {}, rel: {}, duo: {}, collabWith: null, mgr: null, corp: null,
       counts: { up: 0, down: 0, viral: 0, flop: 0, live: 0, rest: 0, out: 0, job: 0, scandal: 0, collab: 0 },
       lastUpload: 0, lowStreak: 0, shadyMoney: 0, mood: 'base', today: null
     };
@@ -109,6 +122,14 @@
     if (s.collabWith === undefined) s.collabWith = null;
     if (!s.counts.collab) s.counts.collab = 0;
     if (s.mgr === undefined || (s.mgr && !MGR_BY[s.mgr.id])) s.mgr = null;
+    if (s.corp === undefined || (s.corp && !CORP_BY[s.corp.id])) s.corp = null;
+    if (!s.qRef) s.qRef = 16;   // 학창 시절이 생기기 전 저장: 스탯이 낮게 시작했으니 예전 눈금 그대로
+    if (s.stats.look == null || s.stats.sing == null) {   // 외모·노래가 생기기 전 저장
+      if (s.stats.look == null) s.stats.look = 3;
+      if (s.stats.sing == null) s.stats.sing = 3;
+      if (s.phase !== 'school') { s.points += 4; addLog(s, '새 능력치 외모·노래가 생겼다. 스탯 포인트 +4', 'up'); }
+    }
+    if (s.phase === 'school' && !s.school) s.phase = null;
     if (s.money < 0) s.money = 0;   // 예전 버전에서 돈이 마이너스로 내려간 저장
     if (s.flags && s.flags.collab) {
       var pool = npcCands(s, 'peer');
@@ -120,7 +141,7 @@
 
   // ── 파생 수치 ──
   function maxEnergy(s) { return Math.round(60 + s.stats.hp * 3 + s.gear.room * 8); }
-  function costOf(s, c) { return Math.max(4, Math.round(c.cost * D.STAFF_COST[s.gear.staff] * (hasSkill(s, 'sched') ? TUNE.mgrSched : 1))); }
+  function costOf(s, c) { return Math.max(4, Math.round(c.cost * D.STAFF_COST[s.gear.staff] * (hasSkill(s, 'sched') ? TUNE.mgrSched : 1) * perk(s, 'tired', 1))); }
   function skill(s, c) {
     var v = 0; Object.keys(c.w).forEach(function (k) { v += c.w[k] * s.stats[k]; }); return v;
   }
@@ -130,16 +151,19 @@
     if (t === 'goldhand' && (c.id === 'shorts' || c.id === 'react' || c.id === 'game')) return 1.15;
     if (t === 'otaku' && (c.id === 'game' || c.id === 'horror')) return 1.25;
     if (t === 'nerd' && c.cat === '지식') return 1.2;
+    if (t === 'voice' && (c.id === 'cover' || c.id === 'singlive')) return 1.2;
+    if (t === 'visual' && (c.id === 'beauty' || c.id === 'vlog' || c.id === 'dance')) return 1.15;
     return 1;
   }
+  function qref(s) { return s.qRef || TUNE.qRef; }
   function moodMult(s) { return s.mental >= 70 ? 1.05 : s.mental >= 30 ? 1 : s.mental >= 15 ? 0.85 : 0.7; }
   function quality(s, c) {
     var gear = 1 + D.GEAR_BONUS[s.gear[c.gear]] + D.ROOM_BONUS[s.gear.room] + D.STAFF_Q[s.gear.staff];
-    return skill(s, c) * gear * traitMult(s, c) * moodMult(s);
+    return skill(s, c) * gear * traitMult(s, c) * moodMult(s) * catMult(s, c);
   }
   function trendMult(s, c) { return s.trend === c.cat ? TUNE.trendMult + s.stats.agi * TUNE.trendAgi : 1; }
   function viralChance(s, c) {
-    var p = TUNE.viralBase + s.stats.cre * TUNE.viralCre + (c.viral || 0) + (s.trend === c.cat ? TUNE.viralTrend : 0) + (s.trait === 'lucky' ? 0.03 : 0);
+    var p = TUNE.viralBase + s.stats.cre * TUNE.viralCre + (c.viral || 0) + (s.trend === c.cat ? TUNE.viralTrend : 0) + (s.trait === 'lucky' ? 0.03 : 0) + perk(s, 'viral', 0);
     return Math.min(TUNE.viralCap, p) * (isRegular(s, c.id) ? TUNE.regViral : 1);
   }
   // 채널이 클수록 구독 전환은 둔해진다(이미 볼 사람은 다 봤다)
@@ -155,7 +179,7 @@
   }
   function stars(s, c) {
     var q = quality(s, c);
-    var x = Math.pow(q / TUNE.qRef, TUNE.qExp) * c.appeal * trendMult(s, c) * fatigue(s, c);
+    var x = Math.pow(q / qref(s), TUNE.qExp) * c.appeal * trendMult(s, c) * fatigue(s, c);
     return x < 0.3 ? 1 : x < 0.6 ? 2 : x < 1.2 ? 3 : x < 2.4 ? 4 : 5;
   }
   function lacks(s, c) {
@@ -206,6 +230,65 @@
     s.mgr = null;
     addLog(s, why || (jo(m.name, '과') + ' 계약을 끝냈다.'), tone || 'mid');
     return { ok: true, m: m };
+  }
+
+  // ── 소속 ── (실제 회사 이름, 게임 속 조건)
+  function corpOf(s) { return s.corp ? CORP_BY[s.corp.id] || null : null; }
+  function perk(s, k, def) { var c = corpOf(s); return c && c.perk[k] != null ? c.perk[k] : def; }
+  function adCut(s) { return s.flags.mcn ? 0.7 : perk(s, 'cut', 1); }   // 예전 저장의 이름 없는 MCN은 30%
+  function catMult(s, c) { var m = perk(s, 'cats', null); return m && m[c.cat] ? m[c.cat] : 1; }
+  function perkText(co) {
+    var p = co.perk, good = [], bad = [];
+    if (p.debut) good.push('데뷔하자마자 구독자 +' + man(p.debut));
+    if (p.salary) good.push('월급 하루 ' + won(p.salary));
+    if (p.cats) {
+      var up = {}, dn = {};
+      Object.keys(p.cats).forEach(function (cat) { var k = Math.round((p.cats[cat] - 1) * 100), g = k >= 0 ? up : dn; (g[k] = g[k] || []).push(cat); });
+      Object.keys(up).sort(function (a, b) { return b - a; }).forEach(function (k) { good.push(up[k].join('·') + ' 품질 +' + k + '%'); });
+      Object.keys(dn).sort(function (a, b) { return a - b; }).forEach(function (k) { bad.push(dn[k].join('·') + ' 품질 −' + Math.abs(k) + '% (아바타 방송)'); });
+    }
+    if (p.collab) good.push('합방 연락 ×' + p.collab);
+    if (p.deal) good.push('협찬 단가 ×' + p.deal);
+    if (p.dealW) good.push('협찬 연락 ×' + p.dealW);
+    if (p.tv) good.push('방송 섭외 ×' + p.tv);
+    if (p.dono) good.push('라이브 후원 ×' + p.dono);
+    if (p.viral) good.push('떡상 확률 +' + Math.round(p.viral * 1000) / 10 + '%p');
+    if (p.flop) good.push('떡락 확률 ×' + p.flop);
+    if (p.gear) good.push('장비 한 단계 지원');
+    if (p.staff) good.push('편집자 지원');
+    if (p.cut && p.cut < 1) bad.push('광고 수익 ' + Math.round((1 - p.cut) * 100) + '% 회사 몫');
+    if (p.tired) bad.push('퇴근 후 촬영: 컨디션 소모 ×' + p.tired);
+    return { good: good, bad: bad };
+  }
+  // 소속되면 바로 받는 것: 장비, 편집자, 데뷔 구독자
+  function joinCorp(s, co) {
+    var lines = [], p = co.perk;
+    s.corp = { id: co.id, since: s.day };
+    for (var i = 0; i < (p.gear || 0); i++) {
+      var sl = ['mic', 'cam', 'pc'].sort(function (a, b) { return s.gear[a] - s.gear[b]; })[0];
+      if (s.gear[sl] < 3) { s.gear[sl] += 1; lines.push({ label: D.GEAR[sl].name, v: 1, text: D.GEAR[sl].tiers[s.gear[sl]].name }); }
+    }
+    if (p.staff && s.gear.staff < p.staff) { s.gear.staff = p.staff; lines.push({ label: '편집자', v: 1, text: D.GEAR.staff.tiers[s.gear.staff].name }); }
+    if (p.debut) { s.subs += p.debut; s.peak = Math.max(s.peak, s.subs); lines.push({ label: '데뷔 구독자', v: 1, text: '+' + p.debut.toLocaleString('ko-KR') }); }
+    addLog(s, co.name + ' 소속이 됐다.', 'up');
+    return lines;
+  }
+  // 방송 중에 영입 제안을 할 수 있는 MCN: 스탯 조건이 맞는 곳
+  function corpOffers(s) {
+    return D.COMPANIES.filter(function (co) {
+      return co.kind === 'mcn' && Object.keys(co.need).every(function (k) { return k === 'subs' || k === 'suneung' || s.stats[k] >= co.need[k]; });
+    });
+  }
+  function corpInfo(co) {
+    var t = perkText(co);
+    return { id: co.id, name: co.name, where: co.where, good: t.good.slice(0, 2).join(', '), cut: Math.round((1 - (co.perk.cut || 1)) * 100) + '%' };
+  }
+  function corpWeight(s, e) {
+    if (!corpOf(s)) return 1;
+    if (COLLAB_EVENTS[e.id]) return perk(s, 'collab', 1);
+    if (e.id === 'sponsor') return perk(s, 'dealW', 1);
+    if (e.id === 'tv') return perk(s, 'tv', 1);
+    return 1;
   }
 
   // ── 정규 콘텐츠 ──
@@ -318,16 +401,16 @@
     var chk = canMake(s, c);
     if (!chk.ok) return { error: chk.why };
     var q = quality(s, c) * (0.85 + R() * 0.3);
-    var qm = Math.pow(q / TUNE.qRef, TUNE.qExp);
+    var qm = Math.pow(q / qref(s), TUNE.qExp), qn = q * 16 / qref(s);   // qn: 예전 눈금(16)으로 맞춘 품질
     var trend = trendMult(s, c);
-    var ctr = 1 + s.stats.cre * 0.005 + (s.trait === 'face' ? 0.1 : 0);
+    var ctr = 1 + s.stats.cre * 0.005 + s.stats.look * 0.004 + (s.trait === 'face' ? 0.1 : 0);
     var buff = consumeBuffs(s);
     var reg = isRegular(s, c.id);
     var fat = fatigue(s, c);
     var crew = s.flags.crew ? TUNE.crewMult : 1;
     var reach = TUNE.baseReach + TUNE.subsReach * Math.pow(s.subs, TUNE.subsExp);
     var noise = Math.exp(gauss(R) * (c.spread || 0.33));
-    var pv = viralChance(s, c), pf0 = Math.max(0.02, TUNE.flopBase - q * TUNE.flopQ) * (reg ? TUNE.regFlop : 1);
+    var pv = viralChance(s, c), pf0 = Math.max(0.02, TUNE.flopBase - qn * TUNE.flopQ) * (reg ? TUNE.regFlop : 1) * perk(s, 'flop', 1);
     var pf = pf0 * (hasSkill(s, 'flop') ? TUNE.mgrFlop : 1);
     var rv = R(), rf = R();
     var viral = rv < pv, flop = !viral && rf < pf;
@@ -338,8 +421,8 @@
     var gained = Math.round(views * conv * (flop ? 0.5 : 1));
     var likes = Math.round(views * (0.025 + s.stats.kind * 0.0006 + (viral ? 0.01 : 0)));
     var cmts = Math.max(1, Math.round(views * 0.0035));
-    var ad = s.monetized ? Math.round(views * TUNE.rpm * (1 + s.stats.int * 0.008) * (s.flags.mcn ? 0.7 : 1)) : 0;
-    var dono = c.live ? Math.round(Math.pow(views, 0.8) * (8 + s.stats.talk * 1.5 + s.stats.kind * 0.8) * (s.trait === 'owl' ? 1.3 : 1)) : 0;
+    var ad = s.monetized ? Math.round(views * TUNE.rpm * (1 + s.stats.int * 0.008) * adCut(s)) : 0;
+    var dono = c.live ? Math.round(Math.pow(views, 0.8) * (8 + s.stats.talk * 1.5 + s.stats.kind * 0.8 + (c.cat === '음악' ? s.stats.sing : 0)) * (s.trait === 'owl' ? 1.3 : 1) * perk(s, 'dono', 1)) : 0;
     if (c.id === 'charity') dono = 0;
     var cost = costOf(s, c), price = c.price || 0;
     var st = stars(s, c);
@@ -348,7 +431,7 @@
     s.money += ad + dono - price;
     s.earned += ad + dono;
     s.mental = clamp(s.mental + (c.mental || 0) + (viral ? 6 : 0) - (flop ? (hasSkill(s, 'cmt') ? TUNE.mgrFlopMental : 6) : 0), 0, 100);
-    var expGain = Math.round(14 + c.cost * 0.7 + q * 0.6 + (viral ? 25 : 0));
+    var expGain = Math.round(14 + c.cost * 0.7 + qn * 0.6 + (viral ? 25 : 0));
     s.exp += expGain;
     s.subs += gained; s.views += views;
     s.pool += views * c.tail;
@@ -430,13 +513,16 @@
     var tv = Math.round(s.pool * TUNE.tailShare);
     s.pool = Math.max(0, s.pool - tv);
     var tsubs = Math.round(tv * TUNE.conv * 0.5 * (1 + s.stats.kind * 0.005) * sizeDamp(s));
-    var tmoney = s.monetized ? Math.round(tv * TUNE.rpm * (s.flags.mcn ? 0.7 : 1)) : 0;
+    var tmoney = s.monetized ? Math.round(tv * TUNE.rpm * adCut(s)) : 0;
     var idle = s.day - s.lastUpload;
     var rate = TUNE.churn * (1 + Math.min(6, Math.max(0, idle - 1)) * 0.5) * Math.max(0.35, 1 - s.stats.kind * 0.012) * (hasSkill(s, 'fans') ? TUNE.mgrFans : 1);
     var churn = Math.round(s.subs * rate);
     var before = s.subs;
     s.subs = Math.max(0, s.subs + tsubs - churn);
     s.views += tv; s.money += tmoney; s.earned += tmoney;
+    // 회사원이면 월급(일당으로 계산)
+    var sal = perk(s, 'salary', 0);
+    if (sal) { s.money += sal; s.earned += sal; out.salary = sal; }
     // 매니저 일당. 못 주면 그만둔다.
     var M = mgrOf(s);
     if (M) {
@@ -511,7 +597,7 @@
   }
 
   // ── 사건 ──
-  function sponsorFee(s) { return Math.round((200000 + s.subs * 6) * (1 + s.stats.int * 0.01) * (hasSkill(s, 'deal') ? TUNE.mgrDeal : 1) / 10000) * 10000; }
+  function sponsorFee(s) { return Math.round((200000 + s.subs * 6) * (1 + s.stats.int * 0.01) * (hasSkill(s, 'deal') ? TUNE.mgrDeal : 1) * perk(s, 'deal', 1) / 10000) * 10000; }
 
   // {name} {last} {fee} {newtrend} {npc} {npcch} {npcsubs} {mgr} {mgrrole} {cand} {candrole} {candfee}, 조사는 {npc:이} {name:을} 처럼
   function fill(str, s, ctx, data) {
@@ -529,6 +615,10 @@
       else if (k === 'cand' && data.cand) v = data.cand.name;
       else if (k === 'candrole' && data.cand) v = data.cand.role;
       else if (k === 'candfee' && data.cand) v = won(data.cand.fee);
+      else if (k === 'corp' && data.corp) v = data.corp.name;
+      else if (k === 'corpwhere' && data.corp) v = data.corp.where;
+      else if (k === 'corpgood' && data.corp) v = data.corp.good;
+      else if (k === 'corpcut' && data.corp) v = data.corp.cut;
       else return m;
       return p ? jo(v, p) : v;
     });
@@ -542,8 +632,9 @@
   }
   function instance(e, s, ctx, R) {
     var n = e.npc ? pickNpc(R, npcCands(s, e.npc)) : null;
-    var data = { fee: sponsorFee(s), newtrend: null, npc: n ? npcInfo(s, n) : null, mgr: mgrInfo(mgrOf(s)), cand: null };
+    var data = { fee: sponsorFee(s), newtrend: null, npc: n ? npcInfo(s, n) : null, mgr: mgrInfo(mgrOf(s)), cand: null, corp: null };
     if (e.mgr === 'offer') { var cm = mgrOffer(s); if (cm) data.cand = mgrInfo(cm, Math.round(cm.fee * TUNE.mgrApply / 10000) * 10000); }
+    if (e.corp === 'offer') { var co = corpOffers(s); if (co.length) data.corp = corpInfo(pick(R, co)); }
     if (e.id === 'trendshift') { var nt; do { nt = pick(R, D.CATS); } while (nt === s.trend); data.newtrend = nt; }
     var f = function (t) { return t ? fill(t, s, ctx, data) : t; };
     var out = function (o) { return o ? { text: f(o.text), fx: o.fx || {} } : null; };
@@ -570,8 +661,9 @@
       if (e.npc && !npcCands(s, e.npc).length) return;
       if (e.mgr === 'offer' && !mgrOffer(s)) return;
       if (e.mgr === 'cur' && !mgrOf(s)) return;
+      if (e.corp === 'offer' && !corpOffers(s).length) return;
       if (e.when && !e.when(s, ctx)) return;
-      var w = (e.weight ? e.weight(s, ctx) : 1) * mgrWeight(s, e);
+      var w = (e.weight ? e.weight(s, ctx) : 1) * mgrWeight(s, e) * corpWeight(s, e);
       if (w <= 0) return;
       cands.push([e, w]); total += w;
     });
@@ -611,7 +703,7 @@
         var k = fx.boost[0] + R() * (fx.boost[1] - fx.boost[0]);
         var extra = Math.round(L.views * (k - 1) * mult);
         var g = Math.round(extra * convRate(s, CONTENT_BY[L.cid]));
-        var money = s.monetized ? Math.round(extra * TUNE.rpm * (s.flags.mcn ? 0.7 : 1)) : 0;
+        var money = s.monetized ? Math.round(extra * TUNE.rpm * adCut(s)) : 0;
         L.views += extra; L.gained += g; L.viral = true; s.views += extra; s.money += money; s.earned += money;
         s.pool += extra * CONTENT_BY[L.cid].tail;
         if (s.best && L.views > s.best.views) s.best = { title: L.title, views: L.views, day: L.day, cid: L.cid };
@@ -626,7 +718,8 @@
       if (fx.subsMin) gN = Math.max(gN, Math.round(m(fx.subsMin)));
       dSubs += gN;
     }
-    if (dSubs) { s.subs = Math.max(0, s.subs + dSubs); add('구독자', dSubs); }
+    if ((fx.tubeSubs || fx.tubeSubsPct) && (!s.school || s.school.tube)) dSubs += Math.round(m(fx.tubeSubs || 0) + s.subs * m(fx.tubeSubsPct || 0));
+    if (dSubs) { s.subs = Math.max(0, s.subs + dSubs); s.peak = Math.max(s.peak, s.subs); add('구독자', dSubs); }
     var dMoney = 0;
     if (fx.money) dMoney += fx.money;
     if (fx.moneySubs) dMoney += Math.max(Math.round(s.subs * m(fx.moneySubs)), fx.moneyMin || 0);
@@ -649,6 +742,8 @@
     if (fx.energy) { var be = s.energy; s.energy = clamp(s.energy + Math.round(m(fx.energy)), 0, maxEnergy(s)); add('컨디션', s.energy - be); }
     if (fx.exp) { s.exp += Math.round(m(fx.exp)); add('경험치', Math.round(m(fx.exp))); }
     if (fx.points) { s.points += fx.points; add('스탯 포인트', fx.points); }
+    if (fx.stats) Object.keys(fx.stats).forEach(function (k) { var v = Math.max(1, Math.round(m(fx.stats[k]))); s.stats[k] += v; add(statName(k), v); });
+    if (fx.study && s.school) { var sv = Math.round(m(fx.study)), s0 = s.school.study; s.school.study = Math.max(TUNE.studyMin, s0 + sv); add('공부 점수', s.school.study - s0); }
     if (fx.buff) {
       s.buffs.push({ mult: fx.buff.mult, uses: fx.buff.uses, label: fx.buff.label });
       lines.push({ label: fx.buff.label, v: fx.buff.mult >= 1 ? 1 : -1, text: '다음 ' + fx.buff.uses + '편 조회수 ×' + fx.buff.mult });
@@ -685,6 +780,7 @@
       var fm = mgrOf(s); fire(s, jo(fm.name, '이') + ' 떠났다.');
       lines.push({ label: '매니저', v: -1, text: fm.name + ' 떠남' });
     }
+    if (fx.corp && ev && ev.data && ev.data.corp && !s.corp) lines = lines.concat(joinCorp(s, CORP_BY[ev.data.corp.id]), [{ label: '소속', v: 1, text: ev.data.corp.name }]);
     if (fx.crew) { s.flags.crew = true; lines.push({ label: '크루', v: 1, text: '떡상즈 결성' }); }
     if (fx.uncrew) { delete s.flags.crew; lines.push({ label: '크루', v: -1, text: '해체' }); }
     return lines;
@@ -720,6 +816,150 @@
     return res;
   }
 
+
+  // ── 학창 시절 ── s.phase가 'school'인 동안. 학기마다 활동 하나, 학교 사건, 학기 끝엔 시험.
+  function newSchool(o, R) {
+    var s = newGame(o, R);
+    s.phase = 'school'; s.money = TUNE.allowance; s.log = [];   // 첫 학기 용돈
+    s.school = { term: 0, study: 0, exams: [], suneung: null, sunRoll: null, tube: false, tubes: 0, apps: {}, tries: TUNE.tries, did: {} };
+    addLog(s, '고등학교 입학. 꿈은 유튜버.', 'mid');
+    return s;
+  }
+  function inSchool(s) { return s.phase === 'school'; }
+  function termOf(s) { return D.TERMS[Math.min(s.school.term, D.TERMS.length - 1)]; }
+  function termName(s) { return s.school.term < D.TERMS.length ? D.TERMS[s.school.term].name : '졸업'; }
+  function canSchool(s, a) {
+    if (a.money < 0 && s.money < -a.money) return { ok: false, why: '용돈이 모자라다 (' + won(-a.money) + ')' };
+    return { ok: true };
+  }
+  function schoolDo(s, id, R) {
+    R = R || Math.random;
+    if (!inSchool(s) || s.school.term >= D.TERMS.length) return { error: '학창 시절은 끝났다' };
+    var a = ACT_BY[id];
+    if (!a) return { error: '그런 활동은 없다' };
+    var k = canSchool(s, a);
+    if (!k.ok) return { error: k.why };
+    var term = termOf(s), lines = [];
+    Object.keys(a.gain).forEach(function (st, i) {
+      var v = a.gain[st] + (term.vac && i === 0 ? 1 : 0);   // 방학엔 시간이 많다
+      s.stats[st] += v; lines.push({ label: statName(st), v: 1, text: '+' + v });
+    });
+    if (a.study) { var s0 = s.school.study; s.school.study = Math.max(TUNE.studyMin, s0 + a.study); if (s.school.study !== s0) lines.push({ label: '공부 점수', v: a.study, text: (a.study > 0 ? '+' : '') + (s.school.study - s0) }); }
+    if (a.money) { var mb = s.money; s.money = Math.max(0, s.money + a.money); lines.push({ label: '돈', v: a.money, text: (a.money > 0 ? '+' : '-') + won(Math.abs(s.money - mb)) }); }
+    if (a.mental) { var m0 = s.mental; s.mental = clamp(s.mental + a.mental, 0, 100); if (s.mental !== m0) lines.push({ label: '멘탈', v: s.mental - m0, text: (s.mental > m0 ? '+' : '') + (s.mental - m0) }); }
+    var tube = a.tube ? schoolTube(s, R) : null;
+    if (tube) lines.push({ label: '구독자', v: 1, text: '+' + tube.gained.toLocaleString('ko-KR') });
+    s.school.did[id] = (s.school.did[id] || 0) + 1;
+    addLog(s, a.name + (tube ? ' — 영상 3편, 구독자 +' + tube.gained.toLocaleString('ko-KR') : ''), tube && tube.viral ? 'up' : 'mid');
+    return { act: a, lines: lines, tube: tube, vac: !!term.vac };
+  }
+  // 학생 채널: 가장 자신 있는 콘텐츠로 영상 몇 편. 할수록 쌓인다.
+  function schoolTube(s, R) {
+    var first = !s.school.tube, best = null, bq = 0;
+    s.school.tube = true; s.school.tubes += 1;
+    D.CONTENT.forEach(function (c) {
+      if (c.price || (c.need && c.need.subs) || lacks(s, c).length) return;
+      var q = quality(s, c) * c.appeal; if (q > bq) { bq = q; best = c; }
+    });
+    var viral = R() < 0.06 + s.stats.cre * 0.004;
+    var gained = Math.max(5, Math.round(TUNE.tubeBase * (1 + R()) * Math.pow(bq / TUNE.tubeQ, TUNE.qExp) * (1 + (s.school.tubes - 1) * 0.5) * (viral ? 3 : 1)));
+    s.subs += gained; s.peak = Math.max(s.peak, s.subs); s.videos += 3; s.views += gained * 40;
+    if (first) addLog(s, '몰래 채널 「' + s.channel + '」을 열었다.', 'mid');
+    return { gained: gained, cid: best ? best.id : null, first: first, viral: viral };
+  }
+  function pickSchoolEvent(s, R) {
+    R = R || Math.random;
+    if (!inSchool(s) || R() > TUNE.schoolEvent) return null;
+    var cands = [], total = 0;
+    D.SCHOOL_EVENTS.forEach(function (e) {
+      if (s.seen[e.id] != null && s.school.term - s.seen[e.id] < 3) return;
+      if (e.when && !e.when(s)) return;
+      var w = e.weight ? e.weight(s) : 1;
+      if (w > 0) { cands.push([e, w]); total += w; }
+    });
+    if (!cands.length) return null;
+    var r = R() * total, e = cands[cands.length - 1][0];
+    for (var i = 0; i < cands.length; i++) { r -= cands[i][1]; if (r <= 0) { e = cands[i][0]; break; } }
+    s.seen[e.id] = s.school.term;
+    return instance(e, s, {}, R);
+  }
+  function examGrade(score) { var c = TUNE.examCut; for (var i = 0; i < c.length; i++) if (score >= c[i]) return i + 1; return 9; }
+  function examScore(s, d, sun) {
+    return TUNE.examBase + s.stats.int * TUNE.examInt + s.school.study * TUNE.examStudy + (d - 10.5) * TUNE.examNoise * (sun ? TUNE.sunNoise : 1) + (s.mental < 30 ? TUNE.examLow : 0);
+  }
+  // 학기 끝 시험. 내신이면 기록에 쌓이고, 수능이면 한 번뿐이다.
+  function schoolExam(s, R) {
+    R = R || Math.random;
+    var term = termOf(s);
+    if (!term.exam) return null;
+    var sun = term.exam === '수능', d = rint(R, 1, 20), score = examScore(s, d, sun), g = examGrade(score);
+    var prev = s.school.exams.length ? s.school.exams[s.school.exams.length - 1].grade : null;
+    var rec = { term: s.school.term, name: term.name, kind: term.exam, grade: g, d: d, score: Math.round(score), prev: prev, low: s.mental < 30 };
+    if (sun) { s.school.suneung = g; s.school.sunRoll = d; } else s.school.exams.push(rec);
+    addLog(s, term.name + ' ' + (sun ? '수능' : '시험') + ' — ' + g + '등급', g <= 2 ? 'up' : g >= 7 ? 'down' : 'mid');
+    return rec;
+  }
+  function naesin(s) {
+    var e = s.school ? s.school.exams : [];
+    return e.length ? Math.round(e.reduce(function (a, x) { return a + x.grade; }, 0) / e.length * 10) / 10 : null;
+  }
+  // 다음 학기로. 용돈이 들어오고 멘탈이 조금 돌아온다. 졸업하면 true.
+  function schoolNext(s) {
+    s.school.term += 1;
+    s.money += TUNE.allowance;
+    s.mental = clamp(s.mental + TUNE.termMental, 0, 100);
+    return s.school.term >= D.TERMS.length;
+  }
+
+  // ── 진로 ──
+  function corpNeeds(s, co) {
+    return Object.keys(co.need).map(function (k) {
+      var v = co.need[k];
+      if (k === 'subs') return { key: k, ok: s.subs >= v, have: s.subs, label: '학생 채널 구독자 ' + v.toLocaleString('ko-KR') + '명' };
+      if (k === 'suneung') {   // 수능 전이면 아직 모른다
+        var sg = s.school ? s.school.suneung : null;
+        return { key: k, ok: !!(sg && sg <= v), have: sg, pending: !sg, label: '수능 ' + v + '등급' + (v > 1 ? ' 이내' : '') };
+      }
+      return { key: k, ok: s.stats[k] >= v, have: s.stats[k], label: statName(k) + ' ' + v };
+    });
+  }
+  function careers(s) {
+    return D.COMPANIES.map(function (co) {
+      var needs = corpNeeds(s, co), ok = needs.every(function (n) { return n.ok; });
+      return { id: co.id, co: co, needs: needs, ok: ok, state: (s.school && s.school.apps[co.id]) || (ok ? 'open' : 'locked'), p: chance(s, co.test).p, perks: perkText(co) };
+    });
+  }
+  function applyCorp(s, id, R) {
+    R = R || Math.random;
+    var co = CORP_BY[id];
+    if (!co || !inSchool(s)) return { error: '지원할 수 없다' };
+    if (s.school.apps[id]) return { error: '이미 지원했다' };
+    if (s.school.tries <= 0) return { error: '지원 기회를 다 썼다' };
+    if (!corpNeeds(s, co).every(function (n) { return n.ok; })) return { error: '서류 조건이 모자라다' };
+    var cc = chance(s, co.test), d = rint(R, 1, 20), total = d + cc.mod;
+    var ok = d === 20 || (d !== 1 && total >= co.test.dc);
+    s.school.tries -= 1; s.school.apps[id] = ok ? 'pass' : 'fail';
+    addLog(s, co.name + ' ' + co.test.label + ' — ' + (ok ? '합격' : '불합격'), ok ? 'up' : 'down');
+    return { ok: ok, co: co, dice: { d: d, mod: cc.mod, bonus: 0, dc: co.test.dc, total: total, stat: co.test.stat, p: cc.p } };
+  }
+  // 졸업: 소속을 정하고 1일차로. id가 없으면 혼자 시작한다.
+  function graduate(s, id) {
+    if (!inSchool(s)) return { error: '이미 졸업했다' };
+    var co = id ? CORP_BY[id] : null;
+    if (id && (!co || s.school.apps[id] !== 'pass')) return { error: '합격한 곳만 갈 수 있다' };
+    var saved = s.money;
+    s.phase = null; s.day = 1; s.over = false;
+    s.money = TUNE.startMoney + saved; s.mental = 80; s.mood = 'base';
+    s.counts = { up: 0, down: 0, viral: 0, flop: 0, live: 0, rest: 0, out: 0, job: 0, scandal: 0, collab: 0 };
+    s.seen = {};
+    var lines = co ? joinCorp(s, co) : [];
+    if (!co) addLog(s, '어디에도 속하지 않고 혼자 시작한다.', 'mid');
+    s.energy = maxEnergy(s);
+    s.peak = Math.max(s.peak, s.subs); s.hist = [s.subs];
+    addLog(s, '채널 「' + s.channel + '」 본격 시작. 구독자 ' + s.subs.toLocaleString('ko-KR') + '명.', 'mid');
+    return { ok: true, co: co, lines: lines, saved: saved };
+  }
+
   // ── 끝 ──
   function ending(s) {
     var tier = D.ENDINGS.filter(function (e) { return s.subs >= e.min; })[0];
@@ -728,11 +968,14 @@
     var note = null;
     if (s.counts.scandal >= 1 && s.subs < 100000) note = '뒷광고 꼬리표는 끝내 떨어지지 않았다.';
     else if (s.stats.kind >= 30 && s.counts.down <= s.counts.up) note = '댓글창이 유난히 다정한 채널로 남았다.';
-    return { title: title, line: tier.line, epithet: D.EPITHETS[top], top: top, note: note };
+    var co = corpOf(s);
+    return { title: title, line: tier.line, epithet: D.EPITHETS[top], top: top, note: note, corp: co ? co.name : null, naesin: naesin(s), suneung: s.school ? s.school.suneung : null };
   }
 
   function addLog(s, text, tone) {
-    s.log.unshift({ day: s.day, text: text, tone: tone || 'mid' });
+    var e = { day: s.day, text: text, tone: tone || 'mid' };
+    if (s.phase === 'school' && s.school) e.term = termName(s);
+    s.log.unshift(e);
     if (s.log.length > 80) s.log.pop();
   }
 
@@ -745,6 +988,9 @@
     pickEvent: pickEvent, resolve: resolve, chance: chance, ending: ending, statName: statName, won: won, sponsorFee: sponsorFee,
     upgrade: upgrade, jo: jo, man: man, isRegular: isRegular, shareOf: shareOf, toRegular: toRegular, mix: mix,
     relOf: relOf, relLabel: relLabel, mates: mates, NPC_BY: NPC_BY,
-    MGR_BY: MGR_BY, mgrOf: mgrOf, hasSkill: hasSkill, mgrOffer: mgrOffer, canHire: canHire, hire: hire, fire: fire
+    MGR_BY: MGR_BY, mgrOf: mgrOf, hasSkill: hasSkill, mgrOffer: mgrOffer, canHire: canHire, hire: hire, fire: fire,
+    CORP_BY: CORP_BY, ACT_BY: ACT_BY, corpOf: corpOf, perkText: perkText, adCut: adCut,
+    newSchool: newSchool, inSchool: inSchool, termName: termName, canSchool: canSchool, schoolDo: schoolDo, pickSchoolEvent: pickSchoolEvent,
+    schoolExam: schoolExam, examGrade: examGrade, naesin: naesin, schoolNext: schoolNext, careers: careers, applyCorp: applyCorp, graduate: graduate
   };
 })(typeof window !== 'undefined' ? window : globalThis);

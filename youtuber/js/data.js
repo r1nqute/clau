@@ -8,7 +8,9 @@
     { id: 'talk', name: '화술', color: '#f5a524', desc: '라이브와 토크. 구독 전환율과 후원이 오르고, 해명할 때 말이 꼬이지 않는다.' },
     { id: 'agi', name: '순발력', color: '#12b5a6', desc: '게임·리액션. 트렌드를 빨리 타고 방송 사고를 웃음으로 넘긴다.' },
     { id: 'cre', name: '창의력', color: '#9b5cf6', desc: '기획과 썸네일. 떡상(알고리즘 간택) 확률과 클릭률이 오른다.' },
-    { id: 'kind', name: '인성', color: '#ff5d8f', desc: '팬이 잘 떠나지 않는다. 논란이 덜 터지고, 터져도 덜 아프다.' }
+    { id: 'kind', name: '인성', color: '#ff5d8f', desc: '팬이 잘 떠나지 않는다. 논란이 덜 터지고, 터져도 덜 아프다.' },
+    { id: 'look', name: '외모', color: '#d23fc0', desc: '화면발. 썸네일 클릭률이 오르고 뷰티·브이로그·댄스처럼 얼굴이 나오는 콘텐츠가 산다.' },
+    { id: 'sing', name: '노래', color: '#2f9e44', desc: '음색과 음정. 노래 커버와 노래 방송의 기본기. 버튜버 기획사 오디션에서 본다.' }
   ];
 
   // w: 스탯 비중(합 1) / cost: 컨디션 / appeal: 조회수 배율 / conv: 구독 전환 배율 / tail: 다음 날부터 붙는 꼬리 조회수
@@ -16,23 +18,26 @@
     { id: 'chat', name: '저스트 채팅', icon: 'mic', cat: '토크', live: true, w: { talk: 0.65, kind: 0.35 }, cost: 14, appeal: 0.85, conv: 1.15, tail: 0.15, gear: 'mic', face: 'talk', desc: '시청자랑 수다 떨기. 화술이 전부다.' },
     { id: 'game', name: '게임 방송', icon: 'gamepad', cat: '게임', live: true, w: { agi: 0.6, talk: 0.4 }, cost: 18, appeal: 1.1, conv: 1.05, tail: 0.3, gear: 'pc', face: 'focus', desc: '손이 빠르면 하이라이트가, 입이 살면 클립이 나온다.' },
     { id: 'mukbang', name: '먹방', icon: 'bowl', cat: '먹방', w: { hp: 0.6, talk: 0.2, kind: 0.2 }, cost: 24, appeal: 1.1, conv: 1.0, tail: 0.35, gear: 'cam', face: 'eat', desc: '위장이 곧 장비다. 체력 소모가 크다.' },
-    { id: 'vlog', name: '일상 브이로그', icon: 'camcorder', cat: '일상', w: { cre: 0.45, kind: 0.55 }, cost: 14, appeal: 0.8, conv: 1.3, tail: 0.3, gear: 'cam', face: 'smile', desc: '조회수는 잔잔해도 팬이 단단해진다.' },
+    { id: 'vlog', name: '일상 브이로그', icon: 'camcorder', cat: '일상', w: { cre: 0.35, kind: 0.4, look: 0.25 }, cost: 14, appeal: 0.8, conv: 1.3, tail: 0.3, gear: 'cam', face: 'smile', desc: '조회수는 잔잔해도 팬이 단단해진다.' },
+    { id: 'beauty', name: '뷰티·패션', icon: 'brushes', cat: '뷰티', w: { look: 0.6, cre: 0.25, talk: 0.15 }, cost: 24, appeal: 1.0, conv: 1.15, tail: 0.5, need: { look: 12 }, gear: 'cam', face: 'smile', desc: '메이크업과 코디. 따라 하려고 저장해 두는 사람이 많아서 꼬리가 길다.' },
     { id: 'shorts', name: '쇼츠', icon: 'phone', cat: '쇼츠', w: { cre: 0.6, agi: 0.4 }, cost: 8, appeal: 1.35, conv: 0.45, tail: 0.1, viral: 0.05, gear: 'pc', face: 'smile', desc: '싸고 빠르고 복불복. 구독으로는 잘 안 이어진다.' },
+    { id: 'dance', name: '댄스 커버', icon: 'mp3', cat: '음악', w: { agi: 0.45, look: 0.4, hp: 0.15 }, cost: 22, appeal: 1.35, conv: 1.1, tail: 0.45, viral: 0.04, need: { agi: 10, look: 10 }, gear: 'cam', face: 'happy', desc: '유행 안무를 따라 춘다. 잘 추면 챌린지 영상으로 퍼진다.' },
     { id: 'react', name: '리액션', icon: 'tablet', cat: '예능', w: { agi: 0.5, talk: 0.5 }, cost: 12, appeal: 0.95, conv: 0.9, tail: 0.25, risk: 'copyright', gear: 'pc', face: 'wow', desc: '남의 영상에 내 반응 얹기. 저작권을 조심.' },
     { id: 'study', name: '공부·지식', icon: 'book-red', cat: '지식', w: { int: 0.7, talk: 0.3 }, cost: 24, appeal: 0.9, conv: 1.35, tail: 0.8, need: { int: 12 }, gear: 'mic', face: 'talk', desc: '천천히 오래 간다. 검색으로 꾸준히 들어온다.' },
     { id: 'cook', name: '요리', icon: 'pot', cat: '요리', w: { cre: 0.5, int: 0.3, hp: 0.2 }, cost: 22, appeal: 1.05, conv: 1.1, tail: 0.5, need: { cre: 10 }, gear: 'cam', face: 'smile', desc: '레시피 영상은 저장각. 꼬리가 길다.' },
     { id: 'challenge', name: '챌린지·몰카', icon: 'cam-compact', cat: '예능', w: { hp: 0.4, agi: 0.3, cre: 0.3 }, cost: 34, appeal: 1.45, conv: 0.9, tail: 0.3, need: { hp: 12 }, risk: 'scandal', spread: 0.55, gear: 'cam', face: 'wow', desc: '크게 터지거나 크게 욕먹거나. 인성이 낮으면 위험.' },
-    { id: 'cover', name: '노래 커버', icon: 'headphones', cat: '음악', w: { cre: 0.4, hp: 0.3, talk: 0.3 }, cost: 24, appeal: 1.1, conv: 1.1, tail: 0.6, need: { cre: 12 }, risk: 'copyright', gear: 'mic', face: 'happy', desc: '음색이 좋으면 반복 재생된다. 저작권 주의.' },
+    { id: 'cover', name: '노래 커버', icon: 'headphones', cat: '음악', w: { sing: 0.65, cre: 0.2, talk: 0.15 }, cost: 24, appeal: 1.1, conv: 1.1, tail: 0.6, need: { sing: 12 }, risk: 'copyright', gear: 'mic', face: 'happy', desc: '음색이 좋으면 반복 재생된다. 저작권 주의.' },
+    { id: 'singlive', name: '노래 방송', icon: 'mixer', cat: '음악', live: true, w: { sing: 0.55, talk: 0.3, kind: 0.15 }, cost: 18, appeal: 0.95, conv: 1.2, tail: 0.25, need: { sing: 10 }, gear: 'mic', face: 'happy', desc: '신청곡을 받아 부르는 라이브. 노래 실력이 곧 후원이다.' },
     { id: 'horror', name: '공포게임', icon: 'joystick', cat: '게임', live: true, w: { agi: 0.5, talk: 0.3, hp: 0.2 }, cost: 24, appeal: 1.35, conv: 1.05, tail: 0.3, need: { agi: 12 }, gear: 'pc', face: 'scared', desc: '비명이 곧 콘텐츠. 클립이 잘 나온다.' },
     { id: 'review', name: '리뷰·시사', icon: 'newspaper', cat: '지식', w: { int: 0.5, talk: 0.5 }, cost: 24, appeal: 1.15, conv: 1.15, tail: 0.5, need: { int: 15, talk: 12 }, risk: 'scandal', gear: 'mic', face: 'talk', desc: '정리 잘하면 신뢰가 쌓인다. 말 한마디로 논란도 난다.' },
     { id: 'science', name: '과학 실험', icon: 'flask', cat: '지식', w: { int: 0.5, cre: 0.5 }, cost: 30, appeal: 1.2, conv: 1.2, tail: 0.7, need: { int: 18, cre: 15 }, gear: 'cam', face: 'wow', desc: '보는 맛과 배우는 맛을 동시에.' },
     { id: 'fitness', name: '운동·홈트', icon: 'bottle', cat: '스포츠', w: { hp: 0.7, kind: 0.3 }, cost: 32, appeal: 1.0, conv: 1.25, tail: 0.6, need: { hp: 15 }, gear: 'cam', face: 'focus', desc: '따라 하는 사람이 많을수록 꼬리가 길다.' },
     { id: 'charity', name: '기부 방송', icon: 'firstaid', cat: '토크', live: true, w: { kind: 0.7, talk: 0.3 }, cost: 18, price: 100000, appeal: 0.75, conv: 1.6, tail: 0.2, mental: 10, need: { kind: 15 }, gear: 'mic', face: 'happy', desc: '후원금 전액 기부. 돈은 들지만 팬과 멘탈이 남는다.' },
-    { id: 'travel', name: '여행 브이로그', icon: 'luggage', cat: '일상', w: { cre: 0.4, hp: 0.3, kind: 0.3 }, cost: 40, price: 300000, appeal: 1.35, conv: 1.2, tail: 0.5, mental: 8, need: { subs: 10000 }, gear: 'cam', face: 'happy', desc: '경비가 들지만 그림이 산다.' },
+    { id: 'travel', name: '여행 브이로그', icon: 'luggage', cat: '일상', w: { cre: 0.35, hp: 0.25, kind: 0.2, look: 0.2 }, cost: 40, price: 300000, appeal: 1.35, conv: 1.2, tail: 0.5, mental: 8, need: { subs: 10000 }, gear: 'cam', face: 'happy', desc: '경비가 들지만 그림이 산다.' },
     { id: 'project', name: '대형 기획', icon: 'cam-cinema', cat: '기획', w: { cre: 0.4, int: 0.3, hp: 0.3 }, cost: 55, price: 1500000, appeal: 1.45, conv: 1.15, tail: 0.6, need: { cre: 25, int: 20 }, spread: 0.45, gear: 'cam', face: 'focus', desc: '제작비 백오십만 원. 한 방이 크다.' }
   ];
 
-  var CATS = ['토크', '게임', '먹방', '일상', '쇼츠', '예능', '지식', '요리', '음악', '스포츠'];
+  var CATS = ['토크', '게임', '먹방', '일상', '쇼츠', '예능', '지식', '요리', '음악', '스포츠', '뷰티'];
 
   var GEAR = {
     mic: { name: '마이크', icon: 'mic', tiers: [
@@ -102,15 +107,17 @@
     { id: 'chill', name: '느긋함', desc: '휴식·외출 효과 +40%. 순발력 -1', mod: { agi: -1 } },
     { id: 'otaku', name: '찐덕후', desc: '게임·공포게임 품질 +25%' },
     { id: 'nerd', name: '공부벌레', desc: '지식 콘텐츠 품질 +20%. 지능 +2, 화술 -1', mod: { int: 2, talk: -1 } },
-    { id: 'owl', name: '올빼미', desc: '라이브 후원 +30%. 컨디션 회복 -10%' }
+    { id: 'owl', name: '올빼미', desc: '라이브 후원 +30%. 컨디션 회복 -10%' },
+    { id: 'voice', name: '꿀성대', desc: '노래 커버·노래 방송 품질 +20%. 노래 +2', mod: { sing: 2 } },
+    { id: 'visual', name: '비주얼 담당', desc: '뷰티·브이로그·댄스 품질 +15%. 외모 +2', mod: { look: 2 } }
   ];
 
   // 캐릭터 그림: img/chars/<id>-<face>.webp , face = base | up | down
   var CHARS = [
-    { id: 'hana', name: '하나', tag: '다정한 수다쟁이', hair: '#f49bb3', lines: ['오늘도 와 줬네? 고마워!', '구독자분들이랑 수다 떠는 게 제일 좋아.', '라면 먹을까 말까... 아니야 참자.', '썸네일 글씨체 바꿔 볼까?'] },
-    { id: 'rin', name: '린', tag: '쿨한 게이머', hair: '#2b2d42', lines: ['...왔어? 한 판만 하고 갈게.', '이번 시즌 랭크는 무조건 올린다.', '키보드 축 바꿨어. 손맛 좋다.', '채팅 읽고 있어. 다 보여.'] },
-    { id: 'yuna', name: '유나', tag: '차분한 지식인', hair: '#a7c7e7', lines: ['오늘 주제는 뭘로 할까요?', '자료 조사만 세 시간 했어요.', '틀린 정보는 바로 정정합니다.', '커피가 떨어졌네요...'] },
-    { id: 'sora', name: '소라', tag: '에너지 폭발 먹방러', hair: '#ff9f43', lines: ['밥 먹었어? 나는 두 번 먹었어!', '오늘은 매운 거 간다!', '스쿼트 100개 하고 왔어!', '컨디션 최고! 뭐든 찍자!'] }
+    { id: 'hana', name: '하나', tag: '다정한 수다쟁이', hair: '#f49bb3', lines: ['오늘도 와 줬네? 고마워!', '구독자분들이랑 수다 떠는 게 제일 좋아.', '라면 먹을까 말까... 아니야 참자.', '썸네일 글씨체 바꿔 볼까?'], school: ['쉬는 시간에 수다 떠는 게 제일 좋아!', '급식 오늘 뭐더라?', '나중에 꼭 내 채널 만들 거야.'] },
+    { id: 'rin', name: '린', tag: '쿨한 게이머', hair: '#2b2d42', lines: ['...왔어? 한 판만 하고 갈게.', '이번 시즌 랭크는 무조건 올린다.', '키보드 축 바꿨어. 손맛 좋다.', '채팅 읽고 있어. 다 보여.'], school: ['...수업 끝나면 랭크 돌릴 거야.', '시험? 벼락치기면 돼.', '방송은... 언젠가 할 거야.'] },
+    { id: 'yuna', name: '유나', tag: '차분한 지식인', hair: '#a7c7e7', lines: ['오늘 주제는 뭘로 할까요?', '자료 조사만 세 시간 했어요.', '틀린 정보는 바로 정정합니다.', '커피가 떨어졌네요...'], school: ['오늘 배운 거 정리해 둘게요.', '도서관 자리 맡아 놨어요.', '진로 상담 신청했어요.'] },
+    { id: 'sora', name: '소라', tag: '에너지 폭발 먹방러', hair: '#ff9f43', lines: ['밥 먹었어? 나는 두 번 먹었어!', '오늘은 매운 거 간다!', '스쿼트 100개 하고 왔어!', '컨디션 최고! 뭐든 찍자!'], school: ['체육 시간이 제일 좋아!', '매점 가자! 빵 사 줄게!', '끝나고 떡볶이 먹으러 가자!'] }
   ];
 
   // ── 다른 스트리머들 (합방 상대) ──
@@ -137,7 +144,7 @@
       again: '"리매치다!! 이번엔 매운 걸로! 도망가기 없기!"',
       ok: '라면 열두 봉지 앞에서 끝까지 버텼다. 소라가 엄지를 번쩍 들었다.',
       fail: '세 그릇 만에 항복. 계산서는 내 몫이었다.', failMoney: -60000 },
-    { id: 'lulu', icon: 'headphones', name: '루루', channel: '버튜버 루루', cat: '음악', k: 0.7, stat: 'cre', go: '듀엣 커버 콜',
+    { id: 'lulu', icon: 'headphones', name: '루루', channel: '버튜버 루루', cat: '음악', k: 0.7, stat: 'sing', go: '듀엣 커버 콜',
       offer: '"버튜버 루루예요~ 우리 듀엣 커버 같이 불러요! 화음은 제가 맞출게요~"',
       again: '"듀엣 2탄 가요~ 이번엔 발라드로!"',
       ok: '화음이 생각보다 잘 맞았다. 듀엣 영상이 반복 재생되고 있다.',
@@ -177,7 +184,7 @@
     { min: 1000, title: '새싹 크리에이터', line: '작지만 단단한 채널. 댓글 하나하나가 소중하다.' },
     { min: 0, title: '취미 유튜버', line: '숫자는 작아도 즐거웠다. 그거면 됐다.' }
   ];
-  var EPITHETS = { hp: '강철 체력', int: '지식 장인', talk: '토크의 신', agi: '피지컬 괴물', cre: '밈 제조기', kind: '국민 호감' };
+  var EPITHETS = { hp: '강철 체력', int: '지식 장인', talk: '토크의 신', agi: '피지컬 괴물', cre: '밈 제조기', kind: '국민 호감', look: '얼굴 천재', sing: '음색 깡패' };
 
   // ── 영상 제목 ──
   var FILL = {
@@ -191,12 +198,16 @@
     exp: ['화산', '슬라임', '번개', '얼음', '물로켓', '자석'],
     part: ['복근', '하체', '어깨', '전신', '거북목 교정'],
     city: ['제주', '부산', '강릉', '여수', '경주', '속초'],
-    big: ['무인도 탈출', '방탈출 직접 만들기', '단편 영화', '구독자 오디션', '24시간 생방송']
+    big: ['무인도 탈출', '방탈출 직접 만들기', '단편 영화', '구독자 오디션', '24시간 생방송'],
+    style: ['꾸안꾸', '스트릿', '빈티지', '캠퍼스룩', '데이트룩', '여름 쿨톤', '가을 웜톤']
   };
   var TITLES = {
     chat: ['오늘 진짜 별일 다 있었음 (수다)', '구독자랑 밸런스 게임 하기', '새벽 수다방, 아무 얘기나', '고민 상담 해 드립니다', 'TMI 대방출 Q&A'],
     game: ['{game} 랭크 {n}연승 도전', '구독자랑 {game} 내전 ㅋㅋㅋ', '{game} 처음 해 봤는데 재능 있는 듯?', '이 판은 진짜 레전드였다', '{game} 노데스 클리어 도전'],
     mukbang: ['{food} {n}인분 혼자 다 먹기', '편의점 신상 전부 먹어 봄', '맵기 {n}단계 {food} 도전', '{food} 먹방 (소리 주의)', '치팅데이 {food} 폭식'],
+    beauty: ['데일리 메이크업 {n}분 컷', '{style} 코디 일주일', '자취생 저렴이 화장품 추천', '{n}만 원으로 {style} 완성하기', '퍼스널 컬러 진단 받아 봄'],
+    dance: ['요즘 유행 챌린지 다 춰 봄', '아이돌 노래 안무 커버', '안무 {n}시간 만에 외우기', '거울 모드 안무 커버', '댄스 챌린지 {n}연속'],
+    singlive: ['신청곡 받아요 (노래 방송)', '새벽 감성 노래방 라이브', '{genre} 메들리 라이브', '구독자 신청곡 {n}곡 연속'],
     vlog: ['평범한 하루 브이로그', '혼자 {place} 다녀옴', '자취방 대청소 브이로그', '새벽 5시 갓생 루틴', '택배 언박싱하고 노는 날'],
     shorts: ['이거 아는 사람?', '3초 만에 기분 좋아지는 법', '10년 차만 아는 꿀팁', '이게 된다고?', '#밈 #챌린지'],
     react: ['요즘 난리 난 영상 리액션', '{genre} 뮤비 첫 감상', '시청자 추천 영상 리액션', '옛날 내 영상 보기 (흑역사)', '반전 영상 모음 보다가 소리 지름'],
@@ -216,7 +227,7 @@
     chat: ['TMI 주의', '썰 풀이', 'Q&A'], game: ['역대급 판', '이게 되네?', '랭크 박살'], mukbang: ['10인분?!', '맵기 5단계', '완뚝'],
     vlog: ['갓생', '하루 순삭', '브이로그'], shorts: ['3초 컷', '이거 뭐야', '반전'], react: ['충격', '실화냐', '소름'],
     study: ['10분 정리', '총정리', '원리'], cook: ['황금 레시피', '자취 요리', '3천 원'], challenge: ['도전!', '몰카 ㅋㅋ', '24시간'],
-    cover: ['음색 주의', '라이브', '커버'], horror: ['비명 주의', '새벽 3시', '소리 X'], review: ['솔직 리뷰', '사지 마세요', '정리'],
+    cover: ['음색 주의', '라이브', '커버'], singlive: ['신청곡', '노래방', '음색 주의'], beauty: ['데일리', '코디', '꿀팁'], dance: ['안무 커버', '챌린지', '거울 모드'], horror: ['비명 주의', '새벽 3시', '소리 X'], review: ['솔직 리뷰', '사지 마세요', '정리'],
     science: ['따라 하지 마', '실험', '원리'], fitness: ['-5kg', '30일', '홈트'], charity: ['기부', '함께', '따뜻'],
     travel: ['여행', '맛집', '1박 2일'], project: ['대형 기획', '역대급', '한 달 준비']
   };
@@ -237,6 +248,8 @@
     shorts: ['무한 반복 중', '쇼츠 장인', '마지막 반전 뭐야'], react: ['리액션 장인', '반응 보려고 봄', '같이 놀람'],
     study: ['학교 선생님보다 설명 잘함', '시험 전날 보는 중', '필기하면서 봤어요'], cook: ['따라 했는데 망함 ㅋㅋ', '간장 몇 숟갈이에요?', '레시피 저장'],
     challenge: ['다치지 마세요 ㅠㅠ', '이걸 진짜 하네', '다음 도전은 뭐예요?'], cover: ['음색 미쳤다', '원곡보다 좋아요', '음원 내 주세요'],
+    singlive: ['라이브인데 음원 같음', '신청곡 불러 주셔서 감사해요', '노래 들으면서 잠들었어요'], beauty: ['제품 정보 좀요', '코디 그대로 따라 했어요', '피부 왜 이렇게 좋아요?'],
+    dance: ['춤선 미쳤다', '거울 모드 감사해요', '저도 따라 춰 봄'],
     horror: ['비명 때문에 볼륨 줄임', '나였으면 기절', '같이 소리 지름'], review: ['정리 깔끔하다', '광고 아니라서 믿음 감', '덕분에 안 샀어요'],
     science: ['과학 시간보다 재밌음', '집에서 하면 안 되겠죠?', '원리 설명 최고'], fitness: ['운동 자극 받고 갑니다', '보기만 해도 땀남', '같이 했어요!'],
     charity: ['마음 따뜻해지는 방송', '저도 조금 보탰어요', '이런 유튜버가 떠야 함'], travel: ['대리만족하고 갑니다', '여기 어디예요?', '저도 가고 싶다'],
@@ -333,11 +346,45 @@
       choices: [
         { label: '굿즈 나눔 (₩300,000)', cost: 300000, ok: { text: '손글씨 카드까지 넣어서 보냈다. 인증 글이 줄줄이 올라왔다.', fx: { money: -300000, subsPct: 0.08, mental: 5 } } },
         { label: '다음에 할게요', ok: { text: '"다음은 언제..." 아쉬운 댓글이 달렸다.', fx: { subsPct: -0.01 } } }] },
-    { id: 'mcn', tone: 'mid', title: 'MCN 영입 제안', icon: 'idcard', who: 'MCN 이사',
-      when: function (s) { return s.subs >= 30000 && !s.flags.mcn; },
-      text: '"장비는 저희가 지원해 드리고, 광고 수익은 7:3으로 나누죠." 대형 MCN에서 계약서를 내밀었다.',
+    // 외모·노래
+    { id: 'songreq', tone: 'mid', title: '신청곡 폭주', icon: 'mixer',
+      when: function (s, c) { return c.content && c.last && c.last.live; }, weight: function (s) { return 0.5 + s.stats.sing / 20; },
+      text: '채팅창이 "노래 한 곡만!"으로 도배됐다. 신청곡이 줄줄이 올라온다.',
       choices: [
-        { label: '계약한다', ok: { text: '최신 장비가 도착했다. 대신 광고 수익의 30%는 회사 몫.', fx: { gearUp: 1, flag: 'mcn' } } },
+        { label: '한 곡 뽑는다', check: { stat: 'sing', dc: 13 },
+          ok: { text: '마지막 고음까지 깔끔했다. 노래 클립이 따로 돌기 시작했다.', fx: { subsPct: 0.05, subsMin: 40, exp: 20 } },
+          fail: { text: '음이탈이 클립으로 박제됐다. 그래도 웃기다는 반응.', fx: { subsPct: 0.015, mental: -5 } } },
+        { label: '"노래는 다음에!" 넘긴다', ok: { text: '채팅창이 "ㅠㅠ"로 가득 찼다.', fx: { mental: -1 } } }] },
+    { id: 'thumbface', tone: 'mid', title: '썸네일 고민', icon: 'cam-mirrorless',
+      when: function (s) { return s.videos >= 4; }, weight: function (s) { return 0.4 + s.stats.look / 25; },
+      text: '편집하던 친구가 말했다. "썸네일에 네 얼굴을 크게 넣어 봐. 클릭률 달라질걸?"',
+      choices: [
+        { label: '얼굴을 크게 넣는다', check: { stat: 'look', dc: 14 },
+          ok: { text: '클릭률이 눈에 띄게 올랐다. "썸네일 보고 들어왔어요" 댓글이 늘었다.', fx: { buff: { mult: 1.3, uses: 3, label: '얼굴 썸네일' } } },
+          fail: { text: '"썸네일 보고 깜짝 놀람" 댓글이 달렸다. 조용히 원래대로 돌렸다.', fx: { mental: -5 } } },
+        { label: '글씨로 승부한다', ok: { text: '깔끔한 글씨 썸네일도 나쁘지 않다.', fx: { exp: 8 } } }] },
+    { id: 'ost', tone: 'mid', title: 'OST 제안', icon: 'headphones', who: '웹드라마 음악감독',
+      when: function (s) { return s.subs >= 10000 && s.stats.sing >= 14; },
+      text: '"웹드라마 OST 한 곡 불러 주실 수 있을까요? 크레딧에 채널 이름도 올라갑니다."',
+      choices: [
+        { label: '녹음실로 간다', check: { stat: 'sing', dc: 16 },
+          ok: { text: '음원 사이트 OST 차트에 이름이 올랐다.', fx: { subsPct: 0.1, subsMin: 300, moneySubs: 1, moneyMin: 300000, exp: 40 } },
+          fail: { text: '녹음이 밤새 끝나지 않았다. 결국 코러스로만 실렸다.', fx: { money: 200000, mental: -6 } } },
+        { label: '아직은 자신 없다', ok: { text: '다음 기회를 기약했다.', fx: { mental: 2 } } }] },
+    { id: 'shoot', tone: 'mid', title: '화보 촬영 섭외', icon: 'cam-dark', who: '패션 매거진 에디터',
+      when: function (s) { return s.subs >= 20000 && s.stats.look >= 14; },
+      text: '"다음 달 호에 크리에이터 특집이 있어요. 화보 촬영 와 주실래요?"',
+      choices: [
+        { label: '촬영장에 간다', check: { stat: 'look', dc: 16 },
+          ok: { text: '화보 컷이 SNS에서 돌았다. "유튜버 맞아? 모델인 줄."', fx: { subsPct: 0.08, subsMin: 300, moneySubs: 1.5, moneyMin: 400000, exp: 30 } },
+          fail: { text: '표정이 굳어서 몇 시간이나 다시 찍었다. 그래도 한 컷은 건졌다.', fx: { subsPct: 0.02, mental: -6 } } },
+        { label: '정중히 거절', ok: { text: '콘텐츠에 집중하기로 했다.', fx: { mental: 2 } } }] },
+    // 실제 MCN 이름을 쓰지만 조건은 게임 속 설정. corp:'offer'면 지금 조건이 맞는 MCN 하나를 {corp}로 넣는다.
+    { id: 'mcn', tone: 'mid', title: 'MCN 영입 제안', icon: 'idcard', corp: 'offer', who: '{corp} · {corpwhere}',
+      when: function (s) { return s.subs >= 30000 && !s.corp && !s.flags.mcn; },
+      text: '{corp}에서 영입 제안 메일이 왔다. 게임 속 계약 조건은 {corpgood}, 대신 광고 수익의 {corpcut}는 회사 몫.',
+      choices: [
+        { label: '{corp:과} 계약한다', ok: { text: '계약서에 사인했다. 이제 {corp} 소속 크리에이터다.', fx: { corp: 1 } } },
         { label: '독립 크리에이터로 남는다', ok: { text: '천천히 가도 내 방식대로.', fx: { mental: 5 } } }] },
     // ◆ 합방과 인맥 (npc: 상대를 고르는 방식. text/choices가 함수면 상대에 맞춰 만든다)
     { id: 'collab', tone: 'mid', title: '합방 제안', icon: 'gamepad', npc: 'peer',
@@ -574,6 +621,203 @@
           fail: { text: '결국 같이 욕을 먹었다. 그래도 {npc:과}는 더 가까워졌다.', fx: { subsPct: -0.12, mental: -12, rel: 1, uncollab: 1 } } }] }
   ];
 
+  // ── 학창 시절 ── 고1 1학기부터 고3 2학기까지 11번 고른다. 학기 끝엔 내신 시험, 고3 2학기 끝엔 수능.
+  var TERMS = [
+    { name: '고1 1학기', exam: '내신' }, { name: '고1 여름방학', vac: true }, { name: '고1 2학기', exam: '내신' }, { name: '고1 겨울방학', vac: true },
+    { name: '고2 1학기', exam: '내신' }, { name: '고2 여름방학', vac: true }, { name: '고2 2학기', exam: '내신' }, { name: '고2 겨울방학', vac: true },
+    { name: '고3 1학기', exam: '내신' }, { name: '고3 여름방학', vac: true }, { name: '고3 2학기', exam: '수능' }
+  ];
+  // gain: 스탯(방학엔 첫 스탯 +1) / study: 공부 점수(시험에 들어간다) / money: 돈 / mental / tube: 학생 채널에 영상 올리기
+  var SCHOOL_ACTS = [
+    { id: 'study', name: '공부', icon: 'book-open', gain: { int: 2 }, study: 16, mental: -7, desc: '학원, 자습, 인강. 성적이 오르는 대신 지친다.', done: ['독서실 마감까지 버텼다.', '인강을 2배속으로 한 학기 내내 돌렸다.', '오답 노트가 두 권이 됐다.'] },
+    { id: 'sport', name: '운동', icon: 'bottle', gain: { hp: 2, agi: 1 }, mental: 4, desc: '농구, 헬스, 줄넘기. 몸이 가벼워진다.', done: ['농구 골대 밑에서 해 질 때까지 뛰었다.', '줄넘기 2단 뛰기 100개를 찍었다.', '헬스장 아저씨들이 인사를 받아 주기 시작했다.'] },
+    { id: 'singing', name: '노래 연습', icon: 'headphones', gain: { sing: 2, talk: 1 }, mental: 3, desc: '코인노래방과 보컬 학원. 음색이 트인다.', done: ['코인노래방 사장님이 얼굴을 외웠다.', '보컬 학원 선생님이 "호흡이 좋아졌네" 하셨다.', '고음에서 목이 덜 잠긴다.'] },
+    { id: 'style', name: '꾸미기', icon: 'brushes', gain: { look: 2, cre: 1 }, money: -50000, mental: 4, desc: '피부 관리, 옷, 머리. 용돈이 든다.', done: ['퍼스널 컬러를 찾았다.', '머리를 바꿨더니 다들 한 번씩 돌아봤다.', '옷장 정리부터 새로 했다.'] },
+    { id: 'club', name: '방송부', icon: 'mic', gain: { talk: 2, cre: 1 }, study: 3, desc: '점심시간 교내 방송. 말이 트이고 생기부도 챙긴다.', done: ['점심 방송 신청곡 코너가 인기다.', '마이크 앞에서 덜 떨린다.', '방송부 선배가 진행을 맡겼다.'] },
+    { id: 'gaming', name: '게임', icon: 'gamepad', gain: { agi: 2 }, mental: 10, study: -3, desc: '랭크 올리기. 스트레스가 확 풀린다.', done: ['티어가 한 단계 올랐다.', '밤새 랭크를 돌렸다. 손이 빨라졌다.', '친구들이랑 내전에서 이겼다.'] },
+    { id: 'edit', name: '영상 편집 독학', icon: 'laptop', gain: { cre: 2, agi: 1 }, desc: '편집 프로그램을 익힌다. 기획 감각이 늘고 손이 빨라진다.', done: ['편집 단축키를 다 외웠다.', '자막 효과 하나에 세 시간을 썼다.', '친구 생일 축하 영상이 반응 좋았다.'] },
+    { id: 'volunteer', name: '봉사 활동', icon: 'firstaid', gain: { kind: 2, talk: 1 }, study: 3, mental: 3, desc: '복지관과 유기견 보호소. 생기부에도 좋다.', done: ['보호소 강아지들이 이름을 알아본다.', '복지관 할머니들께 귤을 잔뜩 받았다.', '봉사 시간이 쌓였다.'] },
+    { id: 'parttime', name: '아르바이트', icon: 'cash', gain: { hp: 1, kind: 1 }, money: 350000, mental: -4, study: -3, desc: '편의점과 카페. 첫 장비값을 모은다.', done: ['편의점 진열 장인이 됐다.', '카페 라떼 아트가 조금 그럴듯해졌다.', '첫 월급으로 부모님께 밥을 샀다.'] },
+    { id: 'tube', name: '유튜브 해 보기', icon: 'phone', gain: { cre: 1, talk: 1 }, study: -6, mental: 2, tube: true, desc: '몰래 채널을 열고 영상을 올린다. 구독자가 생기지만 성적은 떨어진다.', done: ['몰래 영상을 세 편 올렸다.', '편집하다가 새벽 두 시가 됐다.', '댓글 하나에 하루 종일 기분이 좋았다.'] }
+  ];
+  // 학교 사건. fx에 stats(스탯), study(공부 점수), tubeSubs·tubeSubsPct(학생 채널이 있을 때만 구독자)를 더 쓴다.
+  var SCHOOL_EVENTS = [
+    { id: 's_festival', tone: 'mid', title: '학교 축제', icon: 'ticket', who: '축제 준비위원회',
+      when: function (s) { var t = s.school.term; return t === 2 || t === 6 || t === 10; },
+      text: '축제 무대 신청서가 반에 돌았다. 다들 너를 쳐다본다.',
+      choices: [
+        { label: '노래로 무대에 선다', check: { stat: 'sing', dc: 13 },
+          ok: { text: '마지막 소절에서 함성이 터졌다. 다음 날 복도에서 다들 알아봤다.', fx: { stats: { sing: 1, look: 1 }, mental: 10, tubeSubs: 80 } },
+          fail: { text: '첫 소절부터 음이 떨렸다. 그래도 끝까지 불렀다고 박수는 받았다.', fx: { stats: { sing: 1 }, mental: -6 } } },
+        { label: '춤으로 무대에 선다', check: { stat: 'agi', dc: 13 },
+          ok: { text: '안무를 하나도 안 틀렸다. 직캠이 학교 단톡방을 돌았다.', fx: { stats: { agi: 1, look: 1 }, mental: 10, tubeSubs: 80 } },
+          fail: { text: '중간에 동선이 꼬였다. 웃으면서 마무리했다.', fx: { stats: { agi: 1 }, mental: -5 } } },
+        { label: '사회를 본다', check: { stat: 'talk', dc: 12 },
+          ok: { text: '애드리브가 터질 때마다 강당이 뒤집어졌다.', fx: { stats: { talk: 1, kind: 1 }, mental: 8 } },
+          fail: { text: '대본을 잃어버려서 잠깐 정적이 흘렀다.', fx: { stats: { talk: 1 }, mental: -5 } } },
+        { label: '구경만 한다', ok: { text: '친구들이랑 떡볶이 사 먹으면서 실컷 놀았다.', fx: { mental: 8 } } }] },
+    { id: 's_present', tone: 'mid', title: '수행평가 발표', icon: 'notebook', who: '국어 선생님',
+      when: function (s) { return !TERMS[s.school.term].vac; },
+      text: '조별 발표 날. 조원들이 슬금슬금 너를 앞으로 민다.',
+      choices: [
+        { label: '내가 발표한다', check: { stat: 'talk', dc: 12 },
+          ok: { text: '"발표 잘하네?" 선생님이 생기부에 한 줄 더 적어 주셨다.', fx: { stats: { talk: 1 }, study: 8 } },
+          fail: { text: '말이 빨라져서 3분 만에 끝나 버렸다.', fx: { study: 2, mental: -4 } } },
+        { label: '자료 조사를 맡는다', check: { stat: 'int', dc: 12 },
+          ok: { text: '자료가 탄탄해서 조 전체가 만점을 받았다.', fx: { stats: { int: 1 }, study: 8 } },
+          fail: { text: '출처를 잘못 달아서 감점됐다.', fx: { study: 2, mental: -3 } } }] },
+    { id: 's_sports', tone: 'mid', title: '체육대회', icon: 'bottle', who: '담임 선생님',
+      when: function (s) { var t = s.school.term; return t === 0 || t === 4 || t === 8; },
+      text: '반 대항 계주 마지막 주자 자리가 비었다. "네가 뛰어!"',
+      choices: [
+        { label: '바통을 받는다', check: { stat: 'agi', dc: 13 },
+          ok: { text: '마지막 코너에서 두 명을 제쳤다. 우리 반이 우승했다.', fx: { stats: { hp: 1, agi: 1 }, mental: 10 } },
+          fail: { text: '결승선 앞에서 넘어졌다. 무릎은 까졌지만 다들 박수를 쳐 줬다.', fx: { stats: { hp: 1 }, mental: -4 } } },
+        { label: '응원단장을 맡는다', check: { stat: 'talk', dc: 11 },
+          ok: { text: '목이 쉬도록 응원했다. 응원상은 우리 반 차지.', fx: { stats: { talk: 1, kind: 1 }, mental: 8 } },
+          fail: { text: '구호를 혼자 틀렸다. 그래도 즐거웠다.', fx: { mental: 3 } } }] },
+    { id: 's_friend', tone: 'mid', title: '친구의 고민', icon: 'mug', who: '단짝 친구',
+      text: '야자 끝나고 친구가 붙잡았다. "나 요즘 진짜 힘들어..."',
+      choices: [
+        { label: '끝까지 들어 준다', check: { stat: 'kind', dc: 12 },
+          ok: { text: '새벽까지 통화했다. "고마워, 너밖에 없다."', fx: { stats: { kind: 1, talk: 1 }, mental: 5 } },
+          fail: { text: '위로한다는 게 말실수를 했다. 다음 날 조금 어색했다.', fx: { mental: -6 } } },
+        { label: '맛있는 거 사 준다', cost: 20000, ok: { text: '마라탕 앞에서 둘 다 웃었다.', fx: { money: -20000, stats: { kind: 1 }, mental: 6 } } }] },
+    { id: 's_ucc', tone: 'mid', title: '영상 공모전', icon: 'cam-compact', who: '교육청 공모전',
+      when: function (s) { return s.stats.cre >= 6; },
+      text: '「우리 학교를 소개합니다」 영상 공모전. 상금도 있다.',
+      choices: [
+        { label: '출품한다', check: { stat: 'cre', dc: 14 },
+          ok: { text: '최우수상! 상금이 들어왔고 생기부에 수상 실적이 남았다.', fx: { stats: { cre: 1 }, money: 300000, study: 5, tubeSubs: 60 } },
+          fail: { text: '입상은 못 했다. 그래도 편집 실력은 늘었다.', fx: { stats: { cre: 1 }, mental: -3 } } },
+        { label: '공부에 집중한다', ok: { text: '이번엔 넘어가기로 했다.', fx: { study: 4 } } }] },
+    { id: 's_caught', tone: 'mid', title: '선생님께 들킨 채널', icon: 'phone', who: '담임 선생님',
+      when: function (s) { return s.school.tube; },
+      text: '"너 유튜브 하더라?" 쉬는 시간에 담임 선생님이 휴대폰 화면을 보여 주셨다. 내 채널이다.',
+      choices: [
+        { label: '솔직하게 설명한다', check: { stat: 'talk', dc: 13 },
+          ok: { text: '"공부도 놓지 마라." 선생님이 구독 버튼을 누르셨다.', fx: { mental: 8, tubeSubs: 30 } },
+          fail: { text: '부모님께 연락이 갔다. 한동안 휴대폰을 뺏겼다.', fx: { mental: -10, study: 4 } } },
+        { label: '"제 거 아닌데요?"', check: { stat: 'agi', dc: 15 },
+          ok: { text: '능청스럽게 넘어갔다. 선생님은 끝까지 의심하는 눈치였다.', fx: { mental: 2 } },
+          fail: { text: '영상 속 목소리가 너무 똑같았다. 반 전체가 알게 됐다.', fx: { mental: -6, tubeSubs: 40 } } }] },
+    { id: 's_casting', tone: 'mid', title: '길거리 캐스팅', icon: 'idcard', who: '연예기획사 캐스팅 담당',
+      when: function (s) { return s.stats.look >= 10; }, weight: function (s) { return s.stats.look / 12; },
+      text: '학원 가는 길에 누가 명함을 내밀었다. "오디션 한번 보실래요?"',
+      choices: [
+        { label: '오디션을 본다', check: { stat: 'sing', dc: 15 },
+          ok: { text: '최종까지 갔다. 연습생 제안을 받았지만 고민 끝에 내 채널을 하기로 했다.', fx: { stats: { look: 1, sing: 1 }, mental: 10 } },
+          fail: { text: '긴장해서 가사를 까먹었다. 그래도 좋은 경험이었다.', fx: { stats: { sing: 1 }, mental: -4 } } },
+        { label: '공손히 거절한다', ok: { text: '명함은 지갑 속에 고이 넣어 뒀다.', fx: { mental: 3 } } }] },
+    { id: 's_trip', tone: 'mid', title: '수학여행', icon: 'luggage', who: '고2 수학여행',
+      when: function (s) { return s.school.term === 4 || s.school.term === 6; },
+      text: function (n, s) { return s.school.tube ? '제주도 수학여행. 친구들이 "브이로그 찍어!"라며 카메라를 쥐여 줬다.' : '제주도 수학여행. 버스 안에서부터 다들 들떠 있다.'; },
+      choices: function (n, s) {
+        return s.school.tube ? [
+          { label: '브이로그를 찍는다', check: { stat: 'cre', dc: 12 },
+            ok: { text: '친구들 반응이 다 살아 있는 영상이 나왔다. 조회수가 평소의 다섯 배.', fx: { tubeSubs: 150, mental: 10 } },
+            fail: { text: '촬영하느라 정작 여행을 못 즐겼다.', fx: { tubeSubs: 30, mental: -2 } } },
+          { label: '카메라는 넣어 둔다', ok: { text: '밤새 베개 싸움을 했다. 평생 갈 추억.', fx: { mental: 14, stats: { kind: 1 } } } }]
+          : [
+          { label: '실컷 논다', ok: { text: '밤새 베개 싸움을 했다. 평생 갈 추억.', fx: { mental: 14, stats: { kind: 1 } } } },
+          { label: '장기자랑에 나간다', check: { stat: 'talk', dc: 12 },
+            ok: { text: '성대모사로 숙소가 뒤집어졌다.', fx: { mental: 12, stats: { talk: 1 } } },
+            fail: { text: '아무도 안 웃었다. 선생님만 웃으셨다.', fx: { mental: -3 } } }];
+      } },
+    { id: 's_leader', tone: 'mid', title: '반장 선거', icon: 'paper', who: '학급 회의',
+      when: function (s) { var t = s.school.term; return t === 0 || t === 4 || t === 8; },
+      text: '반장 후보 추천에 네 이름이 나왔다.',
+      choices: [
+        { label: '출마한다', check: { stat: 'talk', dc: 13 },
+          ok: { text: '당선! 생기부에 한 줄이 늘었다.', fx: { stats: { talk: 1, kind: 1 }, study: 6 } },
+          fail: { text: '두 표 차이로 떨어졌다.', fx: { mental: -4 } } },
+        { label: '고사한다', ok: { text: '반장은 다른 애가 됐다. 마음은 편하다.', fx: { mental: 2 } } }] },
+    { id: 's_pc', tone: 'mid', title: '시험 기간의 유혹', icon: 'keyboard', who: '친구들 단톡방',
+      when: function (s) { return !TERMS[s.school.term].vac; },
+      text: '시험 일주일 전. 단톡방: "오늘만 PC방 ㄱ? 딱 한 판만"',
+      choices: [
+        { label: '간다', ok: { text: '한 판이 다섯 판이 됐다. 재밌긴 했다.', fx: { stats: { agi: 1 }, mental: 10, study: -6 } } },
+        { label: '참고 공부한다', ok: { text: '독서실에서 문제집 한 권을 끝냈다.', fx: { study: 6, mental: -4 } } }] },
+    { id: 's_hit', tone: 'up', title: '첫 떡상', icon: 'bell',
+      when: function (s) { return s.school.tube && s.school.tubes >= 1; },
+      text: '자기 전에 올린 영상이 아침에 보니 조회수 3만을 넘었다. 반 애들이 다 봤다.',
+      fx: { tubeSubsPct: 0.5, tubeSubs: 120, mental: 12 } },
+    { id: 's_parents', tone: 'mid', title: '성적표', icon: 'paper', who: '부모님',
+      when: function (s) { return s.school.exams.length > 0; },
+      text: function (n, s) {
+        var g = s.school.exams[s.school.exams.length - 1].grade;
+        return g <= 2 ? '성적표를 보신 부모님이 활짝 웃으셨다. "하고 싶은 거 있으면 말해 봐."' : g >= 6 ? '성적표를 보신 부모님 표정이 굳었다. "요즘 뭐 하고 다니니?"' : '성적표를 보신 부모님이 고개를 끄덕이셨다. "조금만 더 해 보자."';
+      },
+      choices: function (n, s) {
+        var g = s.school.exams[s.school.exams.length - 1].grade;
+        if (g <= 2) return [
+          { label: '"장비 사고 싶어요"', ok: { text: '용돈을 두둑이 받았다.', fx: { money: 300000, mental: 6 } } },
+          { label: '"괜찮아요"', ok: { text: '부모님이 더 뿌듯해하셨다.', fx: { mental: 10, stats: { kind: 1 } } } }];
+        return [
+          { label: '유튜브 얘기를 꺼낸다', check: { stat: 'talk', dc: g >= 6 ? 15 : 12 },
+            ok: { text: '"성적 지키면 해도 돼." 조건부 허락을 받았다.', fx: { mental: 10 } },
+            fail: { text: '"대학부터 가." 대화가 거기서 끝났다.', fx: { mental: -8 } } },
+          { label: '"더 열심히 할게요"', ok: { text: '책상에 문제집이 한 권 늘었다.', fx: { study: 6, mental: -3 } } }];
+      } },
+    { id: 's_band', tone: 'mid', title: '밴드부 보컬 모집', icon: 'mixer', who: '밴드부 부장',
+      when: function (s) { return s.stats.sing >= 8; },
+      text: '"우리 보컬이 전학 갔어. 한 번만 와서 불러 봐 줄래?"',
+      choices: [
+        { label: '합주실에 간다', check: { stat: 'sing', dc: 12 },
+          ok: { text: '합격! 매주 합주하면서 목이 트였다.', fx: { stats: { sing: 2 }, mental: 6 } },
+          fail: { text: '기타 소리에 목소리가 묻혔다. 연습이 더 필요하다.', fx: { stats: { sing: 1 }, mental: -3 } } },
+        { label: '공부할 시간이 없다', ok: { text: '아쉽지만 거절했다.', fx: { study: 3 } } }] },
+    { id: 's_lecture', tone: 'mid', title: '방학 특강', icon: 'book-blue', who: '학원 상담실',
+      when: function (s) { return !!TERMS[s.school.term].vac; },
+      text: '"이번 방학에 집중 특강 들으면 등급 올라요." 특강비는 ₩200,000.',
+      choices: [
+        { label: '듣는다', cost: 200000, ok: { text: '방학 내내 학원에서 살았다.', fx: { money: -200000, stats: { int: 1 }, study: 10, mental: -5 } } },
+        { label: '혼자 한다', check: { stat: 'int', dc: 12 },
+          ok: { text: '인강과 기출로 혼자 버텼다. 오히려 잘 맞았다.', fx: { study: 8 } },
+          fail: { text: '계획표만 세 번 다시 짰다.', fx: { study: 2, mental: -3 } } }] }
+  ];
+
+  // ── 진로 ── 실제 회사 이름만 빌렸다. 조건과 대우는 전부 게임 속 설정이고, 해당 회사와는 아무 관계가 없다.
+  // kind: mcn(소속 크리에이터) / vtuber(오디션, 아바타로 방송) / job(직원으로 일하면서 퇴근 후 방송)
+  // need: 서류 조건. subs는 학생 때 채널 구독자, suneung은 수능 등급(이 숫자 이내), 나머지는 스탯
+  // test: 면접·오디션 (d20 + 스탯/2 ≥ dc)
+  // perk: cut(광고 수익 배율) cats(분야별 품질) collab(합방 연락) deal(협찬 단가) dealW(협찬 연락) tv(방송 섭외)
+  //       gear(장비 지원 단계) staff(편집자 지원) debut(데뷔 구독자) dono(라이브 후원) salary(일당) tired(컨디션 소모) viral(떡상 +%p) flop(떡락 배율)
+  var COMPANIES = [
+    { id: 'sandbox', name: '샌드박스 네트워크', where: '한국 · MCN', kind: 'mcn', icon: 'gamepad',
+      about: '국내 대표 MCN 가운데 하나. 게임·예능 크리에이터가 많다.',
+      need: { subs: 500, cre: 12, agi: 12 }, test: { stat: 'cre', dc: 13, label: '기획 면접' },
+      perk: { cut: 0.8, cats: { '게임': 1.06, '예능': 1.06 }, collab: 1.4, gear: 1 } },
+    { id: 'treasure', name: '트레져헌터', where: '한국 · MCN', kind: 'mcn', icon: 'joystick',
+      about: '국내 MCN. 게임·엔터테인먼트 크리에이터가 소속돼 있다.',
+      need: { subs: 300, talk: 12, agi: 10 }, test: { stat: 'talk', dc: 13, label: '면접' },
+      perk: { cut: 0.8, cats: { '게임': 1.05, '토크': 1.05 }, collab: 1.3, staff: 1 } },
+    { id: 'diatv', name: 'CJ ENM DIA TV', where: '한국 · MCN', kind: 'mcn', icon: 'cam-cinema',
+      about: 'CJ ENM의 MCN 사업 브랜드.',
+      need: { subs: 1000, talk: 12, cre: 10 }, test: { stat: 'talk', dc: 14, label: '면접' },
+      perk: { cut: 0.8, deal: 1.4, dealW: 1.6, tv: 2.5, gear: 1 } },
+    { id: 'leferi', name: '레페리', where: '한국 · 뷰티 MCN', kind: 'mcn', icon: 'brushes',
+      about: '뷰티·라이프스타일 크리에이터 중심의 MCN.',
+      need: { look: 15, cre: 10 }, test: { stat: 'look', dc: 14, label: '카메라 테스트' },
+      perk: { cut: 0.8, cats: { '뷰티': 1.08, '일상': 1.04 }, deal: 1.2, dealW: 1.3 } },
+    { id: 'hololive', name: 'hololive production', where: '일본 · VTuber 기획사', kind: 'vtuber', icon: 'headphones',
+      about: '커버 주식회사(도쿄)의 VTuber 기획사. 얼굴 대신 아바타로 방송한다.',
+      need: { sing: 16, talk: 13, int: 10 }, needNote: '일본어 실력은 지능으로 본다', test: { stat: 'sing', dc: 17, label: '오디션' },
+      perk: { cut: 0.7, debut: 12000, cats: { '음악': 1.08, '게임': 1.04, '뷰티': 0.7, '일상': 0.85 }, dono: 1.3 } },
+    { id: 'nijisanji', name: 'NIJISANJI', where: '일본 · VTuber 기획사', kind: 'vtuber', icon: 'tablet',
+      about: 'ANYCOLOR 주식회사(도쿄)의 VTuber 기획사. 얼굴 대신 아바타로 방송한다.',
+      need: { talk: 16, agi: 12, int: 10 }, needNote: '일본어 실력은 지능으로 본다', test: { stat: 'talk', dc: 17, label: '오디션' },
+      perk: { cut: 0.7, debut: 10000, cats: { '토크': 1.08, '게임': 1.04, '뷰티': 0.7, '일상': 0.85 }, collab: 1.5 } },
+    { id: 'ytkr', name: '유튜브 코리아', where: '한국 · 구글코리아', kind: 'job', icon: 'laptop',
+      about: '구글코리아 안의 유튜브 팀. 대학을 마치고 들어가 크리에이터 파트너 업무를 한다. 방송은 퇴근 후에.',
+      need: { suneung: 2, int: 16 }, test: { stat: 'int', dc: 15, label: '직무 면접' },
+      perk: { salary: 100000, tired: 1.2, viral: 0.01, flop: 0.85 } },
+    { id: 'ythq', name: 'YouTube 본사', where: '미국 · 캘리포니아 샌브루노', kind: 'job', icon: 'passport',
+      about: '유튜브 본사. 유학을 마치고 제품 팀에 들어간다. 방송은 퇴근 후에.',
+      need: { suneung: 1, int: 20, cre: 10 }, needNote: '영어 실력은 지능으로 본다', test: { stat: 'int', dc: 17, label: '영어 면접' },
+      perk: { salary: 200000, tired: 1.3, viral: 0.02, flop: 0.8 } }
+  ];
+
   // 따로 굴리는 사건: 뒷광고 폭로, 번아웃
   var FORCED = {
     exposed: { id: 'exposed', tone: 'down', title: '뒷광고 폭로', icon: 'newspaper',
@@ -595,6 +839,7 @@
   root.TS_DATA = {
     STATS: STATS, CONTENT: CONTENT, CATS: CATS, GEAR: GEAR, GEAR_BONUS: GEAR_BONUS, ROOM_BONUS: ROOM_BONUS, ROOM_REST: ROOM_REST,
     STAFF_COST: STAFF_COST, STAFF_Q: STAFF_Q, SKILLS: SKILLS, MANAGERS: MANAGERS, PINS: PINS, TRAITS: TRAITS, CHARS: CHARS, NPCS: NPCS, MILESTONES: MILESTONES, ENDINGS: ENDINGS, EPITHETS: EPITHETS,
-    FILL: FILL, TITLES: TITLES, THUMB: THUMB, NICKS: NICKS, COMMENTS: COMMENTS, EVENTS: EVENTS, FORCED: FORCED
+    FILL: FILL, TITLES: TITLES, THUMB: THUMB, NICKS: NICKS, COMMENTS: COMMENTS, EVENTS: EVENTS, FORCED: FORCED,
+    TERMS: TERMS, SCHOOL_ACTS: SCHOOL_ACTS, SCHOOL_EVENTS: SCHOOL_EVENTS, COMPANIES: COMPANIES
   };
 })(typeof window !== 'undefined' ? window : globalThis);
