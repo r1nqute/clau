@@ -39,7 +39,12 @@
     examBase: 20, examInt: 2.5, examStudy: 0.5, examNoise: 1.5, examLow: -8, sunNoise: 1.4,
     examCut: [95, 80, 66, 54, 42, 31, 21, 12],   // 시험 점수가 이 이상이면 1, 2, … 등급. 모자라면 9등급
     tubeBase: 60, tubeQ: 12,                    // 학생 채널: 영상 몇 편에 60~120명 × (실력/12)^1.6 × 할수록 +50%
-    tries: 3               // 진로 지원 기회
+    tries: 3,              // 진로 지원 기회
+    // 생방송 플랫폼·버튜버
+    platRamp: [0.7, 0.8, 0.9],   // 플랫폼을 옮기면 첫 라이브 세 번은 시청자가 덜 온다(×0.7, ×0.8, ×0.9)
+    vtDono: 1.2,                 // 버튜버 라이브 후원 ×1.2
+    vtDaily: 0.85,               // 버튜버의 일상 콘텐츠는 얼굴이 안 나와서 품질 ×0.85
+    vtLossBase: 0.03, vtLossLook: 0.004, vtLossMax: 0.2   // 얼굴 방송하다 버튜버가 되면 구독자 3% + 외모×0.4%가 떠난다(최대 20%)
   };
 
   var STAT_IDS = D.STATS.map(function (x) { return x.id; });
@@ -48,10 +53,11 @@
   var MGR_BY = {}; D.MANAGERS.forEach(function (m) { MGR_BY[m.id] = m; });
   var CORP_BY = {}; D.COMPANIES.forEach(function (c) { CORP_BY[c.id] = c; });
   var ACT_BY = {}; D.SCHOOL_ACTS.forEach(function (a) { ACT_BY[a.id] = a; });
+  var PLAT_BY = {}; D.PLATFORMS.forEach(function (p) { PLAT_BY[p.id] = p; });
   // 소속사가 있으면 연락이 더 자주 오는 합방 사건
   var COLLAB_EVENTS = { collab: 1, guest: 1, crew: 1, rewind: 1, jointcharity: 1, bigcollab: 1 };
   // 위기 대응 매니저가 판정을 돕는 사건
-  var PR_EVENTS = { past: 1, haters: 1, copyright: 1, wrecker: 1, exposed: 1, collabfire: 1, beef: 1 };
+  var PR_EVENTS = { past: 1, haters: 1, copyright: 1, wrecker: 1, exposed: 1, collabfire: 1, beef: 1, p_report: 1, vt_past: 1 };
 
   function rint(R, a, b) { return a + Math.floor(R() * (b - a + 1)); }
   function pick(R, arr) { return arr[Math.floor(R() * arr.length)]; }
@@ -106,7 +112,8 @@
       hist: [0], log: [], flags: {}, seen: {}, reached: {},
       made: {}, regular: {}, rel: {}, duo: {}, collabWith: null, mgr: null, corp: null,
       counts: { up: 0, down: 0, viral: 0, flop: 0, live: 0, rest: 0, out: 0, job: 0, scandal: 0, collab: 0 },
-      lastUpload: 0, lowStreak: 0, shadyMoney: 0, mood: 'base', today: null
+      lastUpload: 0, lowStreak: 0, shadyMoney: 0, mood: 'base', today: null,
+      plat: 'yt', platN: 3, platDay: 0, platLive: {}, ptn: {}, vt: null
     };
     s.energy = maxEnergy(s);
     addLog(s, '채널 「' + s.channel + '」 개설. 구독자 0명에서 시작한다.', 'mid');
@@ -131,6 +138,13 @@
     }
     if (s.phase === 'school' && !s.school) s.phase = null;
     if (s.money < 0) s.money = 0;   // 예전 버전에서 돈이 마이너스로 내려간 저장
+    if (!s.plat || !PLAT_BY[s.plat]) s.plat = 'yt';   // 플랫폼이 생기기 전 저장: 유튜브 라이브
+    if (s.platN == null) s.platN = 3;
+    if (!s.platLive) s.platLive = {};
+    if (!s.ptn) s.ptn = {};
+    if (s.vt === undefined) s.vt = null;
+    var vc = corpOf(s);   // 버튜버 기획사 소속이던 예전 저장: 기획사가 준 아바타로 방송하고 있었던 셈
+    if (vc && vc.perk.avatar && !s.vt) s.vt = { tier: vc.perk.avatar, since: s.corp.since || 1, agency: vc.id };
     if (s.flags && s.flags.collab) {
       var pool = npcCands(s, 'peer');
       if (pool.length) { var n = pool[s.day % pool.length]; s.collabWith = n.id; s.rel[n.id] = s.rel[n.id] || 0; s.duo[n.id] = s.duo[n.id] || 1; }
@@ -142,12 +156,15 @@
   // ── 파생 수치 ──
   function maxEnergy(s) { return Math.round(60 + s.stats.hp * 3 + s.gear.room * 8); }
   function costOf(s, c) { return Math.max(4, Math.round(c.cost * D.STAFF_COST[s.gear.staff] * (hasSkill(s, 'sched') ? TUNE.mgrSched : 1) * perk(s, 'tired', 1))); }
+  // 버튜버는 외모 대신 아바타 값을 쓴다. 외모 스탯은 더는 아무 데도 들어가지 않는다.
+  function avatarOf(s) { return s.vt ? D.AVATARS[s.vt.tier] || null : null; }
+  function sv(s, k) { return k === 'look' && s.vt ? avatarOf(s).look : s.stats[k]; }
   function skill(s, c) {
-    var v = 0; Object.keys(c.w).forEach(function (k) { v += c.w[k] * s.stats[k]; }); return v;
+    var v = 0; Object.keys(c.w).forEach(function (k) { v += c.w[k] * sv(s, k); }); return v;
   }
   function traitMult(s, c) {
     var t = s.trait;
-    if (t === 'stomach' && (c.id === 'mukbang' || c.id === 'cook')) return 1.25;
+    if (t === 'stomach' && (c.id === 'mukbang' || c.id === 'eatlive' || c.id === 'cook')) return 1.25;
     if (t === 'goldhand' && (c.id === 'shorts' || c.id === 'react' || c.id === 'game')) return 1.15;
     if (t === 'otaku' && (c.id === 'game' || c.id === 'horror')) return 1.25;
     if (t === 'nerd' && c.cat === '지식') return 1.2;
@@ -159,17 +176,83 @@
   function moodMult(s) { return s.mental >= 70 ? 1.05 : s.mental >= 30 ? 1 : s.mental >= 15 ? 0.85 : 0.7; }
   function quality(s, c) {
     var gear = 1 + D.GEAR_BONUS[s.gear[c.gear]] + D.ROOM_BONUS[s.gear.room] + D.STAFF_Q[s.gear.staff];
-    return skill(s, c) * gear * traitMult(s, c) * moodMult(s) * catMult(s, c);
+    return skill(s, c) * gear * traitMult(s, c) * moodMult(s) * catMult(s, c) * platCat(s, c) * (s.vt && c.cat === '일상' ? TUNE.vtDaily : 1);
+  }
+  // ── 생방송 플랫폼 ── 라이브 콘텐츠만 지금 플랫폼의 영향을 받는다
+  function platOf(s) { return PLAT_BY[s.plat] || PLAT_BY.yt; }
+  function ptnOf(s) { var P = platOf(s); return s.ptn && s.ptn[P.id] && P.partner ? P.partner : null; }
+  function platCat(s, c) { if (!c.live) return 1; var m = platOf(s).cats; return (m && m[c.cat]) || 1; }
+  function platViral(s, c) { if (!c.live) return 0; var pt = ptnOf(s); return platOf(s).viral + (pt && pt.viral || 0); }
+  function platFlop(s, c) { if (!c.live) return 1; var pt = ptnOf(s); return platOf(s).flop * (pt && pt.flop || 1); }
+  function platDono(s) { var pt = ptnOf(s); return platOf(s).dono * (pt && pt.dono || 1); }
+  function platRamp(s) { var r = TUNE.platRamp; return s.platN < r.length ? r[s.platN] : 1; }
+  // 파트너 혜택 한 줄
+  function ptnText(P) {
+    var pt = P.partner, t = [];
+    if (!pt) return '';
+    if (pt.viral) t.push('떡상 확률 +' + Math.round(pt.viral * 1000) / 10 + '%p');
+    if (pt.flop) t.push('떡락 확률 ×' + pt.flop);
+    if (pt.dono) t.push(P.cur + ' ×' + pt.dono);
+    return t.join(', ');
+  }
+  function switchPlat(s, id) {
+    var P = PLAT_BY[id];
+    if (!P) return { error: '그런 플랫폼은 없다' };
+    if (s.plat === id) return { error: '이미 ' + P.name + '에서 방송하고 있다' };
+    var old = platOf(s);
+    s.plat = id; s.platN = 0; s.platDay = s.day;
+    addLog(s, '생방송을 ' + old.short + '에서 ' + jo(P.short, '으로') + ' 옮겼다. 처음 몇 번은 시청자가 덜 온다.', 'mid');
+    return { ok: true, plat: P, old: old };
+  }
+  // 플랫폼·아바타 때문에 못 켜는 콘텐츠면 그 이유
+  function gate(s, c) {
+    if (c.plat && c.plat !== s.plat) return PLAT_BY[c.plat].short + ' 전용';
+    if (c.vt && !s.vt) return '버튜버 전용';
+    if (c.vt && s.vt.tier < c.vt) return D.AVATARS[c.vt].short + ' 아바타 필요';
+    if (c.noVt && s.vt) return '버튜버는 못 한다';
+    if (c.vtNeed && s.vt && s.vt.tier < c.vtNeed) return D.AVATARS[c.vtNeed].short + ' 아바타 필요';
+    return null;
+  }
+  // 콘텐츠 목록에 보일지: 다른 플랫폼 전용, 버튜버가 아닐 때 버튜버 콘텐츠, 버튜버일 때 얼굴 콘텐츠는 숨긴다
+  function visible(s, c) {
+    if (c.plat && c.plat !== s.plat) return false;
+    if (c.vt && !s.vt) return false;
+    if (c.noVt && s.vt) return false;
+    return true;
+  }
+  // ── 버튜버 ──
+  function vtLoss(s) { return Math.min(TUNE.vtLossMax, TUNE.vtLossBase + s.stats.look * TUNE.vtLossLook); }
+  function canVt(s, tier) {
+    var A = D.AVATARS[tier];
+    if (!A) return { ok: false, why: '그런 아바타는 없다' };
+    if (s.vt && s.vt.tier >= tier) return { ok: false, why: '이미 있다' };
+    if (s.money < A.price) return { ok: false, why: '돈이 부족하다' };
+    return { ok: true };
+  }
+  // 버튜버 데뷔, 또는 아바타 업그레이드. o.free: 돈을 안 낸다 / o.fresh: 처음부터 버튜버라 떠나는 구독자가 없다 / o.agency: 기획사
+  function vtDebut(s, tier, o) {
+    o = o || {};
+    var A = D.AVATARS[tier];
+    if (!A) return { error: '그런 아바타는 없다' };
+    if (s.vt && s.vt.tier >= tier) return { error: '이미 ' + A.short + ' 아바타가 있다' };
+    if (!o.free && s.money < A.price) return { error: '돈이 부족하다' };
+    if (!o.free) s.money -= A.price;
+    var first = !s.vt, lost = 0;
+    if (first && !o.fresh && s.subs > 0) { lost = Math.round(s.subs * vtLoss(s)); s.subs -= lost; }
+    if (first) s.vt = { tier: tier, since: s.day, agency: o.agency || null };
+    else s.vt.tier = tier;
+    addLog(s, first ? jo(A.name, '으로') + ' 버튜버 데뷔!' + (lost ? ' 얼굴 보던 구독자 ' + lost.toLocaleString('ko-KR') + '명이 떠났다.' : '') : A.name + ' 완성!', 'up');
+    return { ok: true, first: first, tier: tier, avatar: A, lost: lost, price: o.free ? 0 : A.price };
   }
   function trendMult(s, c) { return s.trend === c.cat ? TUNE.trendMult + s.stats.agi * TUNE.trendAgi : 1; }
   function viralChance(s, c) {
-    var p = TUNE.viralBase + s.stats.cre * TUNE.viralCre + (c.viral || 0) + (s.trend === c.cat ? TUNE.viralTrend : 0) + (s.trait === 'lucky' ? 0.03 : 0) + perk(s, 'viral', 0);
-    return Math.min(TUNE.viralCap, p) * (isRegular(s, c.id) ? TUNE.regViral : 1);
+    var p = TUNE.viralBase + s.stats.cre * TUNE.viralCre + (c.viral || 0) + (s.trend === c.cat ? TUNE.viralTrend : 0) + (s.trait === 'lucky' ? 0.03 : 0) + perk(s, 'viral', 0) + platViral(s, c);
+    return clamp(p, 0, TUNE.viralCap) * (isRegular(s, c.id) ? TUNE.regViral : 1);
   }
   // 채널이 클수록 구독 전환은 둔해진다(이미 볼 사람은 다 봤다)
   function sizeDamp(s) { return Math.pow(1 + s.subs / TUNE.convS0, -TUNE.convK); }
   function convRate(s, c) {
-    return TUNE.conv * c.conv * (1 + s.stats.talk * 0.008 + s.stats.kind * 0.006) * sizeDamp(s) * (isRegular(s, c.id) ? TUNE.regConv : 1);
+    return TUNE.conv * c.conv * (1 + s.stats.talk * 0.008 + s.stats.kind * 0.006) * sizeDamp(s) * (isRegular(s, c.id) ? TUNE.regConv : 1) * (c.live ? platOf(s).conv : 1);
   }
   // 같은 컨텐츠를 연달아 하면 시청자가 질린다. 정규 콘텐츠는 시청자가 기다리는 거라 질리지 않는다.
   function fatigue(s, c) {
@@ -186,11 +269,13 @@
     var out = [];
     if (c.need) Object.keys(c.need).forEach(function (k) {
       if (k === 'subs') { if (s.subs < c.need.subs) out.push('구독자 ' + c.need.subs.toLocaleString('ko-KR') + '명'); }
-      else if (s.stats[k] < c.need[k]) out.push(statName(k) + ' ' + c.need[k]);
+      else if (sv(s, k) < c.need[k]) out.push((k === 'look' && s.vt ? '아바타 ' : '') + statName(k) + ' ' + c.need[k]);
     });
     return out;
   }
   function canMake(s, c) {
+    var g = gate(s, c);
+    if (g) return { ok: false, why: g, locked: true, gate: true };
     var l = lacks(s, c);
     if (l.length) return { ok: false, why: l.join(', ') + ' 필요', locked: true };
     if (costOf(s, c) > s.energy) return { ok: false, why: '컨디션 부족' };
@@ -239,6 +324,7 @@
   function catMult(s, c) { var m = perk(s, 'cats', null); return m && m[c.cat] ? m[c.cat] : 1; }
   function perkText(co) {
     var p = co.perk, good = [], bad = [];
+    if (p.avatar) good.push(D.AVATARS[p.avatar].short + ' 아바타 지원 (버튜버 데뷔)');
     if (p.debut) good.push('데뷔하자마자 구독자 +' + man(p.debut));
     if (p.salary) good.push('월급 하루 ' + won(p.salary));
     if (p.cats) {
@@ -271,12 +357,13 @@
     if (p.staff && s.gear.staff < p.staff) { s.gear.staff = p.staff; lines.push({ label: '편집자', v: 1, text: D.GEAR.staff.tiers[s.gear.staff].name }); }
     if (p.debut) { s.subs += p.debut; s.peak = Math.max(s.peak, s.subs); lines.push({ label: '데뷔 구독자', v: 1, text: '+' + p.debut.toLocaleString('ko-KR') }); }
     addLog(s, co.name + ' 소속이 됐다.', 'up');
+    if (p.avatar && !s.vt) { var vr = vtDebut(s, p.avatar, { free: true, fresh: true, agency: co.id }); if (vr.ok) lines.push({ label: '아바타', v: 1, text: vr.avatar.name }); }
     return lines;
   }
   // 방송 중에 영입 제안을 할 수 있는 MCN: 스탯 조건이 맞는 곳
   function corpOffers(s) {
     return D.COMPANIES.filter(function (co) {
-      return co.kind === 'mcn' && Object.keys(co.need).every(function (k) { return k === 'subs' || k === 'suneung' || s.stats[k] >= co.need[k]; });
+      return co.kind === 'mcn' && !(s.vt && co.noVt) && Object.keys(co.need).every(function (k) { return k === 'subs' || k === 'suneung' || s.stats[k] >= co.need[k]; });
     });
   }
   function corpInfo(co) {
@@ -330,26 +417,30 @@
   function npcSubs(s, n) { return n.subs || Math.max(300, Math.round(s.subs * n.k / 10) * 10); }
   // 사건이 상대를 고르는 방식: peer(아무나) friend(친구 이상) cold(만났지만 사이가 안 좋음) duo(합방해 본 사람) last(마지막 합방 상대) 또는 id
   function npcCands(s, sel) {
-    var pool = D.NPCS.filter(function (n) { return n.char !== s.char; });
+    var pool = D.NPCS.filter(function (n) { return n.char !== s.char && !(s.vt && n.face); });   // 얼굴 합방은 버튜버와 안 한다
     var met = function (n) { return s.rel && Object.prototype.hasOwnProperty.call(s.rel, n.id); };
     if (sel === 'peer') return pool.filter(function (n) { return !n.big; });
     if (sel === 'friend') return pool.filter(function (n) { return !n.big && relOf(s, n.id) >= 2; });
     if (sel === 'cold') return pool.filter(function (n) { return !n.big && met(n) && relOf(s, n.id) <= 0; });
     if (sel === 'duo') return pool.filter(function (n) { return !n.big && s.duo && s.duo[n.id] > 0; });
     if (sel === 'last') return pool.filter(function (n) { return n.id === s.collabWith; });
+    if (sel === 'big') return pool.filter(function (n) { return n.big && !n.vt === !s.vt; });   // 버튜버면 버튜버 선배가 부른다
     return pool.filter(function (n) { return n.id === sel; });
   }
-  function pickNpc(R, list) {
-    var tot = 0; list.forEach(function (n) { tot += n.char ? 2 : 1; });
+  // 주인공 캐릭터, 같은 플랫폼 사람, (내가 버튜버면) 버튜버끼리 더 자주 엮인다
+  function npcW(s, n) { return (n.char ? 2 : 1) * (s && n.plat === s.plat ? 1.5 : 1) * (s && s.vt && n.vt ? 2 : 1); }
+  function pickNpc(R, list, s) {
+    var tot = 0; list.forEach(function (n) { tot += npcW(s, n); });
     var r = R() * tot;
-    for (var i = 0; i < list.length; i++) { r -= list[i].char ? 2 : 1; if (r <= 0) return list[i]; }
+    for (var i = 0; i < list.length; i++) { r -= npcW(s, list[i]); if (r <= 0) return list[i]; }
     return list[list.length - 1];
   }
   function npcInfo(s, n) {
-    var subs = npcSubs(s, n), met = s.rel && Object.prototype.hasOwnProperty.call(s.rel, n.id);
+    var subs = npcSubs(s, n), met = s.rel && Object.prototype.hasOwnProperty.call(s.rel, n.id), P = PLAT_BY[n.plat] || PLAT_BY.yt;
     return {
-      id: n.id, name: n.name, channel: n.channel, char: n.char || null, icon: n.icon || null, subs: subs, rel: relOf(s, n.id), met: !!met,
-      who: (n.channel.indexOf(n.name) >= 0 ? '「' + n.channel + '」' : n.name + ' · 「' + n.channel + '」') + ' 구독자 ' + man(subs) + (met ? ' · ' + relLabel(relOf(s, n.id)) : '')
+      id: n.id, name: n.name, channel: n.channel, char: n.char || null, icon: n.icon || null, img: n.img || null, subs: subs, rel: relOf(s, n.id), met: !!met,
+      plat: P.id, platName: P.short, unit: P.unit, vt: !!n.vt, face: !!n.face, big: !!n.big, cat: n.cat, stat: n.stat, prof: n.prof || null,
+      who: (n.channel.indexOf(n.name) >= 0 ? '「' + n.channel + '」' : n.name + ' · 「' + n.channel + '」') + ' ' + (P.id === 'yt' ? '' : P.short + ' ') + P.unit + ' ' + man(subs) + (met ? ' · ' + relLabel(relOf(s, n.id)) : '')
     };
   }
   // 인맥 목록: 만난 적 있는 사람만, 사이 좋은 순
@@ -357,6 +448,12 @@
     return D.NPCS.filter(function (n) { return n.char !== s.char && s.rel && Object.prototype.hasOwnProperty.call(s.rel, n.id); })
       .map(function (n) { var i = npcInfo(s, n); i.label = relLabel(i.rel); i.duo = (s.duo && s.duo[n.id]) || 0; return i; })
       .sort(function (a, b) { return b.rel - a.rel || b.duo - a.duo; });
+  }
+  // 방송인 목록: 만난 사람 먼저(사이 좋은 순), 나머지는 모르는 사이
+  function roster(s) {
+    return D.NPCS.filter(function (n) { return n.char !== s.char; }).map(function (n) {
+      var i = npcInfo(s, n); i.label = i.met ? relLabel(i.rel) : '모르는 사이'; i.duo = (s.duo && s.duo[n.id]) || 0; i.noCollab = !!(s.vt && n.face); return i;
+    }).sort(function (a, b) { return (b.met - a.met) || (b.rel - a.rel) || (b.duo - a.duo); });
   }
 
   function statName(k) { for (var i = 0; i < D.STATS.length; i++) if (D.STATS[i].id === k) return D.STATS[i].name; return k; }
@@ -403,26 +500,27 @@
     var q = quality(s, c) * (0.85 + R() * 0.3);
     var qm = Math.pow(q / qref(s), TUNE.qExp), qn = q * 16 / qref(s);   // qn: 예전 눈금(16)으로 맞춘 품질
     var trend = trendMult(s, c);
-    var ctr = 1 + s.stats.cre * 0.005 + s.stats.look * 0.004 + (s.trait === 'face' ? 0.1 : 0);
+    var ctr = 1 + s.stats.cre * 0.005 + sv(s, 'look') * 0.004 + (s.trait === 'face' ? 0.1 : 0);
+    var P = c.live ? platOf(s) : null, ramp = P ? platRamp(s) : 1;
     var buff = consumeBuffs(s);
     var reg = isRegular(s, c.id);
     var fat = fatigue(s, c);
     var crew = s.flags.crew ? TUNE.crewMult : 1;
     var reach = TUNE.baseReach + TUNE.subsReach * Math.pow(s.subs, TUNE.subsExp);
     var noise = Math.exp(gauss(R) * (c.spread || 0.33));
-    var pv = viralChance(s, c), pf0 = Math.max(0.02, TUNE.flopBase - qn * TUNE.flopQ) * (reg ? TUNE.regFlop : 1) * perk(s, 'flop', 1);
+    var pv = viralChance(s, c), pf0 = Math.max(0.02, TUNE.flopBase - qn * TUNE.flopQ) * (reg ? TUNE.regFlop : 1) * perk(s, 'flop', 1) * platFlop(s, c);
     var pf = pf0 * (hasSkill(s, 'flop') ? TUNE.mgrFlop : 1);
     var rv = R(), rf = R();
     var viral = rv < pv, flop = !viral && rf < pf;
     var saved = !viral && !flop && rf < pf0;   // 매니저 검수가 아니었으면 떡락이었다
     var vm = viral ? 3 + R() * 9 : flop ? 0.25 + R() * 0.25 : 1;
-    var views = Math.max(3, Math.round(reach * qm * c.appeal * trend * ctr * buff * fat * crew * noise * vm));
+    var views = Math.max(3, Math.round(reach * qm * c.appeal * trend * ctr * buff * fat * crew * noise * vm * ramp));
     var conv = convRate(s, c);
     var gained = Math.round(views * conv * (flop ? 0.5 : 1));
     var likes = Math.round(views * (0.025 + s.stats.kind * 0.0006 + (viral ? 0.01 : 0)));
     var cmts = Math.max(1, Math.round(views * 0.0035));
     var ad = s.monetized ? Math.round(views * TUNE.rpm * (1 + s.stats.int * 0.008) * adCut(s)) : 0;
-    var dono = c.live ? Math.round(Math.pow(views, 0.8) * (8 + s.stats.talk * 1.5 + s.stats.kind * 0.8 + (c.cat === '음악' ? s.stats.sing : 0)) * (s.trait === 'owl' ? 1.3 : 1) * perk(s, 'dono', 1)) : 0;
+    var dono = c.live ? Math.round(Math.pow(views, 0.8) * (8 + s.stats.talk * 1.5 + s.stats.kind * 0.8 + (c.cat === '음악' ? s.stats.sing : 0)) * (s.trait === 'owl' ? 1.3 : 1) * perk(s, 'dono', 1) * platDono(s) * (s.vt ? TUNE.vtDono : 1)) : 0;
     if (c.id === 'charity') dono = 0;
     var cost = costOf(s, c), price = c.price || 0;
     var st = stars(s, c);
@@ -436,7 +534,7 @@
     s.subs += gained; s.views += views;
     s.pool += views * c.tail;
     s.videos += 1; s.lastUpload = s.day;
-    if (c.live) s.counts.live++;
+    if (c.live) { s.counts.live++; s.platN++; s.platLive[s.plat] = (s.platLive[s.plat] || 0) + 1; }
     if (viral) { s.counts.viral++; s.counts.up++; }
     if (flop) { s.counts.flop++; s.counts.down++; }
 
@@ -444,13 +542,14 @@
       day: s.day, cid: c.id, cat: c.cat, title: fillText(R, pick(R, D.TITLES[c.id])), thumb: pick(R, D.THUMB[c.id]),
       views: views, gained: gained, likes: likes, cmts: cmts, ad: ad, dono: dono, price: price, money: ad + dono,
       viral: viral, flop: flop, live: !!c.live, stars: st, q: Math.round(q * 10) / 10, exp: expGain, cost: cost, buff: buff, trend: trend > 1, fatigue: fat < 1 ? Math.round((1 - fat) * 100) : 0,
-      regular: reg, crew: crew > 1, regNew: [], regDrop: [], saved: saved, mgr: s.mgr ? mgrOf(s).name : null
+      regular: reg, crew: crew > 1, regNew: [], regDrop: [], saved: saved, mgr: s.mgr ? mgrOf(s).name : null,
+      plat: P ? P.id : null, ramp: ramp < 1 ? ramp : 0, vt: s.vt ? s.vt.tier : 0
     };
     rec.comments = makeComments(R, c, rec, s);
     s.recent.unshift(rec); if (s.recent.length > 12) s.recent.pop();
     if (!s.best || views > s.best.views) s.best = { title: rec.title, views: views, day: s.day, cid: c.id };
     s.mood = viral ? 'up' : flop ? 'down' : 'base';
-    addLog(s, (c.live ? '라이브 ' : '업로드 ') + '「' + rec.title + '」 조회수 ' + views.toLocaleString('ko-KR') + (viral ? ' — 떡상!' : flop ? ' — 망했다' : ''), viral ? 'up' : flop ? 'down' : 'mid');
+    addLog(s, (c.live ? P.short + ' 라이브 ' : '업로드 ') + '「' + rec.title + '」 조회수 ' + views.toLocaleString('ko-KR') + (viral ? ' — 떡상!' : flop ? ' — 망했다' : ''), viral ? 'up' : flop ? 'down' : 'mid');
     s.made[c.id] = (s.made[c.id] || 0) + 1;
     var rg = updateRegular(s);
     rec.regNew = rg.added; rec.regDrop = rg.dropped;
@@ -591,6 +690,7 @@
   function allocate(s, k, d) {
     if (d > 0 && s.points <= 0) return false;
     if (d < 0) return false;
+    if (k === 'look' && s.vt) return false;   // 버튜버는 외모를 안 쓴다
     s.stats[k] += 1; s.points -= 1;
     if (k === 'hp') s.energy = Math.min(maxEnergy(s), s.energy + 3);
     return true;
@@ -619,10 +719,19 @@
       else if (k === 'corpwhere' && data.corp) v = data.corp.where;
       else if (k === 'corpgood' && data.corp) v = data.corp.good;
       else if (k === 'corpcut' && data.corp) v = data.corp.cut;
+      else if (k === 'npcunit' && data.npc) v = (data.npc.plat === 'yt' ? '' : data.npc.platName + ' ') + data.npc.unit;
+      else if (k === 'plat' && data.plat) v = data.plat.name;
+      else if (k === 'platabout' && data.plat) v = data.plat.about;
+      else if (k === 'myplat') v = platOf(s).name;
+      else if (k === 'ptn' && platOf(s).partner) v = platOf(s).partner.name;
+      else if (k === 'ptnperk' && platOf(s).partner) v = '붙으면 ' + platOf(s).short + ' 라이브 ' + ptnText(platOf(s)) + '.';
+      else if (k === 'mycorp' && corpOf(s)) v = corpOf(s).name;
       else return m;
       return p ? jo(v, p) : v;
     });
   }
+  // 이적 제안을 할 수 있는 플랫폼: 지금 플랫폼과 유튜브 말고
+  function platOffers(s) { return D.PLATFORMS.filter(function (p) { return p.id !== s.plat && p.id !== 'yt'; }); }
   function mgrInfo(m, fee) { return m ? { id: m.id, name: m.name, role: m.role, icon: m.icon, skills: m.skills.slice(), fee: fee == null ? m.fee : fee, pay: m.pay } : null; }
   // 매니저가 있으면 덜 오거나 안 오는 사건
   function mgrWeight(s, e) {
@@ -631,8 +740,9 @@
     return 1;
   }
   function instance(e, s, ctx, R) {
-    var n = e.npc ? pickNpc(R, npcCands(s, e.npc)) : null;
-    var data = { fee: sponsorFee(s), newtrend: null, npc: n ? npcInfo(s, n) : null, mgr: mgrInfo(mgrOf(s)), cand: null, corp: null };
+    var n = e.npc ? pickNpc(R, npcCands(s, e.npc), s) : null;
+    var data = { fee: sponsorFee(s), newtrend: null, npc: n ? npcInfo(s, n) : null, mgr: mgrInfo(mgrOf(s)), cand: null, corp: null, plat: null };
+    if (e.plat === 'offer') data.plat = pick(R, platOffers(s));
     if (e.mgr === 'offer') { var cm = mgrOffer(s); if (cm) data.cand = mgrInfo(cm, Math.round(cm.fee * TUNE.mgrApply / 10000) * 10000); }
     if (e.corp === 'offer') { var co = corpOffers(s); if (co.length) data.corp = corpInfo(pick(R, co)); }
     if (e.id === 'trendshift') { var nt; do { nt = pick(R, D.CATS); } while (nt === s.trend); data.newtrend = nt; }
@@ -641,7 +751,7 @@
     var text = typeof e.text === 'function' ? e.text(n, s, data) : e.text;
     var choices = typeof e.choices === 'function' ? e.choices(n, s, data) : e.choices;
     return {
-      id: e.id, tone: e.tone, title: e.title, icon: e.icon, who: data.npc ? data.npc.who : (e.who ? f(e.who) : null), npc: data.npc, data: data,
+      id: e.id, tone: e.tone, title: f(e.title), icon: e.icon, who: data.npc ? data.npc.who : (e.who ? f(e.who) : null), npc: data.npc, data: data,
       text: f(text), fx: e.fx || null,
       choices: choices ? choices.map(function (c) {
         return { label: f(c.label), check: c.check || null, coin: c.coin || null, cost: c.cost || 0, ok: out(c.ok), fail: out(c.fail) };
@@ -662,6 +772,7 @@
       if (e.mgr === 'offer' && !mgrOffer(s)) return;
       if (e.mgr === 'cur' && !mgrOf(s)) return;
       if (e.corp === 'offer' && !corpOffers(s).length) return;
+      if (e.plat === 'offer' && !platOffers(s).length) return;
       if (e.when && !e.when(s, ctx)) return;
       var w = (e.weight ? e.weight(s, ctx) : 1) * mgrWeight(s, e) * corpWeight(s, e);
       if (w <= 0) return;
@@ -678,7 +789,7 @@
   }
 
   function chance(s, check, ev) {
-    var mod = Math.floor(s.stats[check.stat] / 2);
+    var mod = Math.floor(sv(s, check.stat) / 2);
     var bonus = ev && PR_EVENTS[ev.id] && hasSkill(s, 'pr') ? TUNE.mgrPr : 0;   // 위기 대응 매니저
     var needRoll = check.dc - mod - bonus;   // d20이 이 값 이상이면 성공
     var p = (21 - clamp(needRoll, 2, 20)) / 20; // 1은 항상 실패, 20은 항상 성공
@@ -781,6 +892,9 @@
       lines.push({ label: '매니저', v: -1, text: fm.name + ' 떠남' });
     }
     if (fx.corp && ev && ev.data && ev.data.corp && !s.corp) lines = lines.concat(joinCorp(s, CORP_BY[ev.data.corp.id]), [{ label: '소속', v: 1, text: ev.data.corp.name }]);
+    if (fx.plat && ev && ev.data && ev.data.plat) { var sp = switchPlat(s, ev.data.plat.id); if (sp.ok) lines.push({ label: '생방송', v: 1, text: jo(sp.plat.short, '으로') + ' 이적' }); }
+    if (fx.partner) { var PP = platOf(s); if (PP.partner && !s.ptn[PP.id]) { s.ptn[PP.id] = s.day; lines.push({ label: PP.short, v: 1, text: PP.partner.name }); } }
+    if (fx.vtTier) { var vr = vtDebut(s, fx.vtTier, { free: true }); if (vr.ok) lines.push({ label: '아바타', v: 1, text: vr.avatar.name }); }
     if (fx.crew) { s.flags.crew = true; lines.push({ label: '크루', v: 1, text: '떡상즈 결성' }); }
     if (fx.uncrew) { delete s.flags.crew; lines.push({ label: '크루', v: -1, text: '해체' }); }
     return lines;
@@ -858,7 +972,7 @@
     var first = !s.school.tube, best = null, bq = 0;
     s.school.tube = true; s.school.tubes += 1;
     D.CONTENT.forEach(function (c) {
-      if (c.price || (c.need && c.need.subs) || lacks(s, c).length) return;
+      if (c.price || (c.need && c.need.subs) || lacks(s, c).length || gate(s, c)) return;
       var q = quality(s, c) * c.appeal; if (q > bq) { bq = q; best = c; }
     });
     var viral = R() < 0.06 + s.stats.cre * 0.004;
@@ -943,10 +1057,14 @@
     return { ok: ok, co: co, dice: { d: d, mod: cc.mod, bonus: 0, dc: co.test.dc, total: total, stat: co.test.stat, p: cc.p } };
   }
   // 졸업: 소속을 정하고 1일차로. id가 없으면 혼자 시작한다.
-  function graduate(s, id) {
+  // o.vt: 소속 없이 개인 버튜버로 시작할 때 아바타 등급(모은 돈으로 산다)
+  function graduate(s, id, o) {
+    o = o || {};
     if (!inSchool(s)) return { error: '이미 졸업했다' };
     var co = id ? CORP_BY[id] : null;
     if (id && (!co || s.school.apps[id] !== 'pass')) return { error: '합격한 곳만 갈 수 있다' };
+    var A = !co && o.vt ? D.AVATARS[o.vt] : null;
+    if (!co && o.vt && (!A || TUNE.startMoney + s.money < A.price)) return { error: '아바타 살 돈이 모자라다' };
     var saved = s.money;
     s.phase = null; s.day = 1; s.over = false;
     s.money = TUNE.startMoney + saved; s.mental = 80; s.mood = 'base';
@@ -954,22 +1072,24 @@
     s.seen = {};
     var lines = co ? joinCorp(s, co) : [];
     if (!co) addLog(s, '어디에도 속하지 않고 혼자 시작한다.', 'mid');
+    if (A) { var vr = vtDebut(s, A.tier, { fresh: true }); lines.push({ label: '아바타', v: 1, text: A.name }, { label: '돈', v: -1, text: '-' + won(A.price) }); }
     s.energy = maxEnergy(s);
     s.peak = Math.max(s.peak, s.subs); s.hist = [s.subs];
     addLog(s, '채널 「' + s.channel + '」 본격 시작. 구독자 ' + s.subs.toLocaleString('ko-KR') + '명.', 'mid');
-    return { ok: true, co: co, lines: lines, saved: saved };
+    return { ok: true, co: co, lines: lines, saved: saved, vt: A };
   }
 
   // ── 끝 ──
   function ending(s) {
     var tier = D.ENDINGS.filter(function (e) { return s.subs >= e.min; })[0];
-    var top = STAT_IDS.slice().sort(function (a, b) { return s.stats[b] - s.stats[a]; })[0];
+    var top = STAT_IDS.filter(function (k) { return !(k === 'look' && s.vt); }).sort(function (a, b) { return s.stats[b] - s.stats[a]; })[0];
     var title = tier.title;
     var note = null;
     if (s.counts.scandal >= 1 && s.subs < 100000) note = '뒷광고 꼬리표는 끝내 떨어지지 않았다.';
     else if (s.stats.kind >= 30 && s.counts.down <= s.counts.up) note = '댓글창이 유난히 다정한 채널로 남았다.';
     var co = corpOf(s);
-    return { title: title, line: tier.line, epithet: D.EPITHETS[top], top: top, note: note, corp: co ? co.name : null, naesin: naesin(s), suneung: s.school ? s.school.suneung : null };
+    return { title: title, line: tier.line, epithet: D.EPITHETS[top], top: top, note: note, corp: co ? co.name : null, naesin: naesin(s), suneung: s.school ? s.school.suneung : null,
+      vt: s.vt ? D.AVATARS[s.vt.tier].name : null, plat: platOf(s).name, ptn: Object.keys(s.ptn || {}).filter(function (k) { return PLAT_BY[k] && PLAT_BY[k].partner; }).map(function (k) { return PLAT_BY[k].short + ' ' + PLAT_BY[k].partner.name; }) };
   }
 
   function addLog(s, text, tone) {
@@ -991,6 +1111,8 @@
     MGR_BY: MGR_BY, mgrOf: mgrOf, hasSkill: hasSkill, mgrOffer: mgrOffer, canHire: canHire, hire: hire, fire: fire,
     CORP_BY: CORP_BY, ACT_BY: ACT_BY, corpOf: corpOf, perkText: perkText, adCut: adCut,
     newSchool: newSchool, inSchool: inSchool, termName: termName, canSchool: canSchool, schoolDo: schoolDo, pickSchoolEvent: pickSchoolEvent,
-    schoolExam: schoolExam, examGrade: examGrade, naesin: naesin, schoolNext: schoolNext, careers: careers, applyCorp: applyCorp, graduate: graduate
+    schoolExam: schoolExam, examGrade: examGrade, naesin: naesin, schoolNext: schoolNext, careers: careers, applyCorp: applyCorp, graduate: graduate,
+    PLAT_BY: PLAT_BY, platOf: platOf, ptnOf: ptnOf, ptnText: ptnText, platRamp: platRamp, platCat: platCat, switchPlat: switchPlat, gate: gate, visible: visible,
+    avatarOf: avatarOf, sv: sv, vtLoss: vtLoss, canVt: canVt, vtDebut: vtDebut, roster: roster, npcInfo: npcInfo
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -198,9 +198,9 @@ img{display:block;max-width:100%}
 .subs b{display:block;font:400 clamp(28px,9vw,36px)/1 var(--disp)}
 .delta{font-size:13px;font-weight:700}
 .delta.p{color:var(--up)}.delta.m{color:var(--down)}
-.money{justify-self:start;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 6px;border-radius:16px;background:var(--paper);border:2px solid var(--ink);font-weight:700;font-size:15px}
+.money{justify-self:start;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 6px;border-radius:16px;background:var(--paper);border:2px solid var(--ink);font-weight:700;font-size:15px;flex:none;white-space:nowrap;align-self:flex-start}
 .money img{width:22px;height:22px}
-.buffs{display:flex;gap:6px;flex-wrap:wrap}
+.buffs{display:flex;gap:6px;flex-wrap:wrap;min-width:0;padding-top:4px}
 .buff{font-size:12px;font-weight:700;padding:3px 8px;border-radius:10px;background:var(--paper);border:2px solid var(--ink);white-space:nowrap}
 .buff.bad{background:#dfe8ff}
 .side{position:absolute;right:10px;bottom:calc(100% + 12px);display:grid;gap:8px}
@@ -232,7 +232,7 @@ img{display:block;max-width:100%}
 .sh{display:flex;align-items:center;gap:10px;padding:14px 14px 12px 16px;border-bottom:2px solid var(--ink)}
 .sh h2{margin:0;flex:1;font:400 24px/1.1 var(--disp)}
 .sh .meta{font-size:13px;font-weight:700;color:var(--ink2);white-space:nowrap}
-.sb2{overflow-y:auto;padding:12px 12px calc(18px + var(--safe-b));display:grid;gap:8px;overscroll-behavior:contain}
+.sb2{overflow-y:auto;padding:12px 12px calc(18px + var(--safe-b));display:grid;grid-auto-rows:max-content;gap:8px;overscroll-behavior:contain}
 .crow{display:grid;grid-template-columns:46px 1fr auto;gap:4px 10px;align-items:center;text-align:left;width:100%;padding:10px 12px;border:2px solid var(--ink);border-radius:14px;background:var(--paper);min-height:68px}
 .crow:not(:disabled):active{background:var(--paper2)}
 .crow:disabled{background:var(--paper2);color:#8a8592}
@@ -408,6 +408,57 @@ img{display:block;max-width:100%}
 .rotate svg{width:64px;height:64px;margin-bottom:6px}
 .rotate b{font:400 26px/1.1 var(--disp)}
 .rotate span{font-size:14px;color:#ffffffb3}
+/* 생방송 플랫폼 */
+.pchip{display:inline-block;padding:0 7px;border-radius:8px;background:var(--pc);color:#fff;font-size:12px;font-weight:700;line-height:1.6;vertical-align:1px}
+button.buff{color:inherit;line-height:inherit}
+.buff.pl{background:var(--pc);color:#fff}
+.buff.vt{background:#efe6ff;color:#4a1f9e}
+.tag.pl{background:var(--pc);border-color:var(--pc);color:#fff}
+.tag.vt{background:#efe6ff;border-color:#c9b2ff;color:#4a1f9e}
+.tag.pu{background:#e3f6ea;border-color:#a9dcbf;color:#0a5d40}
+.tag.pd{background:#e1e9ff;border-color:#b9cbff;color:#1d4fd8}
+.platbar{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:8px 10px 8px 8px;border:2px solid var(--ink);border-radius:14px;background:#fff;background:color-mix(in srgb,var(--pc) 12%,#fff)}
+.pdot{width:34px;height:34px;border-radius:50%;background:var(--pc);border:2px solid var(--ink);display:grid;place-items:center;color:#fff;font:400 17px/1 var(--disp)}
+.corp .pdot{width:40px;height:40px;font-size:20px}
+.pbt{display:grid;line-height:1.3}.pbt b{font-size:15px}.pbt small{font-size:12.5px;color:var(--ink2)}
+.platbar .btn{min-height:40px;padding:6px 12px;font-size:14px}
+.corp.platc.here{background:color-mix(in srgb,var(--pc) 10%,#fff);box-shadow:0 0 0 3px var(--pc)}
+.pk .pm{background:#e1e9ff;color:#1d4fd8}.pk .pn0{background:var(--paper2);color:var(--ink2)}
+.tst.pt{color:#0a5d40}
+/* 버튜버 */
+.vtf{position:absolute;left:-8%;right:-8%;top:4%;bottom:-2px;z-index:-1;border:3px solid #fff;border-bottom:0;border-radius:28px 28px 0 0;background:linear-gradient(#b388ff40,#ff8fb12e 55%,#ff8fb100);box-shadow:0 0 0 2px var(--ink),0 0 30px #b388ff80;pointer-events:none}
+.vtl{position:absolute;z-index:1;left:calc(-8% + 15px);top:calc(4% + 13px);pointer-events:none;padding:2px 9px;border-radius:8px;background:var(--ink);color:#fff;font:400 13px/1.35 var(--disp);letter-spacing:.06em}
+.vtl::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#b388ff;box-shadow:0 0 6px #b388ff;vertical-align:1px}
+.charbox.vt:not(.up):not(.down) .char{animation:breathe 3.8s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:none}50%{transform:translateY(-3px) scaleY(1.008)}}
+.mgrnow.vtnow{grid-template-columns:44px 1fr;background:#efe6ff}
+.srow.avr .sv{color:#4a1f9e}
+.corp .vtpick{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
+.corp .vtpick .btn{min-height:42px}
+/* 방송인 프로필 */
+button.mate{width:100%;text-align:left;background:none;border:0;padding:2px 0}
+.mava .pimg{width:100%;height:100%;object-fit:cover}
+.band .ic.pimg img{width:100%;height:100%;object-fit:cover}.band .ic.pimg img.mi{width:60%;height:60%;object-fit:contain}
+.rosb{margin-top:10px;min-height:42px;font-size:14px}
+.rosb img{width:22px;height:22px}
+.ros{display:grid;gap:6px}
+.rrow{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 10px;border:2px solid var(--ink);border-radius:12px;background:var(--paper)}
+.rrow.unmet{background:var(--paper2)}
+.rrow.unmet .mava{filter:grayscale(.5)}
+.rr{display:grid;justify-items:end;gap:4px}
+.pfh{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:16px;background:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--pc) 24%,#fff),#fff 70%);border-bottom:2px solid var(--ink)}
+.pfa{position:relative;width:112px;height:112px;border-radius:50%;border:3px solid var(--ink);overflow:hidden;background:var(--c,var(--paper2));box-shadow:0 3px 0 var(--ink);display:grid;place-items:center}
+.pfa img{width:100%;height:100%;object-fit:cover}
+.pfa .mi{width:56px;height:56px}
+.pft h2{margin:0;font:400 28px/1.1 var(--disp)}
+.pft .who{margin:0}
+.pft .pch{margin:2px 0 0;font-weight:700}
+.pk .pl2{background:var(--pc);color:#fff}.pk .vt2{background:#efe6ff;color:#4a1f9e}
+.pline{margin:0;font:400 19px/1.35 var(--disp)}
+.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis.k3 .kpi b{white-space:normal}
+.pdl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:14px}
+.pdl dt{font-weight:700;color:var(--ink2)}.pdl dd{margin:0}
+@media (max-width:360px){.pfa{width:92px;height:92px}.pft h2{font-size:24px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media (max-height:700px){.charbox{height:50%}.side button{min-height:50px;width:54px}.side img{width:24px;height:24px}.dock{gap:8px}.acts button{min-height:52px}.band{padding:10px 14px}.band .ic{width:46px;height:46px}.band .ic img{width:34px;height:34px}.band h2{font-size:23px}}
 @media (max-height:620px){.dock{padding:8px 10px calc(8px + var(--safe-b));gap:7px}.ticker{min-height:0;padding:5px 9px;font-size:12.5px;line-height:1.4}.gauges{gap:3px}.bar{height:8px}.acts button{min-height:48px}.acts button img{width:22px;height:22px}.side{gap:7px}.side button{min-height:48px;width:52px}.hud{gap:6px}}
@@ -442,7 +493,9 @@ img{display:block;max-width:100%}
       <img class="room" id="room" alt="">
       <div class="shade"></div>
       <div class="charbox" id="charbox">
+        <div class="vtf" id="vtf" hidden aria-hidden="true"></div>
         <img class="char" id="char" alt="">
+        <span class="vtl" id="vtf-t" hidden aria-hidden="true">LIVE2D</span>
         <div class="fx" id="fx" aria-hidden="true"></div>
         <button class="poke" data-act="poke" aria-label="말 걸기"></button>
       </div>

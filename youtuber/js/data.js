@@ -18,10 +18,11 @@
     { id: 'chat', name: '저스트 채팅', icon: 'mic', cat: '토크', live: true, w: { talk: 0.65, kind: 0.35 }, cost: 14, appeal: 0.85, conv: 1.15, tail: 0.15, gear: 'mic', face: 'talk', desc: '시청자랑 수다 떨기. 화술이 전부다.' },
     { id: 'game', name: '게임 방송', icon: 'gamepad', cat: '게임', live: true, w: { agi: 0.6, talk: 0.4 }, cost: 18, appeal: 1.1, conv: 1.05, tail: 0.3, gear: 'pc', face: 'focus', desc: '손이 빠르면 하이라이트가, 입이 살면 클립이 나온다.' },
     { id: 'mukbang', name: '먹방', icon: 'bowl', cat: '먹방', w: { hp: 0.6, talk: 0.2, kind: 0.2 }, cost: 24, appeal: 1.1, conv: 1.0, tail: 0.35, gear: 'cam', face: 'eat', desc: '위장이 곧 장비다. 체력 소모가 크다.' },
+    { id: 'eatlive', name: '먹방 라이브', icon: 'teapot', cat: '먹방', live: true, w: { hp: 0.5, talk: 0.3, kind: 0.2 }, cost: 26, appeal: 1.0, conv: 1.0, tail: 0.2, gear: 'cam', face: 'eat', desc: '채팅이랑 수다 떨면서 먹는다. 다시보기는 덜 남지만 후원이 들어온다.' },
     { id: 'vlog', name: '일상 브이로그', icon: 'camcorder', cat: '일상', w: { cre: 0.35, kind: 0.4, look: 0.25 }, cost: 14, appeal: 0.8, conv: 1.3, tail: 0.3, gear: 'cam', face: 'smile', desc: '조회수는 잔잔해도 팬이 단단해진다.' },
-    { id: 'beauty', name: '뷰티·패션', icon: 'brushes', cat: '뷰티', w: { look: 0.6, cre: 0.25, talk: 0.15 }, cost: 24, appeal: 1.0, conv: 1.15, tail: 0.5, need: { look: 12 }, gear: 'cam', face: 'smile', desc: '메이크업과 코디. 따라 하려고 저장해 두는 사람이 많아서 꼬리가 길다.' },
+    { id: 'beauty', name: '뷰티·패션', icon: 'brushes', cat: '뷰티', noVt: true, w: { look: 0.6, cre: 0.25, talk: 0.15 }, cost: 24, appeal: 1.0, conv: 1.15, tail: 0.5, need: { look: 12 }, gear: 'cam', face: 'smile', desc: '메이크업과 코디. 따라 하려고 저장해 두는 사람이 많아서 꼬리가 길다.' },
     { id: 'shorts', name: '쇼츠', icon: 'phone', cat: '쇼츠', w: { cre: 0.6, agi: 0.4 }, cost: 8, appeal: 1.35, conv: 0.45, tail: 0.1, viral: 0.05, gear: 'pc', face: 'smile', desc: '싸고 빠르고 복불복. 구독으로는 잘 안 이어진다.' },
-    { id: 'dance', name: '댄스 커버', icon: 'mp3', cat: '음악', w: { agi: 0.45, look: 0.4, hp: 0.15 }, cost: 22, appeal: 1.35, conv: 1.1, tail: 0.45, viral: 0.04, need: { agi: 10, look: 10 }, gear: 'cam', face: 'happy', desc: '유행 안무를 따라 춘다. 잘 추면 챌린지 영상으로 퍼진다.' },
+    { id: 'dance', name: '댄스 커버', icon: 'mp3', cat: '음악', vtNeed: 3, w: { agi: 0.45, look: 0.4, hp: 0.15 }, cost: 22, appeal: 1.35, conv: 1.1, tail: 0.45, viral: 0.04, need: { agi: 10, look: 10 }, gear: 'cam', face: 'happy', desc: '유행 안무를 따라 춘다. 잘 추면 챌린지 영상으로 퍼진다.' },
     { id: 'react', name: '리액션', icon: 'tablet', cat: '예능', w: { agi: 0.5, talk: 0.5 }, cost: 12, appeal: 0.95, conv: 0.9, tail: 0.25, risk: 'copyright', gear: 'pc', face: 'wow', desc: '남의 영상에 내 반응 얹기. 저작권을 조심.' },
     { id: 'study', name: '공부·지식', icon: 'book-red', cat: '지식', w: { int: 0.7, talk: 0.3 }, cost: 24, appeal: 0.9, conv: 1.35, tail: 0.8, need: { int: 12 }, gear: 'mic', face: 'talk', desc: '천천히 오래 간다. 검색으로 꾸준히 들어온다.' },
     { id: 'cook', name: '요리', icon: 'pot', cat: '요리', w: { cre: 0.5, int: 0.3, hp: 0.2 }, cost: 22, appeal: 1.05, conv: 1.1, tail: 0.5, need: { cre: 10 }, gear: 'cam', face: 'smile', desc: '레시피 영상은 저장각. 꼬리가 길다.' },
@@ -34,10 +35,50 @@
     { id: 'fitness', name: '운동·홈트', icon: 'bottle', cat: '스포츠', w: { hp: 0.7, kind: 0.3 }, cost: 32, appeal: 1.0, conv: 1.25, tail: 0.6, need: { hp: 15 }, gear: 'cam', face: 'focus', desc: '따라 하는 사람이 많을수록 꼬리가 길다.' },
     { id: 'charity', name: '기부 방송', icon: 'firstaid', cat: '토크', live: true, w: { kind: 0.7, talk: 0.3 }, cost: 18, price: 100000, appeal: 0.75, conv: 1.6, tail: 0.2, mental: 10, need: { kind: 15 }, gear: 'mic', face: 'happy', desc: '후원금 전액 기부. 돈은 들지만 팬과 멘탈이 남는다.' },
     { id: 'travel', name: '여행 브이로그', icon: 'luggage', cat: '일상', w: { cre: 0.35, hp: 0.25, kind: 0.2, look: 0.2 }, cost: 40, price: 300000, appeal: 1.35, conv: 1.2, tail: 0.5, mental: 8, need: { subs: 10000 }, gear: 'cam', face: 'happy', desc: '경비가 들지만 그림이 산다.' },
-    { id: 'project', name: '대형 기획', icon: 'cam-cinema', cat: '기획', w: { cre: 0.4, int: 0.3, hp: 0.3 }, cost: 55, price: 1500000, appeal: 1.45, conv: 1.15, tail: 0.6, need: { cre: 25, int: 20 }, spread: 0.45, gear: 'cam', face: 'focus', desc: '제작비 백오십만 원. 한 방이 크다.' }
+    { id: 'project', name: '대형 기획', icon: 'cam-cinema', cat: '기획', w: { cre: 0.4, int: 0.3, hp: 0.3 }, cost: 55, price: 1500000, appeal: 1.45, conv: 1.15, tail: 0.6, need: { cre: 25, int: 20 }, spread: 0.45, gear: 'cam', face: 'focus', desc: '제작비 백오십만 원. 한 방이 크다.' },
+    // ◆ 플랫폼 전용 라이브 (plat: 그 플랫폼에서 생방송할 때만 켤 수 있다)
+    { id: 'watchparty', name: 'e스포츠 같이 보기', icon: 'monitor-wide', cat: '게임', live: true, plat: 'chzzk', w: { talk: 0.5, int: 0.3, agi: 0.2 }, cost: 12, appeal: 1.05, conv: 0.9, tail: 0.05, gear: 'mic', face: 'wow', desc: '대회 중계를 틀어 놓고 같이 응원한다. 중계권 때문에 다시보기는 거의 안 남는다.' },
+    { id: 'viewerplay', name: '시청자 참여 게임', icon: 'joystick', cat: '게임', live: true, plat: 'chzzk', w: { kind: 0.4, agi: 0.3, talk: 0.3 }, cost: 16, appeal: 0.95, conv: 1.35, tail: 0.1, gear: 'pc', face: 'happy', desc: '시청자랑 한 팀으로 게임한다. 같이 놀아 본 사람은 잘 안 떠난다.' },
+    { id: 'global', name: '영어 방송', icon: 'passport', cat: '토크', live: true, plat: 'twitch', w: { int: 0.5, talk: 0.3, kind: 0.2 }, cost: 18, appeal: 1.25, conv: 0.95, tail: 0.2, viral: 0.03, need: { int: 14 }, gear: 'mic', face: 'talk', desc: '해외 시청자와 영어로 수다를 떤다. 한국 문화 질문이 쏟아진다. 영어 실력은 지능으로 본다.' },
+    { id: 'irl', name: '야외 IRL 방송', icon: 'phone-old', cat: '일상', live: true, plat: 'twitch', w: { agi: 0.4, talk: 0.4, hp: 0.2 }, cost: 24, appeal: 1.3, conv: 0.9, tail: 0.1, risk: 'scandal', spread: 0.5, gear: 'cam', face: 'wow', desc: '폰 하나 들고 서울 거리를 걸으며 방송한다. 무슨 일이 생길지 모른다.' },
+    { id: 'radio', name: '보이는 라디오', icon: 'cassette', cat: '토크', live: true, plat: 'soop', w: { talk: 0.45, sing: 0.3, kind: 0.25 }, cost: 14, appeal: 0.9, conv: 1.1, tail: 0.2, gear: 'mic', face: 'talk', desc: '사연을 읽고 신청곡을 부르는 심야 방송. 애청자들이 별풍선으로 사연을 보낸다.' },
+    { id: 'match', name: '멸망전 팀 대결', icon: 'arcade', cat: '게임', live: true, plat: 'soop', w: { agi: 0.5, talk: 0.3, hp: 0.2 }, cost: 26, appeal: 1.4, conv: 1.0, tail: 0.3, spread: 0.5, need: { agi: 12 }, gear: 'pc', face: 'focus', desc: '스트리머 여럿이 팀을 짜서 붙는 대회. 지면 벌칙, 이기면 상금.' },
+    // ◆ 버튜버 전용 (vt: 있어야 하는 아바타 등급)
+    { id: 'asmr', name: 'ASMR 방송', icon: 'headphones', cat: '음악', live: true, vt: 1, w: { sing: 0.45, kind: 0.35, talk: 0.2 }, cost: 12, appeal: 0.85, conv: 1.1, tail: 0.7, gear: 'mic', face: 'smile', desc: '속삭이는 목소리와 빗소리. 잠들기 전에 틀어 두는 사람이 많아서 꼬리가 길다.' },
+    { id: 'outfit', name: '신의상 공개 방송', icon: 'palette', cat: '뷰티', live: true, vt: 2, w: { cre: 0.4, talk: 0.3, look: 0.3 }, cost: 20, price: 800000, appeal: 1.5, conv: 1.3, tail: 0.3, gear: 'cam', face: 'happy', desc: '새 의상을 입은 아바타를 처음 공개한다. 의상 제작비 팔십만 원.' },
+    { id: 'live3d', name: '3D 라이브 무대', icon: 'discs', cat: '음악', live: true, vt: 3, w: { sing: 0.45, agi: 0.3, look: 0.25 }, cost: 30, appeal: 1.6, conv: 1.25, tail: 0.4, need: { sing: 14 }, gear: 'cam', face: 'happy', desc: '3D 아바타로 무대에 올라 노래하고 춤춘다. 버튜버의 꿈.' }
   ];
 
   var CATS = ['토크', '게임', '먹방', '일상', '쇼츠', '예능', '지식', '요리', '음악', '스포츠', '뷰티'];
+
+  // ── 생방송 플랫폼 ── 라이브 콘텐츠를 켜는 곳. 영상은 늘 유튜브 채널에 올라가고, 라이브 다시보기와 클립도 채널로 모인다.
+  // cats: 분야별 품질 배수 / viral: 떡상 확률에 더한다 / flop: 떡락 확률 배수 / dono: 후원 배수 / conv: 라이브 → 구독 전환 배수
+  // partner: 그 플랫폼에서 인정받으면(사건) 그곳 방송에 붙는 혜택
+  // 플랫폼 이름만 빌렸다. 수치와 성격은 게임 속 설정이다.
+  var PLATFORMS = [
+    { id: 'yt', name: '유튜브 라이브', short: '유튜브', unit: '구독자', cur: '슈퍼챗', color: '#ff3355',
+      about: '채널 구독자가 그대로 들어온다. 다시보기가 채널에 바로 남아서 구독 전환이 가장 좋다. 분야 보정은 없다.',
+      cats: {}, viral: 0, flop: 1, dono: 1, conv: 1 },
+    { id: 'chzzk', name: '치지직', short: '치지직', unit: '팔로워', cur: '치즈', color: '#00a87e',
+      about: '게임 스트리머가 많이 모이는 곳. 신입 방송도 추천 칸에 잘 걸려서 떡상이 잦지만, 방송이 많아서 묻히기도 쉽다. 노래 방송은 잘 안 본다.',
+      cats: { '게임': 1.07, '음악': 0.95 }, viral: 0.012, flop: 1.1, dono: 1.1, conv: 0.9,
+      partner: { name: '파트너 스트리머', viral: 0.01, dono: 1.1 } },
+    { id: 'twitch', name: '트위치', short: '트위치', unit: '팔로워', cur: '비트', color: '#8a5cf6',
+      about: '해외 시청자가 많은 곳. 게임·노래 클립이 해외로 퍼지면 크게 뜨지만, 한국어 토크만으로는 사람이 잘 안 모여서 떡락도 잦다.',
+      cats: { '게임': 1.04, '음악': 1.07, '토크': 0.93 }, viral: 0.02, flop: 1.35, dono: 0.85, conv: 0.95,
+      partner: { name: '트위치 파트너', viral: 0.01, flop: 0.85 } },
+    { id: 'soop', name: '숲', short: '숲', unit: '애청자', cur: '별풍선', color: '#1f8fff',
+      about: '애청자 문화가 강한 곳. 먹방과 토크가 잘 되고 별풍선 후원이 크다. 떡락은 적지만 새 시청자가 잘 안 들어와서 떡상은 드물다.',
+      cats: { '먹방': 1.1, '토크': 1.05, '음악': 1.03, '게임': 0.95 }, viral: -0.005, flop: 0.65, dono: 1.6, conv: 0.95,
+      partner: { name: '베스트 스트리머', dono: 1.2, flop: 0.9 } }
+  ];
+
+  // ── 버튜버 아바타 ── 버튜버가 되면 외모 대신 아바타 값(look)을 쓴다. 외모 스탯은 더는 아무 데도 들어가지 않는다.
+  var AVATARS = [null,
+    { tier: 1, name: '2D 일러스트 아바타', short: '2D', price: 400000, look: 10, desc: '그림 한 장에 표정 몇 개. 입만 뻐끔뻐끔 움직인다.' },
+    { tier: 2, name: 'Live2D 아바타', short: 'Live2D', price: 1500000, look: 18, desc: '눈 깜빡임, 머리카락 흔들림까지. 버튜버의 기본.' },
+    { tier: 3, name: '3D 아바타', short: '3D', price: 6000000, look: 26, desc: '전신이 움직인다. 3D 라이브와 댄스 커버를 할 수 있다.' }
+  ];
 
   var GEAR = {
     mic: { name: '마이크', icon: 'mic', tiers: [
@@ -121,50 +162,116 @@
   ];
 
   // ── 다른 스트리머들 (합방 상대) ──
-  // char가 있으면 그 캐릭터 그림이 얼굴로 나온다. 내가 고른 캐릭터는 다른 인물로 나오지 않는다.
+  // char가 있으면 그 캐릭터 그림이, img가 있으면 img/people/<img>.webp가 얼굴로 나온다. 내가 고른 캐릭터는 다른 인물로 나오지 않는다.
   // k: 내 구독자 대비 체급(비슷하게 같이 큰다) / stat: 그 사람 주력 합방에서 판정하는 스탯 / go: 수락 버튼
+  // plat: 주로 방송하는 플랫폼 / vt: 버튜버 / face: 얼굴이 나와야 하는 합방(버튜버인 나와는 안 한다) / prof: 프로필
   var NPCS = [
-    { id: 'hana', char: 'hana', name: '하나', channel: '하나랑 수다', cat: '토크', k: 1.0, stat: 'talk', go: '수다 합방 콜!',
+    { id: 'hana', char: 'hana', name: '하나', channel: '하나랑 수다', plat: 'yt', cat: '토크', k: 1.0, stat: 'talk', go: '수다 합방 콜!',
       offer: '"안녕하세요, 「하나랑 수다」 하나예요! 우리 같이 수다 합방 해요. 풀 썰이 산더미예요!"',
       again: '"지난번에 진짜 재밌었어! 우리 또 하자. 이번엔 밤새 토크 어때?"',
       ok: '두 시간 내내 웃음이 끊이지 않았다. 「하나랑 수다」 시청자들이 우르르 넘어왔다.',
-      fail: '둘 다 말이 많아서 서로 말을 자꾸 끊었다. 채팅창: "한 명씩 말해 주세요 ㅋㅋ"' },
-    { id: 'rin', char: 'rin', name: '린', channel: 'RIN', cat: '게임', k: 1.6, stat: 'agi', go: '랭크 듀오 간다',
+      fail: '둘 다 말이 많아서 서로 말을 자꾸 끊었다. 채팅창: "한 명씩 말해 주세요 ㅋㅋ"',
+      prof: { tag: '다정한 수다쟁이', line: '오늘도 와 줬네? 고마워!', like: '라면, 썸네일 글씨체 고르기', bio: '구독자 닉네임을 하나하나 기억하는 토크 유튜버. 댓글 읽다가 방송 시간을 넘기기 일쑤다.' } },
+    { id: 'rin', char: 'rin', name: '린', channel: 'RIN', plat: 'chzzk', cat: '게임', k: 1.6, stat: 'agi', go: '랭크 듀오 간다',
       offer: '"...「RIN」 린이야. 랭크 듀오 할래? 못하면 버스 태워 줄게."',
       again: '"오늘 듀오 돼? ...딱히 기다린 건 아니고."',
       ok: '마지막 판, 둘이서 1대3 역전승. 하이라이트가 양쪽 채널에서 동시에 돌았다.',
-      fail: '내가 계속 먼저 죽었다. 린이 조용히 말했다. "...괜찮아. 연습하자." 그 장면이 클립으로 박제됐다.' },
-    { id: 'yuna', char: 'yuna', name: '유나', channel: '유나의 노트', cat: '지식', k: 0.8, stat: 'int', go: '토론에 나간다',
+      fail: '내가 계속 먼저 죽었다. 린이 조용히 말했다. "...괜찮아. 연습하자." 그 장면이 클립으로 박제됐다.',
+      prof: { tag: '쿨한 게이머', line: '...한 판만 하고 갈게.', like: '랭크 게임, 기계식 키보드', bio: '치지직에서 게임 방송을 하는 실력파. 말수는 적지만 채팅은 다 읽는다.' } },
+    { id: 'yuna', char: 'yuna', name: '유나', channel: '유나의 노트', plat: 'yt', cat: '지식', k: 0.8, stat: 'int', go: '토론에 나간다',
       offer: '"「유나의 노트」 유나입니다. 이번 주 이슈로 같이 토론 방송을 해 보면 어떨까요?"',
       again: '"지난번 토론 반응이 정말 좋았어요. 이번엔 다른 주제로 한 번 더 해요."',
       ok: '논리 대 논리. "이게 진짜 토론이지" 댓글이 쏟아졌다.',
-      fail: '자료 조사가 모자랐다. "그건 사실이 아니에요." 유나의 정정이 세 번이나 나왔다.' },
-    { id: 'sora', char: 'sora', name: '소라', channel: '소라는 배고파', cat: '먹방', k: 1.3, stat: 'hp', go: '먹방 대결 수락!',
+      fail: '자료 조사가 모자랐다. "그건 사실이 아니에요." 유나의 정정이 세 번이나 나왔다.',
+      prof: { tag: '차분한 지식인', line: '틀린 정보는 바로 정정합니다.', like: '도서관, 아메리카노', bio: '시사와 과학을 쉽게 풀어 주는 지식 유튜버. 자료 조사에만 세 시간을 쓴다.' } },
+    { id: 'sora', char: 'sora', name: '소라', channel: '소라는 배고파', plat: 'soop', cat: '먹방', k: 1.3, stat: 'hp', go: '먹방 대결 수락!',
       offer: '"안녕! 나 「소라는 배고파」 소라! 우리 먹방 대결 하자! 지는 사람이 계산하기!"',
       again: '"리매치다!! 이번엔 매운 걸로! 도망가기 없기!"',
       ok: '라면 열두 봉지 앞에서 끝까지 버텼다. 소라가 엄지를 번쩍 들었다.',
-      fail: '세 그릇 만에 항복. 계산서는 내 몫이었다.', failMoney: -60000 },
-    { id: 'lulu', icon: 'headphones', name: '루루', channel: '버튜버 루루', cat: '음악', k: 0.7, stat: 'sing', go: '듀엣 커버 콜',
+      fail: '세 그릇 만에 항복. 계산서는 내 몫이었다.', failMoney: -60000,
+      prof: { tag: '에너지 폭발 먹방러', line: '밥 먹었어? 나는 두 번 먹었어!', like: '매운 음식, 스쿼트', bio: '숲에서 먹방을 하는 스트리머. 라면 열 봉지는 몸풀기라고 우긴다.' } },
+    { id: 'lulu', img: 'lulu', name: '루루', channel: '버튜버 루루', plat: 'yt', vt: true, cat: '음악', k: 0.7, stat: 'sing', go: '듀엣 커버 콜',
       offer: '"버튜버 루루예요~ 우리 듀엣 커버 같이 불러요! 화음은 제가 맞출게요~"',
       again: '"듀엣 2탄 가요~ 이번엔 발라드로!"',
       ok: '화음이 생각보다 잘 맞았다. 듀엣 영상이 반복 재생되고 있다.',
-      fail: '음이 반 키 엇나갔다. 루루 아바타가 웃음을 참느라 흔들렸다.' },
-    { id: 'chef', icon: 'pot', name: '셰프킴', channel: '자취요리 셰프킴', cat: '요리', k: 0.9, stat: 'cre', go: '요리 대결 수락',
+      fail: '음이 반 키 엇나갔다. 루루 아바타가 웃음을 참느라 흔들렸다.',
+      prof: { tag: '노래하는 버튜버', line: '화음은 제가 맞출게요~', like: '듀엣 커버, 고양이', bio: '보랏빛 트윈테일의 노래 버튜버. 고음을 낼 때마다 고양이 귀 헤드폰이 반짝인다.' } },
+    { id: 'chef', img: 'chef', name: '셰프킴', channel: '자취요리 셰프킴', plat: 'yt', cat: '요리', k: 0.9, stat: 'cre', go: '요리 대결 수락',
       offer: '"자취요리 셰프킴입니다. 남은 재료로 요리 대결 한번 하실래요? 심사는 시청자들이."',
       again: '"지난번 승부는 무효로 하죠. 재대결입니다."',
       ok: '김치 하나로 세 가지 요리를 만들었다. 셰프킴이 진지하게 레시피를 물어봤다.',
-      fail: '달걀을 태웠다. 셰프킴이 말없이 프라이팬을 가져갔다.' },
-    { id: 'gym', icon: 'bottle', name: '근육곰', channel: '근육곰의 홈트', cat: '스포츠', k: 0.6, stat: 'hp', go: '하체 루틴 도전',
+      fail: '달걀을 태웠다. 셰프킴이 말없이 프라이팬을 가져갔다.',
+      prof: { tag: '자취요리 고수', line: '남은 재료로 됩니다.', like: '냉장고 털기, 무쇠 팬', bio: '원룸 부엌에서 식당 맛을 내는 요리 유튜버. 달걀 태우는 사람을 못 참는다.' } },
+    { id: 'gym', img: 'gym', name: '근육곰', channel: '근육곰의 홈트', plat: 'yt', face: true, cat: '스포츠', k: 0.6, stat: 'hp', go: '하체 루틴 도전',
       offer: '"근육곰입니다! 같이 하체 루틴 한번 해 봅시다! 끝까지 따라오면 인정!"',
       again: '"오늘 하체 하는 날입니다! 도망 금지!"',
       ok: '마지막 세트까지 따라갔다. "같이 운동했어요" 인증 댓글이 줄줄이 달렸다.',
-      fail: '스쿼트 서른 개에서 주저앉았다. 근육곰이 업어서 소파에 눕혀 줬다.' },
-    { id: 'mimi', icon: 'tablet', name: '밈밈', channel: '밈밈TV', cat: '예능', k: 1.2, stat: 'agi', go: '웃참 챌린지 콜',
+      fail: '스쿼트 서른 개에서 주저앉았다. 근육곰이 업어서 소파에 눕혀 줬다.',
+      prof: { tag: '다정한 근육', line: '끝까지 따라오면 인정!', like: '하체 운동, 닭가슴살', bio: '홈트 영상으로 유명한 운동 유튜버. 무서워 보이지만 초보에게는 한없이 다정하다.' } },
+    { id: 'mimi', img: 'mimi', name: '밈밈', channel: '밈밈TV', plat: 'soop', cat: '예능', k: 1.2, stat: 'agi', go: '웃참 챌린지 콜',
       offer: '"밈밈TV 밈밈입니다!! 웃참 챌린지 합방 콜? 웃으면 벌칙!"',
       again: '"2차전 가자!! 이번엔 내가 안 웃는다!!"',
       ok: '서로 웃음을 참다가 동시에 터졌다. 그 장면이 그대로 밈이 됐다.',
-      fail: '첫 판에 바로 웃어서 벌칙 풀코스. 얼굴에 밀가루를 뒤집어썼다.' },
-    { id: 'gom', icon: 'bowl', name: '곰곰', channel: '먹방대장 곰곰', cat: '먹방', big: true, subs: 3200000, stat: 'talk' }
+      fail: '첫 판에 바로 웃어서 벌칙 풀코스. 얼굴에 밀가루를 뒤집어썼다.',
+      prof: { tag: '밈 장인', line: '웃으면 벌칙!!', like: '웃참 챌린지, 밀가루 벌칙', bio: '숲에서 예능 방송을 하는 스트리머. 요즘 도는 밈은 다 이 방송에서 시작됐다는 소문이 있다.' } },
+    { id: 'dodo', img: 'dodo', name: '도도', channel: '도도한 FPS', plat: 'chzzk', cat: '게임', k: 1.4, stat: 'agi', go: '스크림 간다',
+      offer: '"치지직에서 FPS 하는 도도예요. 이번 주 스트리머 스크림에 한 자리 비는데, 올래요?"',
+      again: '"자리 하나 비워 뒀어요. 이번엔 캐리해 줘요."',
+      ok: '마지막 라운드 클러치. 도도가 처음으로 마이크에 대고 소리를 질렀다.',
+      fail: '첫 교전에서 바로 죽었다. 도도: "...관전 잘 봤어요."',
+      prof: { tag: '냉정한 에임', line: '말보다 킬로 보여 줄게요.', like: '에임 연습, 민트초코', bio: '치지직의 FPS 스트리머. 표정이 잘 안 바뀌어서 "도도"라는 별명이 붙었다.' } },
+    { id: 'byeolha', img: 'byeolha', name: '별하', channel: '별하의 밤 라디오', plat: 'soop', cat: '토크', k: 0.9, stat: 'talk', go: '라디오 게스트 출연',
+      offer: '"숲에서 심야 라디오 하는 별하예요. 다음 주 게스트로 나와 줄래요? 사연 같이 읽어요."',
+      again: '"청취자분들이 또 불러 달래요. 이번 주도 와 줄 거죠?"',
+      ok: '사연 하나에 둘 다 울컥했다. 애청자들이 별풍선으로 박수를 보냈다.',
+      fail: '긴장해서 사연 보낸 분 닉네임을 잘못 읽었다. 별하가 웃으며 다시 읽어 줬다.',
+      prof: { tag: '새벽 감성 라디오', line: '오늘 밤도 별 하나 띄워 둘게요.', like: '사연, 캐모마일 차', bio: '숲에서 보이는 라디오를 하는 스트리머. 목소리 하나로 새벽 두 시를 책임진다.' } },
+    { id: 'mia', img: 'mia', name: '미아', channel: 'Mia Plays', plat: 'twitch', cat: '게임', k: 1.1, stat: 'int', go: '영어 합방 도전',
+      offer: '"Hi! 트위치에서 해외 시청자랑 방송하는 미아예요. 같이 영어 합방 해요! 통역은 반반!"',
+      again: '"My chat misses you! 또 해요!"',
+      ok: '어설픈 영어에도 해외 채팅이 터졌다. "KOREAN FRIEND!!" 클립이 돌았다.',
+      fail: '영어가 안 나와서 "예스"만 열두 번 했다. 그 장면이 밈이 됐다.',
+      prof: { tag: '두 나라 말 게이머', line: 'Chat, say hi!', like: '인디 게임, 떡볶이', bio: '미국에서 자라 서울로 온 트위치 스트리머. 해외 시청자에게 한국을 소개하는 게 취미다.' } },
+    { id: 'nabi', img: 'nabi', name: '나비', channel: '나비 NABI', plat: 'chzzk', vt: true, cat: '게임', k: 1.2, stat: 'agi', go: '버튜버 합방 콜',
+      offer: '"치지직 버튜버 나비예요! 같이 공포게임 해요! 저 혼자는 무서워요..."',
+      again: '"또 무서운 거 나왔어요... 같이 해 줄 거죠?"',
+      ok: '비명 합창 두 시간. 아바타 둘이 동시에 튀어 오르는 클립이 퍼졌다.',
+      fail: '내가 너무 무서워해서 나비가 오히려 달래 줬다.',
+      prof: { tag: '겁 많은 버튜버', line: '으앗! 지금 뭐가 지나갔어요?!', like: '공포게임(무서워함), 딸기우유', bio: '민트색 트윈테일의 치지직 버튜버. 무서워하면서도 공포게임을 놓지 못한다.' } },
+    { id: 'haru', img: 'haru', name: '하루', channel: '하루의 자장가', plat: 'twitch', vt: true, cat: '음악', k: 0.8, stat: 'sing', go: '자장가 듀엣',
+      offer: '"...안녕하세요, 하루예요. 잠 못 드는 분들을 위해 같이 자장가 불러 줄래요?"',
+      again: '"오늘 밤도... 같이 불러 줄래요?"',
+      ok: '둘의 목소리가 포개지자 채팅창이 "zzz"로 가득 찼다. 칭찬이다.',
+      fail: '내가 먼저 졸아 버렸다. 하루의 아바타가 조용히 이불을 덮어 줬다.',
+      prof: { tag: '졸린 목소리', line: '...자장자장...', like: '베개, 빗소리', bio: '트위치에서 ASMR과 자장가를 하는 버튜버. 해외 팬들이 잠들기 전에 틀어 둔다.' } },
+    { id: 'jun', img: 'jun', name: '준', channel: '캐스터 준', plat: 'chzzk', cat: '게임', k: 1.5, stat: 'talk', go: '같이 중계한다',
+      offer: '"치지직에서 e스포츠 같이 보기를 하는 캐스터 준입니다. 결승전 날 해설로 모시고 싶습니다!"',
+      again: '"이번 시즌도 같이 중계하시죠. 자리는 비워 뒀습니다."',
+      ok: '역전승 순간 둘이 동시에 소리쳤다. 그 중계 클립이 커뮤니티 1위에 올랐다.',
+      fail: '선수 이름을 세 번 틀렸다. 준이 매끄럽게 정정해 줬다.',
+      prof: { tag: '목청 큰 캐스터', line: '이게 되네요오오!', like: 'e스포츠, 목캔디', bio: '치지직에서 대회를 같이 보며 중계하는 캐스터. 결승전 날엔 시청자가 수만 명이다.' } },
+    { id: 'haneul', img: 'haneul', name: '하늘', channel: '하늘 지구여행', plat: 'yt', face: true, cat: '일상', k: 1.0, stat: 'hp', go: '같이 떠난다',
+      offer: '"여행 유튜버 하늘이에요! 이번에 제주도 한 바퀴 도는데 같이 갈래요? 경비는 반반!"',
+      again: '"다음 여행지 정했어요! 이번엔 강원도!"',
+      ok: '한라산 정상에서 둘이 찍은 영상이 여행 추천에 올랐다.',
+      fail: '배멀미로 하루 종일 누워 있었다. 하늘이 혼자 찍어 왔다.', failMoney: -80000,
+      prof: { tag: '배낭 하나 여행가', line: '일단 가 보면 알아요!', like: '기차 여행, 시장 구경', bio: '배낭 하나로 전국을 도는 여행 유튜버. 길을 잃는 것도 콘텐츠라고 생각한다.' } },
+    { id: 'chaea', img: 'chaea', name: '채아', channel: '채아 댄스', plat: 'yt', face: true, cat: '음악', k: 1.3, stat: 'agi', go: '챌린지 같이 춘다',
+      offer: '"안녕하세요, 채아 댄스 채아예요! 이번 유행 챌린지 같이 춰요! 안무는 제가 알려 드릴게요."',
+      again: '"새 챌린지 나왔어요! 연습실 잡아 둘게요!"',
+      ok: '칼군무가 맞아떨어졌다. 챌린지 영상이 쇼츠 인기 목록에 올랐다.',
+      fail: '박자를 반 박자씩 놓쳤다. 채아가 웃으며 "다시 한 번!"을 외쳤다.',
+      prof: { tag: '연습벌레 댄서', line: '한 번만 더 맞춰 봐요!', like: '연습실, 이온음료', bio: '유행하는 챌린지는 하루 만에 따는 댄스 유튜버. 연습실 거울 앞이 제일 편하다.' } },
+    { id: 'soeun', img: 'soeun', name: '소은', channel: '소은 메이크업', plat: 'yt', face: true, cat: '뷰티', k: 1.1, stat: 'look', go: '메이크업 합방',
+      offer: '"뷰티 유튜버 소은이에요. 서로 메이크업 해 주기 합방 해요! 어울리는 색 찾아 드릴게요."',
+      again: '"이번엔 가을 메이크업으로 해 봐요!"',
+      ok: '서로 해 준 메이크업이 의외로 찰떡이었다. 저장 수가 계속 오른다.',
+      fail: '아이라인이 짝짝이가 됐다. 소은이 조용히 클렌징 티슈를 내밀었다.',
+      prof: { tag: '퍼스널 컬러 장인', line: '이 색 진짜 잘 어울려요.', like: '립 발색, 필름 카메라', bio: '피부 톤만 보고 어울리는 색을 맞히는 뷰티 유튜버. 리뷰는 솔직하게 하는 게 원칙이다.' } },
+    { id: 'gom', img: 'gom', name: '곰곰', channel: '먹방대장 곰곰', plat: 'yt', cat: '먹방', big: true, subs: 3200000, stat: 'talk',
+      prof: { tag: '먹방계 큰손', line: '다들 가서 봐 봐.', like: '국밥, 신인 발굴', bio: '구독자 320만의 먹방 유튜버. 곰돌이 모자가 트레이드마크이고, 신인 채널을 언급해 주는 걸로 유명하다.' } },
+    { id: 'aria', img: 'aria', name: '아리아', channel: 'ARIA Ch.', plat: 'twitch', vt: true, cat: '음악', big: true, subs: 1800000, stat: 'sing',
+      prof: { tag: '버튜버계 디바', line: '무대는 함께라서 빛나요.', like: '3D 라이브, 오페라', bio: '팔로워 180만의 버튜버. 신인 버튜버를 자기 무대에 불러 주는 걸로 유명하다.' } }
   ];
 
   var MILESTONES = [
@@ -204,6 +311,7 @@
   var TITLES = {
     chat: ['오늘 진짜 별일 다 있었음 (수다)', '구독자랑 밸런스 게임 하기', '새벽 수다방, 아무 얘기나', '고민 상담 해 드립니다', 'TMI 대방출 Q&A'],
     game: ['{game} 랭크 {n}연승 도전', '구독자랑 {game} 내전 ㅋㅋㅋ', '{game} 처음 해 봤는데 재능 있는 듯?', '이 판은 진짜 레전드였다', '{game} 노데스 클리어 도전'],
+    eatlive: ['[먹방 라이브] {food} 같이 먹어요', '{food} {n}인분 라이브로 도전', '야식 {food} 라이브 (채팅 읽음)', '시청자 추천 {food} 먹방 라이브'],
     mukbang: ['{food} {n}인분 혼자 다 먹기', '편의점 신상 전부 먹어 봄', '맵기 {n}단계 {food} 도전', '{food} 먹방 (소리 주의)', '치팅데이 {food} 폭식'],
     beauty: ['데일리 메이크업 {n}분 컷', '{style} 코디 일주일', '자취생 저렴이 화장품 추천', '{n}만 원으로 {style} 완성하기', '퍼스널 컬러 진단 받아 봄'],
     dance: ['요즘 유행 챌린지 다 춰 봄', '아이돌 노래 안무 커버', '안무 {n}시간 만에 외우기', '거울 모드 안무 커버', '댄스 챌린지 {n}연속'],
@@ -221,15 +329,27 @@
     fitness: ['{n}0일 홈트 챌린지', '하루 10분 {part} 루틴', '운동 싫어하는 사람의 홈트', '{part} 운동, 이것만 하세요'],
     charity: ['후원금 전액 기부 방송', '보호소 봉사 다녀왔어요', '구독자와 함께하는 기부 라이브'],
     travel: ['{city} {n}박 {m}일 여행', '혼자 {city} 가기', '{city} 현지인 맛집 투어'],
-    project: ['[대형기획] 구독자 {n}0명과 {big}', '제작비 몰빵한 {big}', '한 달 준비한 {big}']
+    project: ['[대형기획] 구독자 {n}0명과 {big}', '제작비 몰빵한 {big}', '한 달 준비한 {big}'],
+    watchparty: ['결승전 같이 보기 (화면은 중계 채널에서)', '{game} 리그 같이 응원해요', '오늘 경기 예측 맞히면 이벤트', '역전승 나오면 소리 지름 주의'],
+    viewerplay: ['시청자랑 {game} 한 판 (선착순 참여)', '시청자 팀 vs 내 팀 {game} 대결', '참여하신 분 전원 칭호 드림 ({game})', '시참 {n}판 연속'],
+    global: ['Korean streamer talks with world chat', '영어로 한국 문화 Q&A', 'Teaching Korean slang to chat', '해외 시청자랑 {food} 얘기'],
+    irl: ['서울 밤거리 IRL 산책', '{place} IRL 라이브', '폰 하나 들고 {city} 걷기', '편의점 신상 털기 IRL'],
+    radio: ['[보이는 라디오] 오늘 밤의 사연', '새벽 두 시, 사연 읽어 드려요', '신청곡 받는 심야 라디오', '[라디오] {genre} 특집'],
+    match: ['[멸망전] {game} 팀 대결 {n}일차', '멸망전 결승 (벌칙 걸림)', '스트리머 {n}명 {game} 대전', '멸망전 연습 경기'],
+    asmr: ['[ASMR] 빗소리와 속삭임', '[ASMR] 연필 사각사각 공부 소리', '잠 안 올 때 듣는 {genre} 허밍', '[ASMR] {n}시간 타이핑 소리'],
+    outfit: ['[신의상] 드디어 공개합니다!!', '여름 신의상 공개 방송', '{style} 신의상 최초 공개', '신의상 기념 {n}시간 방송'],
+    live3d: ['[3D LIVE] 첫 3D 무대', '3D 라이브 {genre} 메들리', '3D 아바타로 {n}곡 연속 라이브', '[3D] 춤추고 노래하는 날']
   };
   var THUMB = {
-    chat: ['TMI 주의', '썰 풀이', 'Q&A'], game: ['역대급 판', '이게 되네?', '랭크 박살'], mukbang: ['10인분?!', '맵기 5단계', '완뚝'],
+    chat: ['TMI 주의', '썰 풀이', 'Q&A'], game: ['역대급 판', '이게 되네?', '랭크 박살'], mukbang: ['10인분?!', '맵기 5단계', '완뚝'], eatlive: ['같이 먹자', '야식 라이브', '완뚝'],
     vlog: ['갓생', '하루 순삭', '브이로그'], shorts: ['3초 컷', '이거 뭐야', '반전'], react: ['충격', '실화냐', '소름'],
     study: ['10분 정리', '총정리', '원리'], cook: ['황금 레시피', '자취 요리', '3천 원'], challenge: ['도전!', '몰카 ㅋㅋ', '24시간'],
     cover: ['음색 주의', '라이브', '커버'], singlive: ['신청곡', '노래방', '음색 주의'], beauty: ['데일리', '코디', '꿀팁'], dance: ['안무 커버', '챌린지', '거울 모드'], horror: ['비명 주의', '새벽 3시', '소리 X'], review: ['솔직 리뷰', '사지 마세요', '정리'],
     science: ['따라 하지 마', '실험', '원리'], fitness: ['-5kg', '30일', '홈트'], charity: ['기부', '함께', '따뜻'],
-    travel: ['여행', '맛집', '1박 2일'], project: ['대형 기획', '역대급', '한 달 준비']
+    travel: ['여행', '맛집', '1박 2일'], project: ['대형 기획', '역대급', '한 달 준비'],
+    watchparty: ['같이 응원', '결승전', '역전!'], viewerplay: ['시참', '참여 환영', '내전'], global: ['ENGLISH', 'Hello!', '해외 반응'],
+    irl: ['IRL', '거리 방송', '돌발'], radio: ['사연', '심야 라디오', '신청곡'], match: ['멸망전', '팀 대결', '벌칙'],
+    asmr: ['ASMR', '꿀잠', '속삭임'], outfit: ['신의상', '최초 공개', '두근두근'], live3d: ['3D LIVE', '첫 무대', '무대 장인']
   };
 
   // ── 댓글 ──
@@ -244,7 +364,7 @@
     bad: ['음... 이건 좀', '어그로 그만 끌어요', '썸네일이랑 내용 다르잖아', '마이크 소리 너무 작아요', '중간에 껐음', '초반 3분 늘어짐', '예전이 더 재밌었는데'],
     viral: ['인급동 보고 왔습니다', '이게 왜 이제 떴지?', '레전드 박제', '알고리즘아 고맙다', '벌써 다섯 번째 보는 중', '이거 밈 된다 ㅋㅋㅋ'],
     chat: ['수다 들으면서 공부함', '목소리가 ASMR', '썰 진짜 잘 푸신다'], game: ['피지컬 무엇?', '훈수 금지 ㅋㅋ', '그 판 클립 따 놨어요'],
-    mukbang: ['보다가 배달 시킴', '위장 공유 좀', '먹는 소리 미쳤다'], vlog: ['브이로그 감성 좋다', '방 꾸민 거 예뻐요', '저도 저렇게 살고 싶다'],
+    mukbang: ['보다가 배달 시킴', '위장 공유 좀', '먹는 소리 미쳤다'], eatlive: ['같이 먹는 기분', '채팅 읽어 주는 먹방 최고', '배달 시키러 감'], vlog: ['브이로그 감성 좋다', '방 꾸민 거 예뻐요', '저도 저렇게 살고 싶다'],
     shorts: ['무한 반복 중', '쇼츠 장인', '마지막 반전 뭐야'], react: ['리액션 장인', '반응 보려고 봄', '같이 놀람'],
     study: ['학교 선생님보다 설명 잘함', '시험 전날 보는 중', '필기하면서 봤어요'], cook: ['따라 했는데 망함 ㅋㅋ', '간장 몇 숟갈이에요?', '레시피 저장'],
     challenge: ['다치지 마세요 ㅠㅠ', '이걸 진짜 하네', '다음 도전은 뭐예요?'], cover: ['음색 미쳤다', '원곡보다 좋아요', '음원 내 주세요'],
@@ -253,7 +373,12 @@
     horror: ['비명 때문에 볼륨 줄임', '나였으면 기절', '같이 소리 지름'], review: ['정리 깔끔하다', '광고 아니라서 믿음 감', '덕분에 안 샀어요'],
     science: ['과학 시간보다 재밌음', '집에서 하면 안 되겠죠?', '원리 설명 최고'], fitness: ['운동 자극 받고 갑니다', '보기만 해도 땀남', '같이 했어요!'],
     charity: ['마음 따뜻해지는 방송', '저도 조금 보탰어요', '이런 유튜버가 떠야 함'], travel: ['대리만족하고 갑니다', '여기 어디예요?', '저도 가고 싶다'],
-    project: ['이건 방송국 퀄인데?', '제작비 얼마 들었어요?', '레전드 기획']
+    project: ['이건 방송국 퀄인데?', '제작비 얼마 들었어요?', '레전드 기획'],
+    watchparty: ['해설보다 리액션이 더 재밌음', '같이 보니까 두 배로 떨림', '예측 맞혔다!!'], viewerplay: ['저 참여했어요!!', '스트리머랑 같은 팀 영광', '다음 판도 끼워 주세요'],
+    global: ['Hello from Brazil!', '영어 생각보다 잘하시네요', 'Korean food talk pls'], irl: ['거기 우리 동네!', '길거리 사람들 반응 웃김', '안전 방송하세요'],
+    radio: ['사연 읽어 주셔서 울었어요', '목소리가 라디오 DJ 그 자체', '새벽 두 시의 친구'], match: ['팀워크 미쳤다', '벌칙 걸려라 ㅋㅋ', '멸망전 레전드 경기'],
+    asmr: ['듣다가 잠들었어요', '목소리 꿀', '자장가 대신 틀어요'], outfit: ['신의상 너무 예뻐요!!', '의상 디자인 누가 했어요?', '기다린 보람 있다'],
+    live3d: ['3D 움직임 미쳤다', '첫 무대 축하해요!!', '이게 버튜버지']
   };
 
   // ── 이벤트 ──
@@ -272,9 +397,9 @@
       when: function (s) { return s.videos >= 6; },
       text: '올린 지도 잊었던 옛날 영상이 갑자기 다시 돈다. 댓글창에 "알고리즘 타고 왔습니다"가 줄을 섰다.',
       fx: { subsPct: 0.08, subsMin: 40 } },
-    { id: 'mention', tone: 'mid', title: '대형 유튜버의 언급', icon: 'bell', npc: 'gom',
+    { id: 'mention', tone: 'mid', title: '대형 스트리머의 언급', icon: 'bell', npc: 'big',
       when: function (s) { return s.subs >= 1000; }, weight: function (s) { return s.trait === 'insider' ? 2 : 1; },
-      text: '"요즘 이 채널 재밌더라? 다들 가서 봐 봐." 구독자 {npcsubs}명 {npc:이} 라이브 도중 이 채널 이름을 불렀다.',
+      text: '"요즘 이 채널 재밌더라? 다들 가서 봐 봐." {npcunit} {npcsubs}명 {npc:이} 라이브 도중 이 채널 이름을 불렀다.',
       choices: [
         { label: '감사 댓글 남기기', check: { stat: 'talk', dc: 13 },
           ok: { text: '센스 있는 댓글에 좋아요가 만 개 넘게 달렸다.', fx: { subsPct: 0.12, subsMin: 120, met: 1 } },
@@ -356,7 +481,7 @@
           fail: { text: '음이탈이 클립으로 박제됐다. 그래도 웃기다는 반응.', fx: { subsPct: 0.015, mental: -5 } } },
         { label: '"노래는 다음에!" 넘긴다', ok: { text: '채팅창이 "ㅠㅠ"로 가득 찼다.', fx: { mental: -1 } } }] },
     { id: 'thumbface', tone: 'mid', title: '썸네일 고민', icon: 'cam-mirrorless',
-      when: function (s) { return s.videos >= 4; }, weight: function (s) { return 0.4 + s.stats.look / 25; },
+      when: function (s) { return s.videos >= 4 && !s.vt; }, weight: function (s) { return 0.4 + s.stats.look / 25; },
       text: '편집하던 친구가 말했다. "썸네일에 네 얼굴을 크게 넣어 봐. 클릭률 달라질걸?"',
       choices: [
         { label: '얼굴을 크게 넣는다', check: { stat: 'look', dc: 14 },
@@ -372,7 +497,7 @@
           fail: { text: '녹음이 밤새 끝나지 않았다. 결국 코러스로만 실렸다.', fx: { money: 200000, mental: -6 } } },
         { label: '아직은 자신 없다', ok: { text: '다음 기회를 기약했다.', fx: { mental: 2 } } }] },
     { id: 'shoot', tone: 'mid', title: '화보 촬영 섭외', icon: 'cam-dark', who: '패션 매거진 에디터',
-      when: function (s) { return s.subs >= 20000 && s.stats.look >= 14; },
+      when: function (s) { return s.subs >= 20000 && s.stats.look >= 14 && !s.vt; },
       text: '"다음 달 호에 크리에이터 특집이 있어요. 화보 촬영 와 주실래요?"',
       choices: [
         { label: '촬영장에 간다', check: { stat: 'look', dc: 16 },
@@ -443,9 +568,9 @@
           fail: { text: '새벽 4시에 졸다가 화면에 잡혔다. 그래도 좋은 일은 했다.', fx: { subsPct: 0.01, mental: 4, rel: 1, collab: 1 } } },
         { label: '후원금만 보낸다 (₩200,000)', cost: 200000, ok: { text: '이름 없이 후원금만 보냈다. 나중에 알게 된 {npc:이} 고맙다고 연락해 왔다.', fx: { money: -200000, mental: 6, rel: 1 } } },
         { label: '이번엔 어렵다', ok: { text: '"다음엔 꼭 같이 해요!"', fx: { met: 1 } } }] },
-    { id: 'bigcollab', tone: 'mid', title: '대형 유튜버의 초대', icon: 'cam-cinema', npc: 'gom',
-      when: function (s) { return s.subs >= 20000 && !s.duo.gom; },
-      text: '구독자 {npcsubs}명 {npc:이} 자기 채널 합방에 {name:을} 불렀다. "요즘 제일 재밌는 신인이라서요!"',
+    { id: 'bigcollab', tone: 'mid', title: '대형 스트리머의 초대', icon: 'cam-cinema', npc: 'big',
+      when: function (s) { return s.subs >= 20000 && !s.duo[s.vt ? 'aria' : 'gom']; },
+      text: '{npcunit} {npcsubs}명 {npc:이} 자기 채널 합방에 {name:을} 불렀다. "요즘 제일 재밌는 신인이라서요!"',
       choices: [
         { label: '출연한다', check: { stat: 'talk', dc: 17 },
           ok: { text: '대선배 앞에서도 할 말 다 했다. "신인 맞아?" 댓글이 베스트에 올랐다.', fx: { subsPct: 0.22, subsMin: 2000, rel: 1, collab: 1, exp: 40 } },
@@ -618,7 +743,116 @@
         { label: '선을 긋는다', ok: { text: '"개인적인 친분은 없습니다." 조용히 지나갔다. {npc:과}는 서먹해졌다.', fx: { subsPct: -0.02, mental: -5, rel: -2, uncollab: 1 } } },
         { label: '의리를 지킨다', check: { stat: 'kind', dc: 17 },
           ok: { text: '"의리 있다"는 반응이 더 많았다. {npc:이} 고맙다고 연락해 왔다.', fx: { subsPct: 0.06, rel: 1, uncollab: 1 } },
-          fail: { text: '결국 같이 욕을 먹었다. 그래도 {npc:과}는 더 가까워졌다.', fx: { subsPct: -0.12, mental: -12, rel: 1, uncollab: 1 } } }] }
+          fail: { text: '결국 같이 욕을 먹었다. 그래도 {npc:과}는 더 가까워졌다.', fx: { subsPct: -0.12, mental: -12, rel: 1, uncollab: 1 } } }] },
+    // ◆ 생방송 플랫폼 (방금 켠 라이브가 그 플랫폼일 때)
+    { id: 'p_main', tone: 'up', title: '추천 칸에 걸렸다', icon: 'gamepad', who: '치지직',
+      when: function (s, c) { return s.plat === 'chzzk' && c.content && c.last && c.last.live; }, weight: function () { return 1.3; },
+      text: '방금 켠 방송이 치지직 추천 칸에 걸렸다. 처음 보는 닉네임들이 줄줄이 들어온다.',
+      choices: [
+        { label: '처음 온 분들께 한 명씩 인사한다', check: { stat: 'kind', dc: 12 },
+          ok: { text: '"인사해 주는 스트리머 처음 봐요." 팔로우 알림이 쉬지 않고 울렸다.', fx: { subsPct: 0.05, subsMin: 50, mental: 4 } },
+          fail: { text: '인사하다가 정작 방송 흐름을 놓쳤다. 그래도 몇 명은 남았다.', fx: { subsMin: 15 } } },
+        { label: '평소처럼 실력으로 보여 준다', check: { stat: 'agi', dc: 13 },
+          ok: { text: '하필 오늘 손이 제대로 풀렸다. 하이라이트 클립이 따로 돌았다.', fx: { boost: [1.6, 2], subsMin: 30 } },
+          fail: { text: '긴장해서 연달아 졌다. 추천 칸 손님들이 조용히 나갔다.', fx: { mental: -4 } } }] },
+    { id: 'p_clip', tone: 'up', title: '해외 클립 역주행', icon: 'passport', who: '트위치',
+      when: function (s, c) { return s.plat === 'twitch' && c.content && c.last && c.last.live; }, weight: function () { return 1.2; },
+      text: '방송 클립에 누가 영어 자막을 달아 해외 커뮤니티에 올렸다. 조회수가 수십만을 넘었다.',
+      choices: [
+        { label: '영어로 감사 인사 영상을 올린다', check: { stat: 'int', dc: 13 },
+          ok: { text: '"Our Korean friend speaks English!!" 해외 팬들이 몰려왔다.', fx: { subsPct: 0.08, subsMin: 80, exp: 20 } },
+          fail: { text: '번역기 돌린 문장이 이상했다. 그것마저 밈이 됐다.', fx: { subsPct: 0.03, subsMin: 30 } } },
+        { label: '조용히 즐긴다', ok: { text: '알아서 퍼지는 걸 지켜봤다.', fx: { subsPct: 0.03, subsMin: 30 } } }] },
+    { id: 'p_raid', tone: 'up', title: '레이드가 들어왔다', icon: 'bell', who: '트위치',
+      when: function (s, c) { return s.plat === 'twitch' && s.subs >= 500 && c.content && c.last && c.last.live; },
+      text: '방송을 마친 해외 스트리머가 시청자 수천 명을 그대로 내 방송으로 보냈다. 채팅창이 영어로 뒤덮였다.',
+      choices: [
+        { label: '영어로 환영한다', check: { stat: 'int', dc: 12 },
+          ok: { text: '"Welcome raiders!" 한마디에 채팅이 폭발했다.', fx: { subsPct: 0.06, subsMin: 60, boost: [1.4, 2] } },
+          fail: { text: '"웰... 웰컴?" 그래도 다들 웃어 줬다.', fx: { subsMin: 20 } } },
+        { label: '한국어로 텐션을 밀어붙인다', check: { stat: 'talk', dc: 15 },
+          ok: { text: '말은 안 통해도 텐션은 통했다.', fx: { subsPct: 0.04, subsMin: 40 } },
+          fail: { text: '번역을 기다리던 시청자들이 하나둘 나갔다.', fx: { mental: -4 } } }] },
+    { id: 'p_quiet', tone: 'down', title: '텅 빈 채팅창', icon: 'tablet', who: '트위치',
+      when: function (s, c) { return s.plat === 'twitch' && c.content && c.last && c.last.live && !c.last.viral; },
+      text: '해외 시청자들 시간대와 안 맞아서 채팅창이 한 시간째 조용하다. 혼잣말만 늘었다.',
+      choices: [
+        { label: '그래도 끝까지 한다', check: { stat: 'kind', dc: 12 },
+          ok: { text: '끝까지 남은 열 명이 진짜 팬이 됐다.', fx: { subsMin: 10, mental: 2 } },
+          fail: { text: '방송을 끄고 한숨을 쉬었다.', fx: { mental: -6 } } },
+        { label: '방송 시간을 해외에 맞춘다', ok: { text: '새벽 방송으로 바꾸기로 했다. 피곤하지만 사람은 늘 것이다.', fx: { energy: -10, buff: { mult: 1.25, uses: 2, label: '해외 시간대' } } } }] },
+    { id: 'p_balloon', tone: 'up', title: '별풍선 폭탄', icon: 'coin', who: '숲',
+      when: function (s, c) { return s.plat === 'soop' && s.subs >= 300 && c.content && c.last && c.last.live; }, weight: function () { return 1.3; },
+      text: '애청자 한 명이 별풍선을 한꺼번에 터뜨렸다. 화면이 풍선으로 뒤덮였다.',
+      choices: [
+        { label: '감사 리액션을 크게 한다', check: { stat: 'talk', dc: 11 },
+          ok: { text: '"리액션 맛집" 소문이 났다. 다른 애청자들도 지갑을 열었다.', fx: { moneySubs: 25, moneyMin: 500000, subsMin: 30, mental: 6 } },
+          fail: { text: '너무 놀라서 굳어 버렸다. 그래도 별풍선은 그대로다.', fx: { moneySubs: 15, moneyMin: 300000 } } },
+        { label: '"너무 많아요" 절반은 돌려주겠다고 한다', check: { stat: 'kind', dc: 13 },
+          ok: { text: '"이런 스트리머 처음 봐" 미담이 퍼졌다.', fx: { moneySubs: 8, moneyMin: 150000, subsPct: 0.04, subsMin: 40 } },
+          fail: { text: '애청자가 서운해했다. 분위기가 어색해졌다.', fx: { moneySubs: 15, moneyMin: 300000, mental: -4 } } }] },
+    { id: 'p_report', tone: 'down', title: '신고 폭탄', icon: 'newspaper', who: '숲',
+      when: function (s, c) { return s.plat === 'soop' && s.subs >= 1000 && c.content && c.last && c.last.live; },
+      text: '방송 중 한 장면이 앞뒤 잘려서 퍼졌고, 신고가 몰려 방송이 잠시 멈췄다.',
+      choices: [
+        { label: '앞뒤 맥락을 차분히 설명한다', check: { stat: 'int', dc: 13 },
+          ok: { text: '전체 영상을 본 사람들이 오해를 풀어 줬다.', fx: { subsPct: 0.02, mental: -2 } },
+          fail: { text: '설명이 길어질수록 말꼬리가 잡혔다.', fx: { subsPct: -0.04, mental: -8 } } },
+        { label: '애청자들에게 먼저 사과한다', check: { stat: 'kind', dc: 12 },
+          ok: { text: '애청자들이 먼저 감싸 줬다.', fx: { mental: 3 } },
+          fail: { text: '사과문이 또 캡처돼서 돌았다.', fx: { subsPct: -0.03, mental: -6 } } }] },
+    { id: 'p_partner', tone: 'up', title: '파트너 제안', icon: 'idcard', who: '{myplat} 운영팀',
+      when: function (s) { return s.plat !== 'yt' && s.subs >= 5000 && !(s.ptn && s.ptn[s.plat]) && s.platLive && (s.platLive[s.plat] || 0) >= 8; }, weight: function () { return 2; },
+      text: '{myplat}에서 연락이 왔다. 꾸준히 방송해 줘서 고맙다며 {ptn} 자격을 주겠다고 한다. {ptnperk}',
+      choices: [
+        { label: '감사 방송을 켠다', check: { stat: 'talk', dc: 12 },
+          ok: { text: '{ptn} 배지가 붙은 첫 방송. 축하 채팅이 끝도 없이 올라왔다.', fx: { partner: 1, subsPct: 0.03, mental: 6 } },
+          fail: { text: '감격해서 말을 잇지 못했다. 그래도 배지는 붙었다.', fx: { partner: 1, mental: 3 } } },
+        { label: '조용히 배지만 단다', ok: { text: '{ptn} 배지가 붙었다.', fx: { partner: 1 } } }] },
+    { id: 'p_offer', tone: 'mid', title: '이적 제안', icon: 'briefcase', plat: 'offer', who: '{plat} 제휴팀',
+      when: function (s) { return s.subs >= 3000 && s.day >= 8 && !s.flags.platoffer; },
+      text: '{plat}에서 연락이 왔다. 생방송을 {plat:으로} 옮겨 오면 계약금 ₩1,000,000을 주겠다고 한다. {platabout}',
+      choices: [
+        { label: '{plat:으로} 옮긴다', ok: { text: '이제 생방송은 {plat}에서 켠다. 처음 몇 번은 시청자가 덜 올 것이다.', fx: { plat: 1, money: 1000000, flag: 'platoffer' } } },
+        { label: '{myplat}에 남는다', ok: { text: '"지금 플랫폼이 편해요." 정중히 거절했다.', fx: { flag: 'platoffer', mental: 2 } } }] },
+    // ◆ 버튜버
+    { id: 'vt_3d', tone: 'up', title: '3D 데뷔 쇼케이스', icon: 'discs', who: '{mycorp}',
+      when: function (s) { return s.vt && s.vt.agency && s.vt.tier < 3 && s.subs >= 50000; }, weight: function () { return 3; },
+      text: '{mycorp}에서 3D 아바타를 만들어 준다는 연락이 왔다. 쇼케이스 날짜가 잡혔다.',
+      choices: [
+        { label: '무대에서 노래한다', check: { stat: 'sing', dc: 15 },
+          ok: { text: '첫 3D 무대. 아바타가 무대 위로 걸어 나오자 채팅창이 멈췄다.', fx: { vtTier: 3, subsPct: 0.15, subsMin: 1000, exp: 50 } },
+          fail: { text: '음이 몇 번 흔들렸지만, 다들 3D로 움직이는 모습에 감동했다.', fx: { vtTier: 3, subsPct: 0.06, subsMin: 300 } } },
+        { label: '토크와 게임으로 꾸민다', check: { stat: 'talk', dc: 13 },
+          ok: { text: '3D로 할 수 있는 장난을 다 해 봤다. 클립이 쏟아졌다.', fx: { vtTier: 3, subsPct: 0.1, subsMin: 600 } },
+          fail: { text: '진행이 늘어졌다. 그래도 3D 아바타는 남았다.', fx: { vtTier: 3, subsPct: 0.03 } } }] },
+    { id: 'vt_past', tone: 'down', title: '예전 영상 발굴', icon: 'newspaper', who: '커뮤니티',
+      when: function (s) { return s.vt && s.subs >= 3000 && s.videos >= 10; },
+      text: '커뮤니티에 "이 버튜버 예전 채널 찾았다"는 글이 올라왔다. 버튜버가 되기 전 영상이 돌고 있다.',
+      choices: [
+        { label: '"예전 영상도 저 맞아요" 웃으며 인정한다', check: { stat: 'kind', dc: 13 },
+          ok: { text: '"솔직해서 더 좋다"는 반응이 많았다.', fx: { subsPct: 0.03, mental: 4 } },
+          fail: { text: '"캐릭터 붕괴"라며 몇몇이 떠났다.', fx: { subsPct: -0.04, mental: -8 } } },
+        { label: '개인 신상 이야기는 삼가 달라고 부탁한다', check: { stat: 'talk', dc: 12 },
+          ok: { text: '팬들이 먼저 나서서 글을 내려 달라고 신고해 줬다.', fx: { mental: 2 } },
+          fail: { text: '부탁이 오히려 불을 붙였다.', fx: { subsPct: -0.03, mental: -6 } } },
+        { label: '모른 척한다', ok: { text: '며칠 시끄럽다가 잠잠해졌다.', fx: { mental: -5 } } }] },
+    { id: 'vt_glitch', tone: 'mid', title: '아바타 방송 사고', icon: 'cursor', who: '라이브 중',
+      when: function (s, c) { return s.vt && c.content && c.last && c.last.live; },
+      text: '방송 도중 얼굴 인식이 풀리면서 아바타 목이 한 바퀴 돌아갔다. 채팅창: "ㅋㅋㅋㅋㅋㅋ"',
+      choices: [
+        { label: '웃음으로 승화한다', check: { stat: 'talk', dc: 11 },
+          ok: { text: '"버튜버 방송 사고 레전드" 클립이 퍼졌다.', fx: { boost: [1.5, 2], subsMin: 30 } },
+          fail: { text: '수습하려다 더 꼬였다. 방송을 일찍 껐다.', fx: { mental: -5 } } },
+        { label: '모델을 다시 손본다 (₩100,000)', cost: 100000, ok: { text: '리깅을 손봤다. 이제 목은 안 돌아간다.', fx: { money: -100000, mental: 2 } } }] },
+    { id: 'vt_goods', tone: 'up', title: '굿즈 제작 제안', icon: 'box', who: '굿즈 제작사',
+      when: function (s) { return s.vt && s.subs >= 10000; },
+      text: '아바타로 아크릴 스탠드와 키링을 만들어 팔자는 연락이 왔다.',
+      choices: [
+        { label: '같이 디자인한다', check: { stat: 'cre', dc: 13 },
+          ok: { text: '선주문이 하루 만에 마감됐다.', fx: { moneySubs: 15, moneyMin: 1200000, subsPct: 0.02 } },
+          fail: { text: '디자인이 늦어져 배송이 밀렸다. 그래도 팔리긴 했다.', fx: { money: 400000, mental: -4 } } },
+        { label: '아직은 이르다', ok: { text: '팬이 더 모이면 하기로 했다.', fx: { mental: 2 } } }] }
   ];
 
   // ── 학창 시절 ── 고1 1학기부터 고3 2학기까지 11번 고른다. 학기 끝엔 내신 시험, 고3 2학기 끝엔 수능.
@@ -796,18 +1030,18 @@
       about: 'CJ ENM의 MCN 사업 브랜드.',
       need: { subs: 1000, talk: 12, cre: 10 }, test: { stat: 'talk', dc: 14, label: '면접' },
       perk: { cut: 0.8, deal: 1.4, dealW: 1.6, tv: 2.5, gear: 1 } },
-    { id: 'leferi', name: '레페리', where: '한국 · 뷰티 MCN', kind: 'mcn', icon: 'brushes',
+    { id: 'leferi', name: '레페리', where: '한국 · 뷰티 MCN', kind: 'mcn', noVt: true, icon: 'brushes',
       about: '뷰티·라이프스타일 크리에이터 중심의 MCN.',
       need: { look: 15, cre: 10 }, test: { stat: 'look', dc: 14, label: '카메라 테스트' },
       perk: { cut: 0.8, cats: { '뷰티': 1.08, '일상': 1.04 }, deal: 1.2, dealW: 1.3 } },
     { id: 'hololive', name: 'hololive production', where: '일본 · VTuber 기획사', kind: 'vtuber', icon: 'headphones',
       about: '커버 주식회사(도쿄)의 VTuber 기획사. 얼굴 대신 아바타로 방송한다.',
       need: { sing: 16, talk: 13, int: 10 }, needNote: '일본어 실력은 지능으로 본다', test: { stat: 'sing', dc: 17, label: '오디션' },
-      perk: { cut: 0.7, debut: 12000, cats: { '음악': 1.08, '게임': 1.04, '뷰티': 0.7, '일상': 0.85 }, dono: 1.3 } },
+      perk: { cut: 0.7, debut: 12000, avatar: 2, cats: { '음악': 1.08, '게임': 1.04 }, dono: 1.3 } },
     { id: 'nijisanji', name: 'NIJISANJI', where: '일본 · VTuber 기획사', kind: 'vtuber', icon: 'tablet',
       about: 'ANYCOLOR 주식회사(도쿄)의 VTuber 기획사. 얼굴 대신 아바타로 방송한다.',
       need: { talk: 16, agi: 12, int: 10 }, needNote: '일본어 실력은 지능으로 본다', test: { stat: 'talk', dc: 17, label: '오디션' },
-      perk: { cut: 0.7, debut: 10000, cats: { '토크': 1.08, '게임': 1.04, '뷰티': 0.7, '일상': 0.85 }, collab: 1.5 } },
+      perk: { cut: 0.7, debut: 10000, avatar: 2, cats: { '토크': 1.08, '게임': 1.04 }, collab: 1.5 } },
     { id: 'ytkr', name: '유튜브 코리아', where: '한국 · 구글코리아', kind: 'job', icon: 'laptop',
       about: '구글코리아 안의 유튜브 팀. 대학을 마치고 들어가 크리에이터 파트너 업무를 한다. 방송은 퇴근 후에.',
       need: { suneung: 2, int: 16 }, test: { stat: 'int', dc: 15, label: '직무 면접' },
@@ -840,6 +1074,7 @@
     STATS: STATS, CONTENT: CONTENT, CATS: CATS, GEAR: GEAR, GEAR_BONUS: GEAR_BONUS, ROOM_BONUS: ROOM_BONUS, ROOM_REST: ROOM_REST,
     STAFF_COST: STAFF_COST, STAFF_Q: STAFF_Q, SKILLS: SKILLS, MANAGERS: MANAGERS, PINS: PINS, TRAITS: TRAITS, CHARS: CHARS, NPCS: NPCS, MILESTONES: MILESTONES, ENDINGS: ENDINGS, EPITHETS: EPITHETS,
     FILL: FILL, TITLES: TITLES, THUMB: THUMB, NICKS: NICKS, COMMENTS: COMMENTS, EVENTS: EVENTS, FORCED: FORCED,
-    TERMS: TERMS, SCHOOL_ACTS: SCHOOL_ACTS, SCHOOL_EVENTS: SCHOOL_EVENTS, COMPANIES: COMPANIES
+    TERMS: TERMS, SCHOOL_ACTS: SCHOOL_ACTS, SCHOOL_EVENTS: SCHOOL_EVENTS, COMPANIES: COMPANIES,
+    PLATFORMS: PLATFORMS, AVATARS: AVATARS
   };
 })(typeof window !== 'undefined' ? window : globalThis);

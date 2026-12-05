@@ -8,10 +8,10 @@
 
   // 캐릭터별 그림 정보: 카드 배경색, 얼굴 위치(그림 대비 비율), 세로/가로 비
   const LOOK = {
-    hana: { c: '#ffc9d6', face: [0.37, 0.18], z: 2.2, ar: 1.439, mgr: '매니저님 생겼다! 이제 진짜 유튜버 같아!', reg: (n) => '이제 ' + T.jo(n, '은') + ' 우리 채널 간판이야!', up: ['와, 댓글 너무 많아! 하나씩 다 읽을게!', '오늘 진짜 행복하다. 고마워!'], down: ['괜찮아... 내일은 더 재밌게 해 볼게.', '조금 속상하지만, 다시 해 보자.'] },
-    rin: { c: '#cfc8dc', face: [0.51, 0.22], z: 1.8, ar: 1.871, mgr: '...매니저라. 나쁘지 않네.', reg: (n) => '...' + n + ', 이제 우리 채널 간판이네.', up: ['봤지? 이게 실력이야.', '흠. 나쁘지 않네.'], down: ['...오늘은 손이 안 풀렸어.', '다음 판엔 안 져.'] },
-    yuna: { c: '#c4dcf2', face: [0.57, 0.155], z: 2.2, ar: 1.459, mgr: '일정을 맡길 사람이 생겼네요. 효율이 오르겠어요.', reg: (n) => '이제 ' + T.jo(n, '이') + ' 우리 채널 대표 코너예요.', up: ['자료 조사한 보람이 있네요.', '설명이 잘 전달됐나 봐요.'], down: ['원인을 분석해 볼게요. 다음엔 다를 거예요.', '제가 놓친 게 있었네요.'] },
-    sora: { c: '#ffd9a8', face: [0.53, 0.135], z: 2.2, ar: 1.394, mgr: '매니저 생겼다!! 오늘은 회식이다!', reg: (n) => n + ' 정규 편성!! 앞으로도 쭉 간다!', up: ['대박!! 오늘 치킨 시켜도 돼?!', '이 기세로 하나 더 찍자!'], down: ['배고파서 그래... 밥 먹고 다시 간다!', '으아, 다음엔 진짜 터뜨린다!'] }
+    hana: { c: '#ffc9d6', face: [0.37, 0.18], z: 2.2, ar: 1.439, vt: '어때, 나랑 똑 닮았지? 오늘부터 버튜버 하나!', mgr: '매니저님 생겼다! 이제 진짜 유튜버 같아!', reg: (n) => '이제 ' + T.jo(n, '은') + ' 우리 채널 간판이야!', up: ['와, 댓글 너무 많아! 하나씩 다 읽을게!', '오늘 진짜 행복하다. 고마워!'], down: ['괜찮아... 내일은 더 재밌게 해 볼게.', '조금 속상하지만, 다시 해 보자.'] },
+    rin: { c: '#cfc8dc', face: [0.51, 0.22], z: 1.8, ar: 1.871, vt: '...아바타라. 생각보다 편하네.', mgr: '...매니저라. 나쁘지 않네.', reg: (n) => '...' + n + ', 이제 우리 채널 간판이네.', up: ['봤지? 이게 실력이야.', '흠. 나쁘지 않네.'], down: ['...오늘은 손이 안 풀렸어.', '다음 판엔 안 져.'] },
+    yuna: { c: '#c4dcf2', face: [0.57, 0.155], z: 2.2, ar: 1.459, vt: '얼굴 대신 아바타라니, 흥미로운 실험이네요.', mgr: '일정을 맡길 사람이 생겼네요. 효율이 오르겠어요.', reg: (n) => '이제 ' + T.jo(n, '이') + ' 우리 채널 대표 코너예요.', up: ['자료 조사한 보람이 있네요.', '설명이 잘 전달됐나 봐요.'], down: ['원인을 분석해 볼게요. 다음엔 다를 거예요.', '제가 놓친 게 있었네요.'] },
+    sora: { c: '#ffd9a8', face: [0.53, 0.135], z: 2.2, ar: 1.394, vt: '와, 아바타도 배고파 보여! 데뷔 방송 가자!', mgr: '매니저 생겼다!! 오늘은 회식이다!', reg: (n) => n + ' 정규 편성!! 앞으로도 쭉 간다!', up: ['대박!! 오늘 치킨 시켜도 돼?!', '이 기세로 하나 더 찍자!'], down: ['배고파서 그래... 밥 먹고 다시 간다!', '으아, 다음엔 진짜 터뜨린다!'] }
   };
   const CAT_COLOR = { '토크': '#f5a524', '게임': '#12b5a6', '먹방': '#ff7a59', '일상': '#ff8fb1', '쇼츠': '#ff3355', '예능': '#ffd23f', '지식': '#3f7cff', '요리': '#8ac926', '음악': '#9b5cf6', '스포츠': '#00a6e0', '뷰티': '#d23fc0', '기획': '#3a3542' };
 
@@ -39,6 +39,10 @@
     return sg + '₩' + (Math.floor(a / 1e7) / 10).toLocaleString('ko-KR') + '억';
   }
   const icon = (n) => 'img/items/' + n + '.svg';
+  const pplImg = (n) => 'img/people/' + n + '.webp';
+  // 그림을 못 불러오면 마이크 아이콘으로
+  const pplErr = (m) => ' data-fb="' + icon(m.icon || 'mic') + '"';
+  const AV_ICON = ['', 'palette', 'tablet', 'discs'];   // 아바타 등급별 아이콘
   const charImg = (id) => 'img/chars/' + id + '.webp';
   const roomImg = (t) => 'img/bg/room' + t + '.webp';
   const charOf = (id) => D.CHARS.find((c) => c.id === id) || D.CHARS[0];
@@ -116,7 +120,7 @@
     }
     const left = C.pool.total - spent(), tr = T.traitOf(C.trait), mod = tr.mod || {};
     const ps = previewState();
-    const reco = D.CONTENT.filter((c) => !T.lacks(ps, c).length)
+    const reco = D.CONTENT.filter((c) => T.visible(ps, c) && !T.gate(ps, c) && !T.lacks(ps, c).length)
       .map((c) => ({ c: c, v: T.quality(ps, c) * c.appeal })).sort((a, b) => b.v - a.v).slice(0, 3)
       .map((o) => esc(o.c.name)).join(' · ');
     el.innerHTML = '<h1 class="ch">열일곱, 타고난 것</h1><p class="cs">기본 ' + T.TUNE.statBase + '에 주사위 포인트를 나눠 준다. 지금은 한 스탯 ' + T.TUNE.startCap + '까지. 나머지는 고등학교 3년 동안 키운다.</p>' +
@@ -166,7 +170,9 @@
     de.textContent = h.length > 1 ? '어제 ' + (dd >= 0 ? '▲' : '▼') + kn(Math.abs(dd)) : '';
     de.className = 'delta ' + (dd > 0 ? 'p' : dd < 0 ? 'm' : '');
     $('money').textContent = won(S.money);
-    $('buffs').innerHTML = S.buffs.map((b) => '<span class="buff' + (b.mult < 1 ? ' bad' : '') + '">' + esc(b.label) + ' ×' + b.mult + ' · ' + b.uses + '편</span>').join('') +
+    const P = T.platOf(S), pt = T.ptnOf(S), A = T.avatarOf(S);
+    $('buffs').innerHTML = '<button class="buff pl" data-act="plats" style="--pc:' + P.color + '" aria-label="생방송 플랫폼: ' + esc(P.name) + '">' + esc(P.short) + (pt ? ' · ' + esc(pt.name) : '') + '</button>' +
+      (A ? '<span class="buff vt">버튜버 · ' + esc(A.short) + '</span>' : '') + S.buffs.map((b) => '<span class="buff' + (b.mult < 1 ? ' bad' : '') + '">' + esc(b.label) + ' ×' + b.mult + ' · ' + b.uses + '편</span>').join('') +
       (S.flags.crew ? '<span class="buff">크루 떡상즈 ×' + T.TUNE.crewMult + '</span>' : '') +
       (S.corp ? '<span class="buff corp">' + esc(T.corpOf(S).name) + '</span>' : '') +
       (S.mgr ? '<span class="buff mg">매니저 ' + esc(T.mgrOf(S).name) + '</span>' : '') +
@@ -177,6 +183,8 @@
     const need = T.need(S.level); setBar('g-xp', S.exp / need); $('t-lv').textContent = 'Lv.' + S.level; $('t-xp').textContent = S.exp + '/' + need;
     $('pts').hidden = !S.points; $('pts').textContent = S.points;
     $('shopn').hidden = !newMgr();
+    $('charbox').classList.toggle('vt', !!A); $('vtf').hidden = !A; $('vtf-t').hidden = !A;
+    if (A) $('vtf-t').textContent = A.short.toUpperCase();
     const room = roomImg(S.gear.room);
     if ($('room').getAttribute('src') !== room) { $('room').src = room; $('backdrop').style.backgroundImage = 'url(' + room + ')'; }
     document.querySelector('[data-act=outing]').disabled = S.money < 30000;
@@ -211,6 +219,8 @@
     if (S.energy < T.maxEnergy(S) * 0.25) lines.push('피곤해... 오늘은 좀 쉬고 싶어.');
     if (S.mental < 30) lines.push('댓글 보기가 좀 무섭다...');
     lines.push('요즘 #' + S.trend + ' 쪽이 잘 된대.');
+    if (S.vt) lines.push('아바타 표정 연습 중이야. 어때?');
+    if (S.plat !== 'yt') lines.push(T.platOf(S).short + ' 시청자들 분위기 좋더라.');
     if (S.mood === 'up') lines.push(pick(L.up)); if (S.mood === 'down') lines.push(pick(L.down));
     say(pick(lines));
     const ch = $('char'); ch.style.animation = 'none'; void ch.offsetWidth; ch.style.animation = RM ? '' : 'hop .45s ease-out';
@@ -233,10 +243,13 @@
     const H = $('sheet-h'), M = $('sheet-meta'), B = $('sheet-b');
     if (sheetKind === 'make') {
       H.textContent = '오늘 뭐 찍지?'; M.textContent = '컨디션 ' + S.energy + '/' + T.maxEnergy(S);
-      const rows = D.CONTENT.map((c) => ({ c: c, k: T.canMake(S, c) })).sort((a, b) => (a.k.locked ? 1 : 0) - (b.k.locked ? 1 : 0));
-      B.innerHTML = rows.map((o) => {
-        const c = o.c, k = o.k, fat = T.fatigue(S, c), st = Object.keys(c.w).sort((a, b) => c.w[b] - c.w[a]).map((x) => statOf(x).name).join('·');
-        const reg = T.isRegular(S, c.id), toReg = T.toRegular(S, c.id);
+      const P = T.platOf(S), ramp = T.platRamp(S), pt = T.ptnOf(S), pc = platCatsText(P);
+      const pbar = '<div class="platbar" style="--pc:' + P.color + '"><span class="pdot">' + esc(P.short.charAt(0)) + '</span><span class="pbt"><b>라이브는 ' + esc(P.name) + '</b><small>' +
+        (ramp < 1 ? '옮긴 지 얼마 안 됐다 · 다음 라이브 시청자 ×' + ramp : [pt ? pt.name : '', pc].filter(Boolean).join(' · ') || '라이브 다시보기가 채널에 바로 남는다') + '</small></span><button class="btn" data-act="plats">바꾸기</button></div>';
+      const rows = D.CONTENT.filter((c) => T.visible(S, c)).map((c) => ({ c: c, k: T.canMake(S, c) })).sort((a, b) => (a.k.locked ? 1 : 0) - (b.k.locked ? 1 : 0));
+      B.innerHTML = pbar + rows.map((o) => {
+        const c = o.c, k = o.k, fat = T.fatigue(S, c), st = Object.keys(c.w).sort((a, b) => c.w[b] - c.w[a]).map((x) => x === 'look' && S.vt ? '아바타' : statOf(x).name).join('·');
+        const reg = T.isRegular(S, c.id), toReg = T.toRegular(S, c.id), pm = T.platCat(S, c);
         let d = (k.locked ? '' : stars(T.stars(S, c))) + '<span>' + st + '</span>';
         if (c.price) d += '<span class="need">제작비 ' + wonS(c.price) + '</span>';
         if (fat < 1) d += '<span class="tag fat">식상함 −' + Math.round((1 - fat) * 100) + '%</span>';
@@ -244,14 +257,16 @@
         if (!k.ok) d += '<span class="lock">' + esc(k.why) + '</span>';
         return '<button class="crow" data-act="make" data-arg="' + c.id + '"' + (k.ok ? '' : ' disabled') + '><img class="ci" src="' + icon(c.icon) + '" alt=""><span class="cn">' + esc(c.name) +
           '<span class="tag">' + c.cat + '</span>' + (reg ? '<span class="tag reg">정규</span>' : '') + (c.live ? '<span class="tag live">라이브</span>' : '') + (S.trend === c.cat ? '<span class="tag tr">유행</span>' : '') +
+          (c.plat ? '<span class="tag pl" style="--pc:' + T.PLAT_BY[c.plat].color + '">' + esc(T.PLAT_BY[c.plat].short) + ' 전용</span>' : pm !== 1 ? '<span class="tag ' + (pm > 1 ? 'pu' : 'pd') + '">' + esc(P.short) + (pm > 1 ? ' ↑' : ' ↓') + '</span>' : '') +
+          (c.vt ? '<span class="tag vt">버튜버</span>' : '') +
           '</span><span class="cost">−' + T.costOf(S, c) + '<small>컨디션</small></span><span class="cd">' + d + '</span></button>';
       }).join('');
     } else if (sheetKind === 'stats') {
       H.textContent = esc(S.name) + '의 능력치'; M.textContent = 'Lv.' + S.level;
-      const tr = T.traitOf(S.trait), nxt = D.CONTENT.filter((c) => T.lacks(S, c).length).slice(0, 3);
+      const tr = T.traitOf(S.trait), nxt = D.CONTENT.filter((c) => T.visible(S, c) && !T.gate(S, c) && T.lacks(S, c).length).slice(0, 3);
       B.innerHTML = '<div class="lv"><span class="num">Lv.' + S.level + '</span><div class="bar xp"><i style="width:' + Math.min(100, S.exp / T.need(S.level) * 100) + '%"></i></div><span>' + S.exp + '/' + T.need(S.level) + '</span></div>' +
         '<div id="alloc-zone">' + allocZone() + '</div>' +
-        '<div class="box"><h3>특성 · ' + esc(tr.name) + '</h3><p>' + esc(tr.desc) + '</p></div>' + corpBox() + matesBox() +
+        '<div class="box"><h3>특성 · ' + esc(tr.name) + '</h3><p>' + esc(tr.desc) + '</p></div>' + styleBox() + corpBox() + matesBox() +
         (nxt.length ? '<div class="box"><h3>아직 잠긴 콘텐츠</h3><p>' + nxt.map((c) => esc(c.name) + ' — ' + esc(T.lacks(S, c).join(', '))).join('<br>') + '</p></div>' : '');
     } else if (sheetKind === 'shop') {
       H.textContent = '상점'; M.textContent = won(S.money);
@@ -260,6 +275,7 @@
         const btn = nx ? '<button class="btn red" data-act="buy" data-arg="' + slot + '"' + (S.money >= nx.price ? '' : ' disabled') + '>' + wonS(nx.price) + '</button>' : '<button class="btn" disabled>최고 등급</button>';
         return '<div class="grow"><img src="' + icon(g.icon) + '" alt=""><span class="gn">' + g.name + ' · ' + esc(now.name) + '</span>' + btn + '<span class="gt">' + (nx ? '다음: ' + esc(nx.name) + ' — ' + gearEffect(slot, lv + 1) : '더 좋은 건 없다.') + '</span></div>';
       }).join('') + '<p class="cs" style="margin:4px 2px 0">장비는 하루를 쓰지 않는다. 작업실을 넓히면 방 배경도 바뀐다.</p>' +
+        '<h3 class="shh" id="vt-h">버튜버</h3>' + vtShop() +
         '<h3 class="shh" id="mgr-h">매니저</h3>' + mgrBox();
     } else if (sheetKind === 'log') {
       H.textContent = '채널 기록'; M.textContent = '영상 ' + S.videos + '편';
@@ -269,10 +285,10 @@
       chart($('logfig'), S.hist.concat([S.subs]));
     } else if (sheetKind === 'menu') {
       H.textContent = '메뉴'; M.textContent = '';
-      B.innerHTML = '<div class="box"><h3>규칙 한눈에</h3><p>하루에 하나: 방송하기, 휴식, 외출, 알바. 상점과 스탯 찍기는 하루를 쓰지 않는다.<br>콘텐츠마다 쓰는 스탯이 다르고, 별이 많을수록 잘 뽑힌다. 외모는 썸네일 클릭률과 얼굴이 나오는 콘텐츠, 노래는 노래 커버·노래 방송에 들어간다.<br>고등학교 3년을 보내고 나서 어디에 속할지 정했다. 소속에 따라 품질·협찬·월급 같은 혜택과 수익 배분이 다르다.<br>이번 주 유행 분야는 조회수가 크게 뛴다. 7일마다 바뀐다.<br>같은 콘텐츠만 하면 시청자가 질린다. 단, 채널 영상의 30% 이상(6편 이상)을 차지하면 정규 콘텐츠가 되어 질리지 않는다. 고정 시청자 덕에 떡락은 덜하지만, 새로울 게 없어서 떡상과 새 구독은 조금 줄어든다.<br>상점에서 매니저를 고용하면 댓글 관리, 떡락 방지 같은 능력이 붙는다. 한 명만 둘 수 있고, 매일 일당이 나간다.<br>다른 스트리머와 합방하면 사이가 깊어진다. 친구가 되면 깜짝 게스트로 오고, 크루 제안도 온다.<br>사건 선택지는 d20 + 스탯÷2가 목표 이상이면 성공. 20은 대성공, 1은 대실패.<br>구독자 1,000명부터 광고 수익이 들어온다. 멘탈이 0이 되면 강제로 쉰다.</p></div>' +
+      B.innerHTML = '<div class="box"><h3>규칙 한눈에</h3><p>하루에 하나: 방송하기, 휴식, 외출, 알바. 상점과 스탯 찍기는 하루를 쓰지 않는다.<br>콘텐츠마다 쓰는 스탯이 다르고, 별이 많을수록 잘 뽑힌다. 외모는 썸네일 클릭률과 얼굴이 나오는 콘텐츠, 노래는 노래 커버·노래 방송에 들어간다.<br>고등학교 3년을 보내고 나서 어디에 속할지 정했다. 소속에 따라 품질·협찬·월급 같은 혜택과 수익 배분이 다르다.<br>이번 주 유행 분야는 조회수가 크게 뛴다. 7일마다 바뀐다.<br>같은 콘텐츠만 하면 시청자가 질린다. 단, 채널 영상의 30% 이상(6편 이상)을 차지하면 정규 콘텐츠가 되어 질리지 않는다. 고정 시청자 덕에 떡락은 덜하지만, 새로울 게 없어서 떡상과 새 구독은 조금 줄어든다.<br>상점에서 매니저를 고용하면 댓글 관리, 떡락 방지 같은 능력이 붙는다. 한 명만 둘 수 있고, 매일 일당이 나간다.<br>라이브는 유튜브·치지직·트위치·숲 중 한 곳에서 켠다. 플랫폼마다 잘 되는 분야, 떡상·떡락 확률, 후원이 다르고, 옮기면 처음 세 번은 시청자가 덜 온다. 영상은 늘 유튜브 채널에 올라간다.<br>상점에서 아바타를 사면 버튜버가 된다. 버튜버는 외모 대신 아바타 값을 쓰고 라이브 후원이 오른다. 대신 얼굴 보던 구독자 일부가 떠나고, 뷰티는 못 한다.<br>다른 스트리머와 합방하면 사이가 깊어진다. 친구가 되면 깜짝 게스트로 오고, 크루 제안도 온다. 스탯 화면의 방송인 목록에서 프로필을 볼 수 있다.<br>사건 선택지는 d20 + 스탯÷2가 목표 이상이면 성공. 20은 대성공, 1은 대실패.<br>구독자 1,000명부터 광고 수익이 들어온다. 멘탈이 0이 되면 강제로 쉰다.</p></div>' +
         '<button class="btn wide" data-act="totitle">저장하고 타이틀로</button>' +
         '<button class="btn wide" data-act="wipe" id="wipe">이 채널 지우고 새로 시작</button>' +
-        '<div class="box"><h3>만든 재료</h3><p>배경·캐릭터 그림: AI Horde 커뮤니티 GPU에서 Nova Anime XL로 생성<br>소품 아이콘: Kenney Generic Items (CC0)<br>글꼴: Black Han Sans, IBM Plex Sans KR (OFL)</p></div>';
+        '<div class="box"><h3>만든 재료</h3><p>배경·캐릭터·방송인 그림: AI Horde 커뮤니티 GPU에서 Nova Anime XL로 생성. 방송인은 모두 가상의 인물<br>플랫폼·회사 이름은 실제 이름을 빌렸고, 수치와 대우는 게임 속 설정<br>소품 아이콘: Kenney Generic Items (CC0)<br>글꼴: Black Han Sans, IBM Plex Sans KR (OFL)</p></div>';
     }
   }
   // 매니저: 지금 매니저 + 후보들
@@ -336,12 +352,153 @@
 
   // 인맥: 만나 본 스트리머와 사이
   function matesBox() {
-    const mt = T.mates(S);
-    if (!mt.length) return '<div class="box"><h3>인맥</h3><p>아직 합방해 본 사람이 없다. 합방 제안이 오면 받아 보자.</p></div>';
-    return '<div class="box"><h3>인맥</h3><div class="mates">' + mt.map((m) => '<div class="mate"><span class="mava" style="--c:' + (m.char ? LOOK[m.char].c : 'var(--paper2)') + '">' +
-      (m.char ? faceImg(m.char, 32) : '<img class="mi" src="' + icon(m.icon) + '" alt="">') + '</span><span class="mn"><b>' + esc(m.name) + '</b><small>' + esc(m.channel) + (m.duo ? ' · 합방 ' + m.duo + '번' : '') + '</small></span>' +
-      '<span class="rl' + (m.rel >= 2 ? ' p' : m.rel < 0 ? ' m' : '') + '">' + esc(m.label) + '</span></div>').join('') + '</div>' +
-      (S.flags.crew ? '<p style="margin-top:8px">크루 「떡상즈」 소속 · 모든 영상 조회수 ×' + T.TUNE.crewMult + '</p>' : '') + '</div>';
+    const mt = T.mates(S), all = D.NPCS.filter((n) => n.char !== S.char).length;
+    const ros = '<button class="btn wide rosb" data-act="people"><img src="' + icon('idcard') + '" alt="">방송인 목록 · ' + all + '명</button>';
+    if (!mt.length) return '<div class="box"><h3>인맥</h3><p>아직 합방해 본 사람이 없다. 합방 제안이 오면 받아 보자.</p>' + ros + '</div>';
+    return '<div class="box"><h3>인맥</h3><div class="mates">' + mt.map((m) => '<button class="mate" data-act="prof" data-arg="' + m.id + '"><span class="mava" style="--c:' + npcBg(m) + '">' + npcFace(m, 32) +
+      '</span><span class="mn"><b>' + esc(m.name) + '</b><small>' + esc(m.channel) + ' · ' + esc(m.platName) + (m.duo ? ' · 합방 ' + m.duo + '번' : '') + '</small></span>' +
+      '<span class="rl' + (m.rel >= 2 ? ' p' : m.rel < 0 ? ' m' : '') + '">' + esc(m.label) + '</span></button>').join('') + '</div>' +
+      (S.flags.crew ? '<p style="margin-top:8px">크루 「떡상즈」 소속 · 모든 영상 조회수 ×' + T.TUNE.crewMult + '</p>' : '') + ros + '</div>';
+  }
+  // ── 방송인 프로필 ──
+  const npcBg = (m) => m.char ? LOOK[m.char].c : 'var(--paper2)';
+  // 동그란 얼굴: 주인공 캐릭터면 그 그림, 아니면 초상화, 둘 다 없으면 아이콘
+  function npcFace(m, box) {
+    if (m.char) return faceImg(m.char, box);
+    if (m.img) return '<img class="pimg" src="' + pplImg(m.img) + '" alt=""' + pplErr(m) + '>';
+    return '<img class="mi" src="' + icon(m.icon || 'mic') + '" alt="">';
+  }
+  const platTag = (id) => { const p = T.PLAT_BY[id]; return '<span class="tag pl" style="--pc:' + p.color + '">' + esc(p.short) + '</span>'; };
+  function rosterHTML() {
+    const list = T.roster(S);
+    return mdl(band('mid', 'idcard', '방송인 목록', '아는 사람 ' + list.filter((m) => m.met).length + '/' + list.length + ' · 누르면 프로필') +
+      '<div class="mb"><div class="ros">' + list.map((m) => '<button class="rrow' + (m.met ? '' : ' unmet') + '" data-act="mok" data-arg="' + m.id + '"><span class="mava" style="--c:' + npcBg(m) + '">' + npcFace(m, 32) + '</span>' +
+        '<span class="mn"><b>' + esc(m.name) + (m.vt ? ' <span class="tag vt">버튜버</span>' : '') + '</b><small>' + esc(m.channel) + ' · ' + esc(m.cat) + '</small></span>' +
+        '<span class="rr">' + platTag(m.plat) + '<span class="rl' + (m.rel >= 2 ? ' p' : m.rel < 0 ? ' m' : '') + '">' + esc(m.label) + '</span></span></button>').join('') + '</div>' +
+      '<p class="disc">방송인은 모두 가상의 인물이다. 같은 플랫폼에서 방송하는 사람, 내가 버튜버면 버튜버끼리 더 자주 엮인다.</p></div>',
+      '<button class="btn ink wide" data-act="mok" data-arg="">닫기</button>');
+  }
+  function profileHTML(id, back) {
+    const m = T.roster(S).find((x) => x.id === id);
+    if (!m) return null;
+    const P = T.PLAT_BY[m.plat], pr = m.prof || {}, st = statOf(m.stat);
+    const face = m.char ? '<span class="pfa" style="--c:' + npcBg(m) + '">' + faceImg(m.char, 112) + '</span>'
+      : m.img ? '<span class="pfa"><img src="' + pplImg(m.img) + '" alt="' + esc(m.name) + '"' + pplErr(m) + '></span>' : '<span class="pfa"><img class="mi" src="' + icon(m.icon || 'mic') + '" alt=""></span>';
+    return mdl('<div class="pfh" style="--pc:' + P.color + '">' + face + '<div class="pft"><p class="who">' + esc(pr.tag || '') + '</p><h2>' + esc(m.name) + '</h2><p class="pch">「' + esc(m.channel) + '」</p>' +
+      '<p class="pk"><span class="pl2">' + esc(P.name) + '</span>' + (m.vt ? '<span class="vt2">버튜버</span>' : '') + '<span class="pn0">' + esc(m.cat) + '</span>' + (m.big ? '<span class="pn0">대형</span>' : '') + '</p></div></div>' +
+      '<div class="mb">' + (pr.line ? '<p class="pline">“' + esc(pr.line) + '”</p>' : '') +
+      '<div class="kpis k3"><div class="kpi"><small>' + esc(P.unit) + '</small><b>' + kn(m.subs) + '</b></div><div class="kpi"><small>사이</small><b>' + esc(m.label) + '</b></div><div class="kpi"><small>합방</small><b>' + m.duo + '번</b></div></div>' +
+      (pr.bio ? '<p>' + esc(pr.bio) + '</p>' : '') +
+      '<dl class="pdl">' + (pr.like ? '<dt>좋아하는 것</dt><dd>' + esc(pr.like) + '</dd>' : '') +
+      (m.big ? '<dt>합방</dt><dd>먼저 연락이 와야 할 수 있다</dd>' : '<dt>합방하면</dt><dd>' + esc(st.name) + ' 판정' + (m.face ? ' · 얼굴이 나오는 합방' : '') + '</dd>') + '</dl>' +
+      (m.noCollab ? '<p class="who">얼굴이 나와야 하는 합방이라 버튜버인 나와는 합방하지 않는다.</p>' : '') + '</div>',
+      '<button class="btn ink wide" data-act="mok" data-arg="">' + (back ? '목록으로' : '닫기') + '</button>');
+  }
+  // first가 있으면 그 사람 프로필만 보고 닫는다. 없으면 목록 → 프로필 → 목록 …
+  async function showPeople(first) {
+    if (busy || !S) return;
+    busy = true;
+    try {
+      let id = first || null;
+      for (;;) {
+        if (id) { const h = profileHTML(id, !first); if (h) { openModal(h); await waitModal(); closeModal(); } if (first) break; }
+        openModal(rosterHTML());
+        id = await waitModal(); closeModal();
+        if (!id) break;
+      }
+    } finally { busy = false; }
+  }
+
+  // ── 생방송 플랫폼 ──
+  // 분야 보정 한 줄: 게임 +15% · 토크 +5%
+  function platCatsText(p) {
+    return Object.keys(p.cats || {}).sort((a, b) => p.cats[b] - p.cats[a]).map((k) => { const v = Math.round((p.cats[k] - 1) * 100); return k + ' ' + (v >= 0 ? '+' : '−') + Math.abs(v) + '%'; }).join(' · ');
+  }
+  // 플랫폼 숫자: 좋으면 초록, 나쁘면 파랑, 보통이면 회색
+  function platStats(p) {
+    const out = [], add = (good, t) => out.push('<span class="' + (good == null ? 'pn0' : good ? 'pg' : 'pm') + '">' + esc(t) + '</span>');
+    add(p.viral ? p.viral > 0 : null, '떡상 확률 ' + (p.viral ? (p.viral > 0 ? '+' : '−') + Math.round(Math.abs(p.viral) * 1000) / 10 + '%p' : '보통'));
+    add(p.flop !== 1 ? p.flop < 1 : null, '떡락 확률 ' + (p.flop !== 1 ? '×' + p.flop : '보통'));
+    add(p.dono !== 1 ? p.dono > 1 : null, p.cur + ' ' + (p.dono !== 1 ? '×' + p.dono : '보통'));
+    add(p.conv !== 1 ? p.conv > 1 : null, '구독 전환 ' + (p.conv !== 1 ? '×' + p.conv : '보통'));
+    Object.keys(p.cats || {}).sort((a, b) => p.cats[b] - p.cats[a]).forEach((k) => { const v = Math.round((p.cats[k] - 1) * 100); add(v > 0, k + ' ' + (v >= 0 ? '+' : '−') + Math.abs(v) + '%'); });
+    return out.join('');
+  }
+  async function showPlats() {
+    if (busy || !S) return;
+    busy = true;
+    try {
+      const cur = S.plat;
+      const cards = D.PLATFORMS.map((p) => {
+        const here = p.id === cur, ex = D.CONTENT.filter((c) => c.plat === p.id), on = S.ptn && S.ptn[p.id];
+        const right = here ? '<span class="cst ok">지금 여기</span>' : '<button class="btn ink" data-act="mok" data-arg="' + p.id + '">옮기기</button>';
+        return '<div class="corp platc' + (here ? ' here' : '') + '" style="--pc:' + p.color + '"><span class="pdot">' + esc(p.short.charAt(0)) + '</span><div class="cn2"><b>' + esc(p.name) + '</b><small>' + esc(p.unit) + ' · 후원은 ' + esc(p.cur) + (S.platLive[p.id] ? ' · 라이브 ' + S.platLive[p.id] + '번' : '') + '</small></div>' + right +
+          '<p class="ab">' + esc(p.about) + '</p><p class="pk">' + platStats(p) + '</p>' +
+          (ex.length ? '<p class="tst">전용 방송: ' + ex.map((c) => esc(c.name)).join(' · ') + '</p>' : '') +
+          (p.partner ? '<p class="tst' + (on ? ' pt' : '') + '">' + (on ? '✓ ' : '') + esc(p.partner.name) + ' — ' + esc(T.ptnText(p)) + (on ? '' : ' · 여기서 꾸준히 방송하면 제안이 온다') + '</p>' : '') + '</div>';
+      }).join('');
+      openModal(mdl(band('mid', 'monitor-wide', '생방송 플랫폼', '지금 ' + T.platOf(S).name) +
+        '<div class="mb goals"><p>영상은 늘 유튜브 채널에 올라가고, 라이브만 어디서 켤지 고른다. 플랫폼마다 잘 되는 분야와 떡상·떡락 확률, 후원이 다르다. 옮기면 처음 라이브 세 번은 시청자가 덜 온다(×' + T.TUNE.platRamp.join(' → ×') + ').</p>' + cards +
+        '<p class="disc">플랫폼 이름은 실제 서비스 이름을 빌렸지만, 수치와 성격은 전부 게임 속 설정이다. 해당 회사와는 아무 관계가 없다.</p></div>',
+        '<button class="btn ink wide" data-act="mok" data-arg="">닫기</button>'));
+      const ans = await waitModal(); closeModal();
+      if (!ans || ans === cur) return;
+      const r = T.switchPlat(S, ans);
+      if (r.error) { toast(r.error); return; }
+      save(); render(); renderSheet();
+      toast('이제 라이브는 ' + r.plat.name + '에서 켠다');
+      say('오늘부터 ' + r.plat.short + '에서 방송한다! 새 시청자들한테 인사부터 해야지.');
+    } finally { busy = false; }
+  }
+
+  // ── 버튜버 ──
+  function styleBox() {
+    const P = T.platOf(S), A = T.avatarOf(S), pt = T.ptnOf(S);
+    return '<div class="box"><h3>방송 방식</h3><p>' + (A ? '버튜버 · ' + esc(A.name) + ' (아바타 값 ' + A.look + '). 외모 스탯 대신 아바타 값이 들어간다.' : '얼굴 방송. 외모가 썸네일 클릭률과 얼굴이 나오는 콘텐츠에 들어간다.') +
+      '<br>라이브는 ' + esc(P.name) + (pt ? ' · ' + esc(pt.name) : '') + ' · 상점과 방송하기 화면에서 바꿀 수 있다.</p></div>';
+  }
+  const vtUnlock = (lo, hi) => D.CONTENT.filter((c) => (c.vt && c.vt > lo && c.vt <= hi) || (c.vtNeed && c.vtNeed > lo && c.vtNeed <= hi));
+  function vtShop() {
+    const A = T.avatarOf(S);
+    if (!A) {
+      const loss = T.vtLoss(S), lost = Math.round(S.subs * loss);
+      return D.AVATARS.slice(1).map((av) => {
+        const k = T.canVt(S, av.tier);
+        return '<div class="grow"><img src="' + icon(AV_ICON[av.tier]) + '" alt=""><span class="gn">' + esc(av.name) + '</span><button class="btn red" data-act="vt" data-arg="' + av.tier + '"' + (k.ok ? '' : ' disabled') + '>' + wonS(av.price) + '</button>' +
+          '<span class="gt">' + esc(av.desc) + ' 아바타 값 ' + av.look + '</span></div>';
+      }).join('') + '<p class="cs" style="margin:4px 2px 0">버튜버가 되면 외모 대신 아바타 값을 쓰고, 외모는 더 찍지 않아도 된다. 라이브 후원 ×' + T.TUNE.vtDono + ', ASMR 같은 버튜버 전용 방송이 열린다. 대신 뷰티는 못 하고 댄스는 3D부터, 일상 콘텐츠 품질 ×' + T.TUNE.vtDaily + '. 얼굴 보던 구독자 ' + pct(loss) + (lost ? '(지금 ' + kn(lost) + '명)' : '') + '가 떠난다.</p>';
+    }
+    const nx = D.AVATARS[A.tier + 1];
+    let h = '<div class="mgrnow vtnow"><img src="' + icon(AV_ICON[A.tier]) + '" alt=""><span class="mn2"><b>' + esc(A.name) + '</b><small>' + (S.vt.agency && T.CORP_BY[S.vt.agency] ? esc(T.CORP_BY[S.vt.agency].name) + ' 지원 · ' : '') + '아바타 값 ' + A.look + ' · 라이브 후원 ×' + T.TUNE.vtDono + '</small></span></div>';
+    if (nx) {
+      const k = T.canVt(S, nx.tier), un = vtUnlock(A.tier, nx.tier);
+      h += '<div class="grow"><img src="' + icon(AV_ICON[nx.tier]) + '" alt=""><span class="gn">' + esc(T.jo(nx.name, '으로')) + ' 바꾸기</span><button class="btn red" data-act="vt" data-arg="' + nx.tier + '"' + (k.ok ? '' : ' disabled') + '>' + wonS(nx.price) + '</button>' +
+        '<span class="gt">' + esc(nx.desc) + ' 아바타 값 ' + A.look + ' → ' + nx.look + (un.length ? ' · 열림: ' + un.map((c) => esc(c.name)).join(', ') : '') + '</span></div>';
+    } else h += '<p class="cs" style="margin:4px 2px 0">가장 좋은 아바타다.</p>';
+    return h;
+  }
+  async function vtFlow(tier) {
+    if (busy || !S) return;
+    const A = D.AVATARS[+tier], k = T.canVt(S, +tier);
+    if (!A) return;
+    if (!k.ok) { toast(k.why); return; }
+    busy = true;
+    try {
+      const first = !S.vt, lost = first ? Math.round(S.subs * T.vtLoss(S)) : 0, un = vtUnlock(first ? 0 : S.vt.tier, A.tier);
+      const lines = [{ label: '아바타 값', v: 1, text: String(A.look) }, { label: '돈', v: -1, text: '-' + won(A.price) }];
+      if (lost) lines.push({ label: '구독자', v: -1, text: '-' + lost.toLocaleString('ko-KR') });
+      openModal(mdl(band('mid', AV_ICON[A.tier], first ? '버튜버 데뷔' : '아바타 바꾸기', A.name) + '<div class="mb"><p>' + esc(A.desc) + '</p>' +
+        (first ? '<p>이제 얼굴 대신 아바타로 방송한다. 외모 스탯은 더 쓰지 않는다. 라이브 후원 ×' + T.TUNE.vtDono + '. 뷰티는 못 하고, 댄스 커버는 3D부터, 일상 콘텐츠 품질 ×' + T.TUNE.vtDaily + '.' + (lost ? ' 얼굴 보던 구독자 일부는 떠난다.' : '') + '</p>' : '') +
+        (un.length ? '<p class="who">열리는 방송: ' + un.map((c) => esc(c.name)).join(' · ') + '</p>' : '') + fxLines(lines) + '</div>',
+        '<div class="two"><button class="btn wide" data-act="mok" data-arg="0">다음에</button><button class="btn red wide" data-act="mok" data-arg="1">' + (first ? '데뷔한다' : '바꾼다') + '</button></div>'));
+      const yes = (await waitModal()) === '1'; closeModal();
+      if (!yes) return;
+      const r = T.vtDebut(S, A.tier);
+      if (r.error) { toast(r.error); return; }
+      save(); render(); renderSheet();
+      toast(first ? T.jo(A.name, '으로') + ' 버튜버 데뷔!' + (r.lost ? ' 구독자 −' + kn(r.lost) : '') : A.name + ' 완성!');
+      say(first ? LOOK[S.char].vt : '움직임이 훨씬 자연스러워졌어!'); setMood('up');
+    } finally { busy = false; }
   }
   // 채널 구성: 어떤 콘텐츠를 얼마나 올렸나, 정규는 무엇인가
   function mixBox() {
@@ -360,9 +517,9 @@
   }
   function allocZone() {
     return '<div class="left"><span>남은 포인트</span><span class="num">' + S.points + '</span></div><div class="alloc">' + D.STATS.map((st) => {
-      const v = S.stats[st.id];
-      return '<div class="srow" style="--sc:' + st.color + '"><span class="sn">' + st.name + '</span><span class="bar" style="--c:' + st.color + '"><i style="width:' + Math.min(100, v / 50 * 100) + '%"></i></span><span class="sv">' + v + '</span>' +
-        '<button class="pm" data-act="plus" data-arg="' + st.id + '" aria-label="' + st.name + ' 올리기"' + (S.points > 0 ? '' : ' disabled') + '>+</button><p>' + esc(st.desc) + '</p></div>';
+      const A = st.id === 'look' ? T.avatarOf(S) : null, v = A ? A.look : S.stats[st.id], nm = A ? '아바타' : st.name;
+      return '<div class="srow' + (A ? ' avr' : '') + '" style="--sc:' + st.color + '"><span class="sn">' + nm + '</span><span class="bar" style="--c:' + st.color + '"><i style="width:' + Math.min(100, v / 50 * 100) + '%"></i></span><span class="sv">' + v + '</span>' +
+        '<button class="pm" data-act="plus" data-arg="' + st.id + '" aria-label="' + nm + ' 올리기"' + (S.points > 0 && !A ? '' : ' disabled') + '>+</button><p>' + esc(A ? A.name + '. 버튜버라 외모 대신 이 값이 들어간다. 외모는 찍지 않아도 되고, 아바타를 바꾸면 오른다.' : st.desc) + '</p></div>';
     }).join('') + '</div>';
   }
   const lvLabel = () => S.points ? S.points + '개는 나중에 찍기' : '다 찍었다';
@@ -418,14 +575,17 @@
   }
   // npc가 있으면 아이콘 자리에 그 사람 얼굴(그림이 있는 캐릭터)이나 그 사람 아이콘
   const band = (tone, ic, title, who, npc) => '<div class="band ' + (tone || '') + '">' +
-    (npc && npc.char ? '<span class="ic face" style="--c:' + LOOK[npc.char].c + '">' + faceImg(npc.char, 52) + '</span>' : '<span class="ic"><img src="' + icon((npc && npc.icon) || ic) + '" alt=""></span>') +
+    (npc && npc.char ? '<span class="ic face" style="--c:' + LOOK[npc.char].c + '">' + faceImg(npc.char, 52) + '</span>'
+      : npc && npc.img ? '<span class="ic face pimg"><img src="' + pplImg(npc.img) + '" alt=""' + pplErr(npc) + '></span>'
+      : '<span class="ic"><img src="' + icon((npc && npc.icon) || ic) + '" alt=""></span>') +
     '<div><h2>' + esc(title) + '</h2>' + (who ? '<div class="who">' + esc(who) + '</div>' : '') + '</div></div>';
 
   async function showUpload(rec) {
-    const c = T.CONTENT_BY[rec.cid];
+    const c = T.CONTENT_BY[rec.cid], P = rec.plat ? T.PLAT_BY[rec.plat] : null;
     const dur = rec.live ? '다시보기 ' + (1 + rec.cost % 3) + ':' + String(10 + rec.views % 50).padStart(2, '0') + ':' + String(rec.views % 60).padStart(2, '0') : (c.id === 'shorts' ? '0:' + (20 + rec.views % 40) : (6 + rec.cost % 14) + ':' + String(rec.views % 60).padStart(2, '0'));
     const notes = [];
     if (rec.trend) notes.push('유행 분야 보너스');
+    if (rec.ramp) notes.push(P.short + ' 적응 중 · 시청자 ×' + rec.ramp);
     if (rec.buff && rec.buff !== 1) notes.push('효과 ×' + Math.round(rec.buff * 100) / 100);
     if (rec.fatigue) notes.push('식상함 −' + rec.fatigue + '%');
     if (rec.regular) notes.push('정규 콘텐츠라 식상함 없음');
@@ -437,9 +597,9 @@
       '<img class="tc" src="' + charImg(S.char) + '" alt=""><img class="ti" src="' + icon(c.icon) + '" alt=""><span class="tt">' + esc(rec.thumb) + '</span>' +
       '<span class="dur">' + dur + '</span>' +
       (rec.viral ? '<span class="stamp up">떡상</span>' : rec.flop ? '<span class="stamp down">떡락</span>' : '') + '</div>' +
-      '<div class="mb"><div><div class="vt">' + esc(rec.title) + '</div><div class="vm">' + esc(S.channel) + ' · 조회수 <b id="vc">0</b>회 · 좋아요 ' + kn(rec.likes) + '</div></div>' +
+      '<div class="mb"><div><div class="vt">' + esc(rec.title) + '</div><div class="vm">' + (P ? '<span class="pchip" style="--pc:' + P.color + '">' + esc(P.short) + ' 라이브</span> ' : '') + esc(S.channel) + ' · 조회수 <b id="vc">0</b>회 · 좋아요 ' + kn(rec.likes) + '</div></div>' +
       '<div class="kpis"><div class="kpi ' + (rec.gained > 0 ? 'p' : '') + '"><small>구독자</small><b>+' + kn(rec.gained) + '</b></div>' +
-      '<div class="kpi"><small>' + (rec.dono ? '광고+후원' : '수익') + '</small><b>' + (S.monetized || rec.dono ? wonS(rec.money) : '—') + '</b></div>' +
+      '<div class="kpi"><small>' + (rec.dono ? '광고+' + (P ? P.cur : '후원') : '수익') + '</small><b>' + (S.monetized || rec.dono ? wonS(rec.money) : '—') + '</b></div>' +
       '<div class="kpi"><small>완성도</small><b>' + rec.stars + '/5</b></div><div class="kpi"><small>경험치</small><b>+' + rec.exp + '</b></div></div>' +
       (notes.length ? '<p class="quote">' + notes.map(esc).join(' · ') + (S.monetized ? '' : ' · 광고 수익은 구독자 1,000명부터') + '</p>' : (S.monetized ? '' : '<p class="quote">광고 수익은 구독자 1,000명부터</p>')) +
       '<ul class="cmts">' + rec.comments.map((m) => m.pinned
@@ -582,7 +742,7 @@
           const L = LOOK[S.char];
           say(r.rec.viral ? pick(L.up) : r.rec.flop ? pick(L.down) : r.rec.stars >= 4 ? '이번 건 잘 뽑혔다!' : pick(charOf(S.char).lines));
         }
-        note = (r.rec.live ? '라이브' : '업로드') + ' 조회수 ' + kn(r.rec.views) + (r.rec.viral ? ' 떡상' : r.rec.flop ? ' 떡락' : '');
+        note = (r.rec.live ? T.PLAT_BY[r.rec.plat].short + ' 라이브' : '업로드') + ' 조회수 ' + kn(r.rec.views) + (r.rec.viral ? ' 떡상' : r.rec.flop ? ' 떡락' : '');
         if (regNew.length) note += ' · ' + regNew.map((id) => '「' + T.CONTENT_BY[id].name + '」 정규 편성').join(' · ');
         if (regDrop.length) note += ' · ' + regDrop.map((id) => '「' + T.CONTENT_BY[id].name + '」 정규 종료').join(' · ');
       } else if (kind === 'rest') {
@@ -757,6 +917,8 @@
       }).join('');
       openModal(mdl(band('mid', 'compass', '진로 목표', '졸업하면 원서 ' + S.school.tries + '장') +
         '<div class="mb goals"><p>졸업할 때 서류 조건을 다 채운 곳에만 지원할 수 있다. 면접과 오디션은 그때 주사위로 본다.</p>' + cards +
+        '<div class="corp solo"><img src="' + icon('tablet') + '" alt=""><div class="cn2"><b>개인 버튜버</b><small>소속 없이 아바타를 사서 시작</small></div><span class="cst w">외모 안 봄</span>' +
+        '<p class="ab">조건도 면접도 없다. 졸업할 때 모은 돈과 시작 자금으로 ' + D.AVATARS[1].short + '(' + wonS(D.AVATARS[1].price) + ')나 ' + D.AVATARS[2].short + '(' + wonS(D.AVATARS[2].price) + ') 아바타를 사면 된다. 지금 쓸 수 있는 돈 ' + wonS(T.TUNE.startMoney + S.money) + '.</p></div>' +
         '<p class="disc">회사 이름은 실제 이름을 빌렸지만, 조건과 대우는 전부 게임 속 설정이다. 해당 회사와는 아무 관계가 없다.</p></div>',
         '<button class="btn ink wide" data-act="mok">닫기</button>'));
       await waitModal(); closeModal();
@@ -783,8 +945,15 @@
       '<div class="gsum"><span>내신 <b>' + gradeTxt(T.naesin(S)) + '</b></span><span>수능 <b>' + gradeTxt(sc.suneung) + '</b></span><span>학생 채널 <b>' + (sc.tube ? kn(S.subs) + '명' : '없음') + '</b></span><span>모은 돈 <b>' + wonS(S.money) + '</b></span></div>' +
       list.map(corpCard).join('') +
       '<div class="corp solo"><img src="' + icon('backpack') + '" alt=""><div class="cn2"><b>혼자 시작하기</b><small>독립 크리에이터</small></div><button class="btn" data-act="join" data-arg="">혼자 간다</button>' +
-      '<p class="ab">어디에도 속하지 않는다. 혜택은 없지만 수익은 전부 내 몫이고, 커지면 MCN에서 먼저 연락이 올 수도 있다.</p></div>' +
+      '<p class="ab">어디에도 속하지 않는다. 혜택은 없지만 수익은 전부 내 몫이고, 커지면 MCN에서 먼저 연락이 올 수도 있다.</p></div>' + vtCard() +
       '<p class="disc">회사 이름은 실제 이름을 빌렸지만, 조건과 대우는 전부 게임 속 설정이다. 해당 회사와는 아무 관계가 없다.</p>';
+  }
+  // 졸업하면서 개인 버튜버로 데뷔하기
+  function vtCard() {
+    const fund = T.TUNE.startMoney + S.money;
+    return '<div class="corp solo vtc"><img src="' + icon('tablet') + '" alt=""><div class="cn2"><b>개인 버튜버로 데뷔</b><small>소속 없이 아바타를 사서 시작</small></div><span class="cst w">외모 안 봄</span>' +
+      '<p class="ab">모은 돈과 시작 자금(' + wonS(fund) + ')으로 아바타를 산다. 외모 스탯은 더 쓰지 않고, 학생 채널 구독자는 그대로 따라온다. 라이브 후원 ×' + T.TUNE.vtDono + ', 버튜버 전용 방송이 열린다.</p>' +
+      '<div class="vtpick">' + [1, 2].map((t) => { const A = D.AVATARS[t]; return '<button class="btn' + (fund >= A.price ? ' red' : '') + '" data-act="joinvt" data-arg="' + t + '"' + (fund >= A.price ? '' : ' disabled') + '>' + esc(A.short) + ' · ' + wonS(A.price) + '</button>'; }).join('') + '</div></div>';
   }
   async function applyFlow(id) {
     if (busy || !S || !T.inSchool(S)) return;
@@ -806,30 +975,32 @@
       renderCareer();
     } finally { busy = false; }
   }
-  async function joinFlow(id) {
+  async function joinFlow(id, vt) {
     if (busy || !S || !T.inSchool(S)) return;
-    const co = id ? T.CORP_BY[id] : null;
+    const co = id ? T.CORP_BY[id] : null, A = !co && vt ? D.AVATARS[vt] : null;
     const passed = T.careers(S).filter((c) => c.state === 'pass' && c.id !== id);
     busy = true;
     try {
       const t = co ? T.perkText(co) : null;
-      openModal(mdl(band('mid', co ? co.icon : 'backpack', co ? co.name + '에 간다' : '혼자 시작한다', co ? co.where : '독립 크리에이터') + '<div class="mb"><p>' +
-        (co ? (co.kind === 'vtuber' ? '아바타를 받아 VTuber로 데뷔한다.' : co.kind === 'job' ? '회사에 다니면서 퇴근 후에 내 채널을 키운다.' : '소속 크리에이터로 계약하고 채널을 키운다.') : '어디에도 속하지 않고 내 방식대로 간다.') +
+      openModal(mdl(band('mid', co ? co.icon : A ? 'tablet' : 'backpack', co ? co.name + '에 간다' : A ? '개인 버튜버로 데뷔' : '혼자 시작한다', co ? co.where : A ? A.name : '독립 크리에이터') + '<div class="mb"><p>' +
+        (co ? (co.kind === 'vtuber' ? '아바타를 받아 VTuber로 데뷔한다. 외모 스탯은 더 쓰지 않는다.' : co.kind === 'job' ? '회사에 다니면서 퇴근 후에 내 채널을 키운다.' : '소속 크리에이터로 계약하고 채널을 키운다.')
+          : A ? '어디에도 속하지 않고 ' + esc(T.jo(A.name, '을')) + ' 사서 버튜버로 시작한다. 외모 스탯은 더 쓰지 않는다.' : '어디에도 속하지 않고 내 방식대로 간다.') +
         (passed.length ? ' 합격한 ' + passed.map((c) => c.co.name).join(', ') + '은(는) 포기한다.' : '') + '</p>' +
         (t ? '<p class="pk">' + t.good.map((g) => '<span class="pg">' + esc(g) + '</span>').join('') + t.bad.map((b) => '<span class="pb">' + esc(b) + '</span>').join('') + '</p>' : '') +
-        '<p class="who">이제 1일차부터 100일 동안 방송한다. 모은 돈 ' + wonS(S.money) + '에 시작 자금 ' + wonS(T.TUNE.startMoney) + '을 더해 시작.</p></div>',
+        '<p class="who">이제 1일차부터 100일 동안 방송한다. 모은 돈 ' + wonS(S.money) + '에 시작 자금 ' + wonS(T.TUNE.startMoney) + '을 더해 시작.' + (A ? ' 아바타 값 ' + wonS(A.price) + '을 내면 ' + wonS(T.TUNE.startMoney + S.money - A.price) + '이 남는다.' : '') + '</p></div>',
         '<div class="two"><button class="btn" data-act="mok" data-arg="no">다시 볼래</button><button class="btn red" data-act="mok" data-arg="yes">결정</button></div>'));
       const ans = await waitModal(); closeModal();
       if (ans !== 'yes') return;
-      const r = T.graduate(S, id || null);
-      if (r.error) return;
+      const r = T.graduate(S, id || null, A ? { vt: A.tier } : null);
+      if (r.error) { toast(r.error); return; }
       save(); enterLobby();
-      const title = co ? (co.kind === 'vtuber' ? '데뷔!' : co.kind === 'job' ? '첫 출근' : '소속 계약') : '독립 크리에이터';
+      const title = co ? (co.kind === 'vtuber' ? '데뷔!' : co.kind === 'job' ? '첫 출근' : '소속 계약') : A ? '버튜버 데뷔!' : '독립 크리에이터';
       const msg = co ? (co.kind === 'vtuber' ? co.name + ' 소속 VTuber로 데뷔했다. 데뷔 방송 대기실에 벌써 사람이 몰려 있다.' : co.kind === 'job' ? co.name + '에 첫 출근했다. 사원증을 목에 걸고, 밤에는 내 채널.' : co.name + ' 소속 크리에이터가 됐다. 회사에서 보낸 장비 상자가 도착했다.')
-        : '혼자 시작한다. 원룸 구석, 마이크 하나. 여기서부터다.';
+        : A ? '개인 버튜버로 데뷔했다. ' + A.name + ' 하나, 마이크 하나. 첫 방송 대기실에 벌써 사람이 모여 있다.' : '혼자 시작한다. 원룸 구석, 마이크 하나. 여기서부터다.';
       const lines = r.lines.concat([{ label: '시작 자금', v: 1, text: wonS(S.money) }]);
-      openModal(mdl(band('up', co ? co.icon : 'backpack', title, '1일차 · 구독자 ' + kn(S.subs) + '명') + '<div class="mb"><p>' + esc(msg) + '</p>' + fxLines(lines) + '</div>', '<button class="btn red wide" data-act="mok">첫 방송 가자</button>'));
+      openModal(mdl(band('up', co ? co.icon : A ? 'tablet' : 'backpack', title, '1일차 · 구독자 ' + kn(S.subs) + '명') + '<div class="mb"><p>' + esc(msg) + '</p>' + fxLines(lines) + '</div>', '<button class="btn red wide" data-act="mok">첫 방송 가자</button>'));
       await waitModal(); closeModal();
+      if (S.vt) say(LOOK[S.char].vt);
       await progress(); save(); render();
     } finally { busy = false; }
   }
@@ -847,7 +1018,8 @@
       '<div class="facts"><div><small>총 조회수</small><b>' + kn(S.views) + '</b></div><div><small>번 돈</small><b>' + wonS(S.earned) + '</b></div>' +
       '<div><small>올린 영상</small><b>' + S.videos + '편</b></div><div><small>레벨</small><b>' + S.level + '</b></div>' +
       '<div><small>떡상 / 떡락</small><b>' + S.counts.up + ' / ' + S.counts.down + '</b></div><div><small>가장 높은 스탯</small><b style="color:' + top.color + '">' + top.name + ' ' + S.stats[e.top] + '</b></div></div>' +
-      (e.corp || e.suneung ? '<div class="box" style="background:#fff"><h3>지나온 길</h3><p>' + (e.suneung ? '고교 내신 ' + (e.naesin || '—') + '등급 · 수능 ' + e.suneung + '등급 → ' : '') + (e.corp ? esc(e.corp) + ' 소속' : '독립 크리에이터') + '</p></div>' : '') +
+      '<div class="box" style="background:#fff"><h3>지나온 길</h3><p>' + (e.suneung ? '고교 내신 ' + (e.naesin || '—') + '등급 · 수능 ' + e.suneung + '등급 → ' : '') + (e.corp ? esc(e.corp) + ' 소속' : '독립 크리에이터') + (e.vt ? ' · 버튜버(' + esc(e.vt) + ')' : '') +
+        '<br>라이브는 ' + esc(e.plat) + (e.ptn.length ? ' · ' + e.ptn.map(esc).join(', ') : '') + '</p></div>' +
       (S.best ? '<div class="box" style="background:#fff"><h3>최고의 영상</h3><p>「' + esc(S.best.title) + '」 ' + kn(S.best.views) + '회 · ' + S.best.day + '일차</p></div>' : '') +
       '<button class="btn red wide" data-act="endless">기한 없이 계속 방송하기</button><button class="btn wide" data-act="newgame">새 채널 만들기</button><button class="btn wide" data-act="title">타이틀로</button></div>';
     show('end');
@@ -890,6 +1062,11 @@
     hire: (id) => hireFlow(id),
     sdo: (id) => schoolAct(id),
     goals: () => showGoals(),
+    plats: () => showPlats(),
+    vt: (t) => vtFlow(t),
+    joinvt: (t) => joinFlow(null, +t),
+    people: () => showPeople(),
+    prof: (id) => showPeople(id),
     apply: (id) => applyFlow(id),
     join: (id) => joinFlow(id || null),
     fire: () => fireFlow(),
@@ -903,6 +1080,10 @@
     endless: () => { S.endless = true; S.over = false; save(); enterLobby(); toast('기한 없이 계속한다. 다이아 버튼까지 가 보자.'); },
     newgame: () => { clearSave(); S = null; startCreate(); }
   };
+  document.addEventListener('error', (e) => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && t.dataset.fb && t.src.indexOf(t.dataset.fb) < 0) { t.className = 'mi'; t.src = t.dataset.fb; }
+  }, true);
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
