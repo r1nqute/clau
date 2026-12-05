@@ -88,6 +88,53 @@
     { id: 'sora', name: '소라', tag: '에너지 폭발 먹방러', hair: '#ff9f43', lines: ['밥 먹었어? 나는 두 번 먹었어!', '오늘은 매운 거 간다!', '스쿼트 100개 하고 왔어!', '컨디션 최고! 뭐든 찍자!'] }
   ];
 
+  // ── 다른 스트리머들 (합방 상대) ──
+  // char가 있으면 그 캐릭터 그림이 얼굴로 나온다. 내가 고른 캐릭터는 다른 인물로 나오지 않는다.
+  // k: 내 구독자 대비 체급(비슷하게 같이 큰다) / stat: 그 사람 주력 합방에서 판정하는 스탯 / go: 수락 버튼
+  var NPCS = [
+    { id: 'hana', char: 'hana', name: '하나', channel: '하나랑 수다', cat: '토크', k: 1.0, stat: 'talk', go: '수다 합방 콜!',
+      offer: '"안녕하세요, 「하나랑 수다」 하나예요! 우리 같이 수다 합방 해요. 풀 썰이 산더미예요!"',
+      again: '"지난번에 진짜 재밌었어! 우리 또 하자. 이번엔 밤새 토크 어때?"',
+      ok: '두 시간 내내 웃음이 끊이지 않았다. 「하나랑 수다」 시청자들이 우르르 넘어왔다.',
+      fail: '둘 다 말이 많아서 서로 말을 자꾸 끊었다. 채팅창: "한 명씩 말해 주세요 ㅋㅋ"' },
+    { id: 'rin', char: 'rin', name: '린', channel: 'RIN', cat: '게임', k: 1.6, stat: 'agi', go: '랭크 듀오 간다',
+      offer: '"...「RIN」 린이야. 랭크 듀오 할래? 못하면 버스 태워 줄게."',
+      again: '"오늘 듀오 돼? ...딱히 기다린 건 아니고."',
+      ok: '마지막 판, 둘이서 1대3 역전승. 하이라이트가 양쪽 채널에서 동시에 돌았다.',
+      fail: '내가 계속 먼저 죽었다. 린이 조용히 말했다. "...괜찮아. 연습하자." 그 장면이 클립으로 박제됐다.' },
+    { id: 'yuna', char: 'yuna', name: '유나', channel: '유나의 노트', cat: '지식', k: 0.8, stat: 'int', go: '토론에 나간다',
+      offer: '"「유나의 노트」 유나입니다. 이번 주 이슈로 같이 토론 방송을 해 보면 어떨까요?"',
+      again: '"지난번 토론 반응이 정말 좋았어요. 이번엔 다른 주제로 한 번 더 해요."',
+      ok: '논리 대 논리. "이게 진짜 토론이지" 댓글이 쏟아졌다.',
+      fail: '자료 조사가 모자랐다. "그건 사실이 아니에요." 유나의 정정이 세 번이나 나왔다.' },
+    { id: 'sora', char: 'sora', name: '소라', channel: '소라는 배고파', cat: '먹방', k: 1.3, stat: 'hp', go: '먹방 대결 수락!',
+      offer: '"안녕! 나 「소라는 배고파」 소라! 우리 먹방 대결 하자! 지는 사람이 계산하기!"',
+      again: '"리매치다!! 이번엔 매운 걸로! 도망가기 없기!"',
+      ok: '라면 열두 봉지 앞에서 끝까지 버텼다. 소라가 엄지를 번쩍 들었다.',
+      fail: '세 그릇 만에 항복. 계산서는 내 몫이었다.', failMoney: -60000 },
+    { id: 'lulu', icon: 'headphones', name: '루루', channel: '버튜버 루루', cat: '음악', k: 0.7, stat: 'cre', go: '듀엣 커버 콜',
+      offer: '"버튜버 루루예요~ 우리 듀엣 커버 같이 불러요! 화음은 제가 맞출게요~"',
+      again: '"듀엣 2탄 가요~ 이번엔 발라드로!"',
+      ok: '화음이 생각보다 잘 맞았다. 듀엣 영상이 반복 재생되고 있다.',
+      fail: '음이 반 키 엇나갔다. 루루 아바타가 웃음을 참느라 흔들렸다.' },
+    { id: 'chef', icon: 'pot', name: '셰프킴', channel: '자취요리 셰프킴', cat: '요리', k: 0.9, stat: 'cre', go: '요리 대결 수락',
+      offer: '"자취요리 셰프킴입니다. 남은 재료로 요리 대결 한번 하실래요? 심사는 시청자들이."',
+      again: '"지난번 승부는 무효로 하죠. 재대결입니다."',
+      ok: '김치 하나로 세 가지 요리를 만들었다. 셰프킴이 진지하게 레시피를 물어봤다.',
+      fail: '달걀을 태웠다. 셰프킴이 말없이 프라이팬을 가져갔다.' },
+    { id: 'gym', icon: 'bottle', name: '근육곰', channel: '근육곰의 홈트', cat: '스포츠', k: 0.6, stat: 'hp', go: '하체 루틴 도전',
+      offer: '"근육곰입니다! 같이 하체 루틴 한번 해 봅시다! 끝까지 따라오면 인정!"',
+      again: '"오늘 하체 하는 날입니다! 도망 금지!"',
+      ok: '마지막 세트까지 따라갔다. "같이 운동했어요" 인증 댓글이 줄줄이 달렸다.',
+      fail: '스쿼트 서른 개에서 주저앉았다. 근육곰이 업어서 소파에 눕혀 줬다.' },
+    { id: 'mimi', icon: 'tablet', name: '밈밈', channel: '밈밈TV', cat: '예능', k: 1.2, stat: 'agi', go: '웃참 챌린지 콜',
+      offer: '"밈밈TV 밈밈입니다!! 웃참 챌린지 합방 콜? 웃으면 벌칙!"',
+      again: '"2차전 가자!! 이번엔 내가 안 웃는다!!"',
+      ok: '서로 웃음을 참다가 동시에 터졌다. 그 장면이 그대로 밈이 됐다.',
+      fail: '첫 판에 바로 웃어서 벌칙 풀코스. 얼굴에 밀가루를 뒤집어썼다.' },
+    { id: 'gom', icon: 'bowl', name: '곰곰', channel: '먹방대장 곰곰', cat: '먹방', big: true, subs: 3200000, stat: 'talk' }
+  ];
+
   var MILESTONES = [
     { subs: 100, title: '첫 100명', text: '구독자 100명. 이제 댓글에 모르는 사람 이름이 보이기 시작한다.', points: 1, mental: 10 },
     { subs: 1000, title: '수익 창출 승인', text: '구독자 1,000명 돌파! 오늘부터 조회수가 돈이 된다.', points: 2, mental: 15, monetize: true },
@@ -185,16 +232,16 @@
       when: function (s) { return s.videos >= 6; },
       text: '올린 지도 잊었던 옛날 영상이 갑자기 다시 돈다. 댓글창에 "알고리즘 타고 왔습니다"가 줄을 섰다.',
       fx: { subsPct: 0.08, subsMin: 40 } },
-    { id: 'mention', tone: 'mid', title: '대형 유튜버의 언급', icon: 'bell', who: '먹방대장 곰곰 (구독자 320만)',
+    { id: 'mention', tone: 'mid', title: '대형 유튜버의 언급', icon: 'bell', npc: 'gom',
       when: function (s) { return s.subs >= 1000; }, weight: function (s) { return s.trait === 'insider' ? 2 : 1; },
-      text: '"요즘 이 채널 재밌더라? 다들 가서 봐 봐." 구독자 320만 유튜버가 라이브 도중 이 채널 이름을 불렀다.',
+      text: '"요즘 이 채널 재밌더라? 다들 가서 봐 봐." 구독자 {npcsubs}명 {npc:이} 라이브 도중 이 채널 이름을 불렀다.',
       choices: [
         { label: '감사 댓글 남기기', check: { stat: 'talk', dc: 13 },
-          ok: { text: '센스 있는 댓글에 좋아요가 만 개 넘게 달렸다.', fx: { subsPct: 0.12, subsMin: 120 } },
-          fail: { text: '너무 길게 쓴 댓글이 "아부 오지네"로 박제됐다.', fx: { subsPct: 0.03, mental: -5 } } },
+          ok: { text: '센스 있는 댓글에 좋아요가 만 개 넘게 달렸다.', fx: { subsPct: 0.12, subsMin: 120, met: 1 } },
+          fail: { text: '너무 길게 쓴 댓글이 "아부 오지네"로 박제됐다.', fx: { subsPct: 0.03, mental: -5, met: 1 } } },
         { label: '합방하자고 DM 보내기', check: { stat: 'kind', dc: 15 },
-          ok: { text: '"좋아요! 다음 주에 같이 해요." 합방이 성사됐다.', fx: { subsPct: 0.22, subsMin: 300, flag: 'collab', exp: 30 } },
-          fail: { text: '읽씹당했다. 1이 사라졌는데 답이 없다.', fx: { mental: -8 } } }] },
+          ok: { text: '"좋아요! 다음 주에 같이 해요." 합방이 성사됐다.', fx: { subsPct: 0.22, subsMin: 300, rel: 1, collab: 1, exp: 30 } },
+          fail: { text: '읽씹당했다. 1이 사라졌는데 답이 없다.', fx: { mental: -8, met: 1 } } }] },
     { id: 'meme', tone: 'mid', title: '밈 탄생', icon: 'tablet',
       when: function (s) { return s.videos >= 2; }, weight: function (s) { return 0.6 + s.stats.cre / 20; },
       text: '영상 속 표정 한 컷이 커뮤니티에서 짤로 돌기 시작했다. 벌써 합성본만 수십 개.',
@@ -265,14 +312,79 @@
       choices: [
         { label: '계약한다', ok: { text: '최신 장비가 도착했다. 대신 광고 수익의 30%는 회사 몫.', fx: { gearUp: 1, flag: 'mcn' } } },
         { label: '독립 크리에이터로 남는다', ok: { text: '천천히 가도 내 방식대로.', fx: { mental: 5 } } }] },
-    { id: 'collab', tone: 'mid', title: '합방 제안', icon: 'gamepad', who: '비슷한 체급의 스트리머',
-      when: function (s) { return s.subs >= 5000; }, weight: function (s) { return s.trait === 'insider' ? 2 : 1; },
-      text: '구독자 수가 비슷한 스트리머에게서 연락이 왔다. "우리 합방 한번 해요!"',
+    // ◆ 합방과 인맥 (npc: 상대를 고르는 방식. text/choices가 함수면 상대에 맞춰 만든다)
+    { id: 'collab', tone: 'mid', title: '합방 제안', icon: 'gamepad', npc: 'peer',
+      when: function (s) { return s.subs >= 200 && s.videos >= 3; }, weight: function (s) { return s.trait === 'insider' ? 2.6 : 1.4; },
+      text: function (n, s) { return (s.rel[n.id] || 0) >= 1 ? n.again : n.offer; },
+      choices: function (n) { return [
+        { label: n.go, check: { stat: n.stat, dc: 14 },
+          ok: { text: n.ok, fx: { npcSubs: 0.1, subsMin: 60, rel: 1, collab: 1, exp: 30 } },
+          fail: { text: n.fail, fx: { npcSubs: 0.02, mental: -6, collab: 1, money: n.failMoney || 0 } } },
+        { label: '가볍게 저챗만 하자', check: { stat: 'talk', dc: 11 },
+          ok: { text: '부담 없이 수다만 떨었는데 반응이 괜찮았다.', fx: { npcSubs: 0.04, subsMin: 25, rel: 1, collab: 1, exp: 15 } },
+          fail: { text: '어색한 침묵 3분... 그 부분만 클립으로 박제됐다.', fx: { mental: -6, collab: 1 } } },
+        { label: '이번엔 거절', ok: { text: '일정이 안 맞는다고 정중히 답장했다.', fx: { met: 1 } } }]; } },
+    { id: 'guest', tone: 'up', title: '깜짝 게스트', icon: 'bell', npc: 'friend',
+      when: function (s, c) { return c.content && c.last && c.last.live; }, weight: function () { return 1.5; },
+      text: '라이브 도중 채팅창에 낯익은 닉네임이 떴다. {npc:이다}! "나 잠깐 들어가도 돼?"',
       choices: [
-        { label: '같이 한다', check: { stat: 'talk', dc: 14 },
-          ok: { text: '케미 폭발. 서로의 구독자가 섞였다.', fx: { subsPct: 0.15, subsMin: 150, flag: 'collab', exp: 30 } },
-          fail: { text: '어색한 침묵 3분... 그 부분만 클립으로 박제됐다.', fx: { subsPct: 0.02, mental: -8, flag: 'collab' } } },
-        { label: '이번엔 거절', ok: { text: '일정이 안 맞는다고 정중히 답장했다.', fx: {} } }] },
+        { label: '바로 초대한다', check: { stat: 'talk', dc: 12 },
+          ok: { text: '예고 없는 합방에 채팅창이 터졌다. 다시보기가 계속 돈다.', fx: { boost: [1.6, 3], rel: 1, collab: 1 } },
+          fail: { text: '연결이 자꾸 끊겼다. 그래도 {npc:이} 끝까지 웃어 줬다.', fx: { rel: 1, mental: 4 } } },
+        { label: '"다음에 제대로 하자!"', ok: { text: '{npc:이} 하트를 남기고 나갔다.', fx: { mental: 3 } } }] },
+    { id: 'crew', tone: 'mid', title: '크루 결성 제안', icon: 'keys', npc: 'friend',
+      when: function (s) { return !s.flags.crew && s.subs >= 2000; }, weight: function () { return 1.6; },
+      text: '{npc:이} 단톡방을 하나 팠다. "우리 크루 만들자. 합방도 자주 하고, 영상 끝에 서로 소개도 해 주고. 이름은 떡상즈 어때?"',
+      choices: [
+        { label: '크루에 들어간다', ok: { text: '크루 「떡상즈」 결성. 이제 서로의 영상 끝에 서로가 나온다.', fx: { crew: 1, rel: 1, mental: 8 } } },
+        { label: '혼자가 편하다', ok: { text: '"그래, 아쉽네." 단톡방이 조용해졌다.', fx: { rel: -1 } } }] },
+    { id: 'crewfight', tone: 'down', title: '크루 불화', icon: 'paper', npc: 'friend',
+      when: function (s) { return s.flags.crew; },
+      text: '크루 단톡방 분위기가 싸하다. {npc:이} 다른 멤버와 방송 일정 문제로 크게 다퉜다.',
+      choices: [
+        { label: '중재한다', check: { stat: 'kind', dc: 15 },
+          ok: { text: '양쪽 얘기를 다 들어 주고 화해 자리를 만들었다. 크루가 더 단단해졌다.', fx: { rel: 1, mental: 5, buff: { mult: 1.25, uses: 2, label: '크루 합동 영상' } } },
+          fail: { text: '말리다가 나까지 싸움에 휘말렸다. 크루는 결국 해체됐다.', fx: { uncrew: 1, rel: -1, mental: -12 } } },
+        { label: '모른 척한다', ok: { text: '단톡방 알림을 꺼 버렸다. 크루 활동이 뜸해졌다.', fx: { rel: -1, mental: -3 } } }] },
+    { id: 'beef', tone: 'down', title: '저격 방송', icon: 'mic', npc: 'cold',
+      when: function (s) { return s.subs >= 1000; }, weight: function (s) { return Object.keys(s.rel).some(function (k) { return s.rel[k] < 0; }) ? 1.6 : 0.6; },
+      text: '{npc:이} 방송 중에 대놓고 {name:을} 저격했다. "요즘 뜬다는 그 채널? 솔직히 거품이지."',
+      choices: [
+        { label: '맞저격 영상', check: { stat: 'talk', dc: 16 },
+          ok: { text: '조목조목 받아친 영상이 화제가 됐다. 구경 온 사람들이 구독을 눌렀다.', fx: { subsPct: 0.06, subsMin: 60, rel: -1 } },
+          fail: { text: '감정적으로 받아쳤다가 "둘 다 똑같다" 소리를 들었다.', fx: { subsPct: -0.05, mental: -10, rel: -1 } } },
+        { label: '먼저 화해 DM', check: { stat: 'kind', dc: 13 },
+          ok: { text: '"...내가 말이 심했어. 미안." 의외로 금방 풀렸다.', fx: { mend: 1, mental: 6 } },
+          fail: { text: '읽씹당했다. 1이 사라졌는데 답이 없다.', fx: { mental: -6 } } },
+        { label: '무시한다', ok: { text: '신경 안 쓰려 해도 자꾸 생각난다.', fx: { mental: -6 } } }] },
+    { id: 'rewind', tone: 'up', title: '합방 영상 역주행', icon: 'disc', npc: 'duo',
+      text: '예전에 {npc:과} 함께 찍은 영상이 다시 돌고 있다. 댓글창: "둘이 또 합방 해 주세요!"',
+      fx: { subsPct: 0.05, subsMin: 40, rel: 1 } },
+    { id: 'jointcharity', tone: 'mid', title: '합동 자선 방송', icon: 'firstaid', npc: 'peer',
+      when: function (s) { return s.subs >= 3000; },
+      text: '{npc:이} 스트리머 여럿이 함께하는 12시간 자선 방송에 {name:을} 초대했다.',
+      choices: [
+        { label: '참여한다', check: { stat: 'kind', dc: 13 },
+          ok: { text: '밤새 릴레이로 방송했다. 목표 모금액을 넘기자 다 같이 울었다.', fx: { subsPct: 0.06, subsMin: 60, mental: 12, rel: 1, collab: 1 } },
+          fail: { text: '새벽 4시에 졸다가 화면에 잡혔다. 그래도 좋은 일은 했다.', fx: { subsPct: 0.01, mental: 4, rel: 1, collab: 1 } } },
+        { label: '후원금만 보낸다 (₩200,000)', cost: 200000, ok: { text: '이름 없이 후원금만 보냈다. 나중에 알게 된 {npc:이} 고맙다고 연락해 왔다.', fx: { money: -200000, mental: 6, rel: 1 } } },
+        { label: '이번엔 어렵다', ok: { text: '"다음엔 꼭 같이 해요!"', fx: { met: 1 } } }] },
+    { id: 'bigcollab', tone: 'mid', title: '대형 유튜버의 초대', icon: 'cam-cinema', npc: 'gom',
+      when: function (s) { return s.subs >= 20000 && !s.duo.gom; },
+      text: '구독자 {npcsubs}명 {npc:이} 자기 채널 합방에 {name:을} 불렀다. "요즘 제일 재밌는 신인이라서요!"',
+      choices: [
+        { label: '출연한다', check: { stat: 'talk', dc: 17 },
+          ok: { text: '대선배 앞에서도 할 말 다 했다. "신인 맞아?" 댓글이 베스트에 올랐다.', fx: { subsPct: 0.22, subsMin: 2000, rel: 1, collab: 1, exp: 40 } },
+          fail: { text: '긴장해서 고개만 끄덕이다 왔다. 그래도 얼굴은 알렸다.', fx: { subsPct: 0.04, mental: -8, collab: 1 } } },
+        { label: '아직은 부담스럽다', ok: { text: '"언제든 연락 줘요." 명함을 받았다.', fx: { met: 1 } } }] },
+    { id: 'viewerduo', tone: 'mid', title: '시청자 참여 신청', icon: 'joystick',
+      when: function (s) { return s.subs >= 500; },
+      text: '오래된 구독자에게서 메일이 왔다. "딱 한 판만 같이 해 주실 수 있나요? 1년째 보고 있어요."',
+      choices: [
+        { label: '시청자 참여 방송', check: { stat: 'kind', dc: 12 },
+          ok: { text: '구독자와 함께한 한 판. "이런 유튜버 처음 봐요" 댓글이 쏟아졌다.', fx: { subsPct: 0.03, subsMin: 30, mental: 12 } },
+          fail: { text: '긴장한 구독자가 한마디도 못 했다. 그래도 고맙다는 메일이 왔다.', fx: { mental: 5 } } },
+        { label: '정중히 거절', ok: { text: '답장을 쓰는 데만 한 시간이 걸렸다.', fx: { mental: -2 } } }] },
     { id: 'idea', tone: 'up', title: '샤워하다 떠오른 기획', icon: 'pencils',
       weight: function (s) { return 0.5 + s.stats.cre / 25; },
       text: '머리에 샴푸 거품을 단 채로 기막힌 아이디어가 떠올랐다. 젖은 손으로 메모장에 적었다.',
@@ -395,14 +507,13 @@
       when: function (s, c) { return c.content && c.last && (c.last.cid === 'shorts' || c.last.cid === 'challenge') && c.last.stars <= 2; },
       text: '"썸네일이랑 내용이 다르잖아요." 이 댓글이 좋아요 2천 개로 맨 위에 박혔다.',
       fx: { subsPct: -0.04, mental: -8 } },
-    { id: 'collabfire', tone: 'down', title: '합방 상대 논란', icon: 'newspaper',
-      when: function (s) { return s.flags.collab; },
-      text: '지난번 합방했던 스트리머가 논란에 휘말렸다. {name}의 이름도 같이 오르내린다.',
+    { id: 'collabfire', tone: 'down', title: '합방 상대 논란', icon: 'newspaper', npc: 'last',
+      text: '지난번 합방했던 {npc:이} 논란에 휘말렸다. {name}의 이름도 같이 오르내린다.',
       choices: [
-        { label: '선을 긋는다', ok: { text: '"개인적인 친분은 없습니다." 조용히 지나갔다.', fx: { subsPct: -0.02, mental: -5, unflag: 'collab' } } },
+        { label: '선을 긋는다', ok: { text: '"개인적인 친분은 없습니다." 조용히 지나갔다. {npc:과}는 서먹해졌다.', fx: { subsPct: -0.02, mental: -5, rel: -2, uncollab: 1 } } },
         { label: '의리를 지킨다', check: { stat: 'kind', dc: 17 },
-          ok: { text: '"의리 있다"는 반응이 더 많았다.', fx: { subsPct: 0.06, unflag: 'collab' } },
-          fail: { text: '결국 같이 욕을 먹었다.', fx: { subsPct: -0.12, mental: -12, unflag: 'collab' } } }] }
+          ok: { text: '"의리 있다"는 반응이 더 많았다. {npc:이} 고맙다고 연락해 왔다.', fx: { subsPct: 0.06, rel: 1, uncollab: 1 } },
+          fail: { text: '결국 같이 욕을 먹었다. 그래도 {npc:과}는 더 가까워졌다.', fx: { subsPct: -0.12, mental: -12, rel: 1, uncollab: 1 } } }] }
   ];
 
   // 따로 굴리는 사건: 뒷광고 폭로, 번아웃
@@ -425,7 +536,7 @@
 
   root.TS_DATA = {
     STATS: STATS, CONTENT: CONTENT, CATS: CATS, GEAR: GEAR, GEAR_BONUS: GEAR_BONUS, ROOM_BONUS: ROOM_BONUS, ROOM_REST: ROOM_REST,
-    STAFF_COST: STAFF_COST, STAFF_Q: STAFF_Q, TRAITS: TRAITS, CHARS: CHARS, MILESTONES: MILESTONES, ENDINGS: ENDINGS, EPITHETS: EPITHETS,
+    STAFF_COST: STAFF_COST, STAFF_Q: STAFF_Q, TRAITS: TRAITS, CHARS: CHARS, NPCS: NPCS, MILESTONES: MILESTONES, ENDINGS: ENDINGS, EPITHETS: EPITHETS,
     FILL: FILL, TITLES: TITLES, THUMB: THUMB, NICKS: NICKS, COMMENTS: COMMENTS, EVENTS: EVENTS, FORCED: FORCED
   };
 })(typeof window !== 'undefined' ? window : globalThis);

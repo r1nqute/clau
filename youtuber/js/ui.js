@@ -8,10 +8,10 @@
 
   // 캐릭터별 그림 정보: 카드 배경색, 얼굴 위치(그림 대비 비율), 세로/가로 비
   const LOOK = {
-    hana: { c: '#ffc9d6', face: [0.37, 0.18], z: 2.2, ar: 1.439, up: ['와, 댓글 너무 많아! 하나씩 다 읽을게!', '오늘 진짜 행복하다. 고마워!'], down: ['괜찮아... 내일은 더 재밌게 해 볼게.', '조금 속상하지만, 다시 해 보자.'] },
-    rin: { c: '#cfc8dc', face: [0.51, 0.22], z: 1.8, ar: 1.871, up: ['봤지? 이게 실력이야.', '흠. 나쁘지 않네.'], down: ['...오늘은 손이 안 풀렸어.', '다음 판엔 안 져.'] },
-    yuna: { c: '#c4dcf2', face: [0.57, 0.155], z: 2.2, ar: 1.459, up: ['자료 조사한 보람이 있네요.', '설명이 잘 전달됐나 봐요.'], down: ['원인을 분석해 볼게요. 다음엔 다를 거예요.', '제가 놓친 게 있었네요.'] },
-    sora: { c: '#ffd9a8', face: [0.53, 0.135], z: 2.2, ar: 1.394, up: ['대박!! 오늘 치킨 시켜도 돼?!', '이 기세로 하나 더 찍자!'], down: ['배고파서 그래... 밥 먹고 다시 간다!', '으아, 다음엔 진짜 터뜨린다!'] }
+    hana: { c: '#ffc9d6', face: [0.37, 0.18], z: 2.2, ar: 1.439, reg: (n) => '이제 ' + T.jo(n, '은') + ' 우리 채널 간판이야!', up: ['와, 댓글 너무 많아! 하나씩 다 읽을게!', '오늘 진짜 행복하다. 고마워!'], down: ['괜찮아... 내일은 더 재밌게 해 볼게.', '조금 속상하지만, 다시 해 보자.'] },
+    rin: { c: '#cfc8dc', face: [0.51, 0.22], z: 1.8, ar: 1.871, reg: (n) => '...' + n + ', 이제 우리 채널 간판이네.', up: ['봤지? 이게 실력이야.', '흠. 나쁘지 않네.'], down: ['...오늘은 손이 안 풀렸어.', '다음 판엔 안 져.'] },
+    yuna: { c: '#c4dcf2', face: [0.57, 0.155], z: 2.2, ar: 1.459, reg: (n) => '이제 ' + T.jo(n, '이') + ' 우리 채널 대표 코너예요.', up: ['자료 조사한 보람이 있네요.', '설명이 잘 전달됐나 봐요.'], down: ['원인을 분석해 볼게요. 다음엔 다를 거예요.', '제가 놓친 게 있었네요.'] },
+    sora: { c: '#ffd9a8', face: [0.53, 0.135], z: 2.2, ar: 1.394, reg: (n) => n + ' 정규 편성!! 앞으로도 쭉 간다!', up: ['대박!! 오늘 치킨 시켜도 돼?!', '이 기세로 하나 더 찍자!'], down: ['배고파서 그래... 밥 먹고 다시 간다!', '으아, 다음엔 진짜 터뜨린다!'] }
   };
   const CAT_COLOR = { '토크': '#f5a524', '게임': '#12b5a6', '먹방': '#ff7a59', '일상': '#ff8fb1', '쇼츠': '#ff3355', '예능': '#ffd23f', '지식': '#3f7cff', '요리': '#8ac926', '음악': '#9b5cf6', '스포츠': '#00a6e0', '기획': '#3a3542' };
 
@@ -43,6 +43,9 @@
   const roomImg = (t) => 'img/bg/room' + t + '.webp';
   const charOf = (id) => D.CHARS.find((c) => c.id === id) || D.CHARS[0];
   const statOf = (k) => D.STATS.find((x) => x.id === k);
+  const ja = (w, p) => T.jo(w, p).slice(String(w).length);   // 조사만: ja('먹방', '이') → '이'
+  const pct = (x) => Math.round(x * 100) + '%';
+  const times = (x) => x === 0.5 ? '절반' : '×' + x;
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const sleep = (ms) => new Promise((r) => setTimeout(r, RM ? 0 : ms));
   // 얼굴을 가운데 둔 원형 아바타 (box: 안쪽 지름 px)
@@ -56,7 +59,7 @@
 
   // ── 저장 ──
   function save() { if (!S) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 저장 불가 환경 */ } }
-  function loadSave() { try { const t = localStorage.getItem(KEY); const s = t ? JSON.parse(t) : null; return s && s.v === 1 && s.stats ? s : null; } catch (e) { return null; } }
+  function loadSave() { try { const t = localStorage.getItem(KEY); const s = t ? JSON.parse(t) : null; return s && s.v === 1 && s.stats ? T.upgrade(s) : null; } catch (e) { return null; } }
   function clearSave() { try { localStorage.removeItem(KEY); } catch (e) { /* 무시 */ } }
 
   // ── 화면 전환 ──
@@ -164,6 +167,7 @@
     de.className = 'delta ' + (dd > 0 ? 'p' : dd < 0 ? 'm' : '');
     $('money').textContent = won(S.money);
     $('buffs').innerHTML = S.buffs.map((b) => '<span class="buff' + (b.mult < 1 ? ' bad' : '') + '">' + esc(b.label) + ' ×' + b.mult + ' · ' + b.uses + '편</span>').join('') +
+      (S.flags.crew ? '<span class="buff">크루 떡상즈 ×' + T.TUNE.crewMult + '</span>' : '') +
       (S.monetized ? '' : '<span class="buff">수익 창출까지 ' + kn(Math.max(0, 1000 - S.subs)) + '명</span>');
     const me = T.maxEnergy(S);
     setBar('g-en', S.energy / me); $('t-en').textContent = S.energy + '/' + me; $('b-en').classList.toggle('low', S.energy < me * 0.25);
@@ -220,12 +224,14 @@
       const rows = D.CONTENT.map((c) => ({ c: c, k: T.canMake(S, c) })).sort((a, b) => (a.k.locked ? 1 : 0) - (b.k.locked ? 1 : 0));
       B.innerHTML = rows.map((o) => {
         const c = o.c, k = o.k, fat = T.fatigue(S, c), st = Object.keys(c.w).sort((a, b) => c.w[b] - c.w[a]).map((x) => statOf(x).name).join('·');
+        const reg = T.isRegular(S, c.id), toReg = T.toRegular(S, c.id);
         let d = (k.locked ? '' : stars(T.stars(S, c))) + '<span>' + st + '</span>';
         if (c.price) d += '<span class="need">제작비 ' + wonS(c.price) + '</span>';
         if (fat < 1) d += '<span class="tag fat">식상함 −' + Math.round((1 - fat) * 100) + '%</span>';
+        if (!reg && !k.locked && (S.made[c.id] || 0) >= 2 && toReg <= 3) d += '<span class="tag regn">정규까지 ' + toReg + '편</span>';
         if (!k.ok) d += '<span class="lock">' + esc(k.why) + '</span>';
         return '<button class="crow" data-act="make" data-arg="' + c.id + '"' + (k.ok ? '' : ' disabled') + '><img class="ci" src="' + icon(c.icon) + '" alt=""><span class="cn">' + esc(c.name) +
-          '<span class="tag">' + c.cat + '</span>' + (c.live ? '<span class="tag live">라이브</span>' : '') + (S.trend === c.cat ? '<span class="tag tr">유행</span>' : '') +
+          '<span class="tag">' + c.cat + '</span>' + (reg ? '<span class="tag reg">정규</span>' : '') + (c.live ? '<span class="tag live">라이브</span>' : '') + (S.trend === c.cat ? '<span class="tag tr">유행</span>' : '') +
           '</span><span class="cost">−' + T.costOf(S, c) + '<small>컨디션</small></span><span class="cd">' + d + '</span></button>';
       }).join('');
     } else if (sheetKind === 'stats') {
@@ -233,7 +239,7 @@
       const tr = T.traitOf(S.trait), nxt = D.CONTENT.filter((c) => T.lacks(S, c).length).slice(0, 3);
       B.innerHTML = '<div class="lv"><span class="num">Lv.' + S.level + '</span><div class="bar xp"><i style="width:' + Math.min(100, S.exp / T.need(S.level) * 100) + '%"></i></div><span>' + S.exp + '/' + T.need(S.level) + '</span></div>' +
         '<div id="alloc-zone">' + allocZone() + '</div>' +
-        '<div class="box"><h3>특성 · ' + esc(tr.name) + '</h3><p>' + esc(tr.desc) + '</p></div>' +
+        '<div class="box"><h3>특성 · ' + esc(tr.name) + '</h3><p>' + esc(tr.desc) + '</p></div>' + matesBox() +
         (nxt.length ? '<div class="box"><h3>아직 잠긴 콘텐츠</h3><p>' + nxt.map((c) => esc(c.name) + ' — ' + esc(T.lacks(S, c).join(', '))).join('<br>') + '</p></div>' : '');
     } else if (sheetKind === 'shop') {
       H.textContent = '장비 상점'; M.textContent = won(S.money);
@@ -244,17 +250,35 @@
       }).join('') + '<p class="cs" style="margin:4px 2px 0">장비는 하루를 쓰지 않는다. 작업실을 넓히면 방 배경도 바뀐다.</p>';
     } else if (sheetKind === 'log') {
       H.textContent = '채널 기록'; M.textContent = '영상 ' + S.videos + '편';
-      B.innerHTML = '<div class="fig" id="logfig"><span class="lab">구독자 추이 <b>' + kn(S.subs) + '</b></span><svg aria-label="날짜별 구독자 그래프"></svg></div>' +
+      B.innerHTML = '<div class="fig" id="logfig"><span class="lab">구독자 추이 <b>' + kn(S.subs) + '</b></span><svg aria-label="날짜별 구독자 그래프"></svg></div>' + mixBox() +
         (S.best ? '<div class="box"><h3>최고 조회수</h3><p>「' + esc(S.best.title) + '」 ' + kn(S.best.views) + '회 · ' + S.best.day + '일차</p></div>' : '') +
         '<ul class="logl">' + S.log.slice(0, 40).map((l) => '<li><span class="d">' + l.day + '일</span><span class="' + (l.tone === 'up' ? 'up' : l.tone === 'down' ? 'down' : '') + '">' + esc(l.text) + '</span></li>').join('') + '</ul>';
       chart($('logfig'), S.hist.concat([S.subs]));
     } else if (sheetKind === 'menu') {
       H.textContent = '메뉴'; M.textContent = '';
-      B.innerHTML = '<div class="box"><h3>규칙 한눈에</h3><p>하루에 하나: 방송하기, 휴식, 외출, 알바. 상점과 스탯 찍기는 하루를 쓰지 않는다.<br>콘텐츠마다 쓰는 스탯이 다르고, 별이 많을수록 잘 뽑힌다.<br>이번 주 유행 분야는 조회수가 크게 뛴다. 7일마다 바뀐다.<br>같은 콘텐츠만 하면 시청자가 질린다.<br>사건 선택지는 d20 + 스탯÷2가 목표 이상이면 성공. 20은 대성공, 1은 대실패.<br>구독자 1,000명부터 광고 수익이 들어온다. 멘탈이 0이 되면 강제로 쉰다.</p></div>' +
+      B.innerHTML = '<div class="box"><h3>규칙 한눈에</h3><p>하루에 하나: 방송하기, 휴식, 외출, 알바. 상점과 스탯 찍기는 하루를 쓰지 않는다.<br>콘텐츠마다 쓰는 스탯이 다르고, 별이 많을수록 잘 뽑힌다.<br>이번 주 유행 분야는 조회수가 크게 뛴다. 7일마다 바뀐다.<br>같은 콘텐츠만 하면 시청자가 질린다. 단, 채널 영상의 30% 이상(6편 이상)을 차지하면 정규 콘텐츠가 되어 질리지 않는다. 고정 시청자 덕에 떡락은 덜하지만, 새로울 게 없어서 떡상과 새 구독은 조금 줄어든다.<br>다른 스트리머와 합방하면 사이가 깊어진다. 친구가 되면 깜짝 게스트로 오고, 크루 제안도 온다.<br>사건 선택지는 d20 + 스탯÷2가 목표 이상이면 성공. 20은 대성공, 1은 대실패.<br>구독자 1,000명부터 광고 수익이 들어온다. 멘탈이 0이 되면 강제로 쉰다.</p></div>' +
         '<button class="btn wide" data-act="totitle">저장하고 타이틀로</button>' +
         '<button class="btn wide" data-act="wipe" id="wipe">이 채널 지우고 새로 시작</button>' +
         '<div class="box"><h3>만든 재료</h3><p>배경·캐릭터 그림: AI Horde 커뮤니티 GPU에서 Nova Anime XL로 생성<br>소품 아이콘: Kenney Generic Items (CC0)<br>글꼴: Black Han Sans, IBM Plex Sans KR (OFL)</p></div>';
     }
+  }
+  // 인맥: 만나 본 스트리머와 사이
+  function matesBox() {
+    const mt = T.mates(S);
+    if (!mt.length) return '<div class="box"><h3>인맥</h3><p>아직 합방해 본 사람이 없다. 합방 제안이 오면 받아 보자.</p></div>';
+    return '<div class="box"><h3>인맥</h3><div class="mates">' + mt.map((m) => '<div class="mate"><span class="mava" style="--c:' + (m.char ? LOOK[m.char].c : 'var(--paper2)') + '">' +
+      (m.char ? faceImg(m.char, 32) : '<img class="mi" src="' + icon(m.icon) + '" alt="">') + '</span><span class="mn"><b>' + esc(m.name) + '</b><small>' + esc(m.channel) + (m.duo ? ' · 합방 ' + m.duo + '번' : '') + '</small></span>' +
+      '<span class="rl' + (m.rel >= 2 ? ' p' : m.rel < 0 ? ' m' : '') + '">' + esc(m.label) + '</span></div>').join('') + '</div>' +
+      (S.flags.crew ? '<p style="margin-top:8px">크루 「떡상즈」 소속 · 모든 영상 조회수 ×' + T.TUNE.crewMult + '</p>' : '') + '</div>';
+  }
+  // 채널 구성: 어떤 콘텐츠를 얼마나 올렸나, 정규는 무엇인가
+  function mixBox() {
+    const mx = T.mix(S).slice(0, 5);
+    if (!mx.length) return '';
+    return '<div class="box"><h3>채널 구성</h3>' + mx.map((m) => {
+      const c = T.CONTENT_BY[m.cid], pc = Math.round(m.share * 100);
+      return '<div class="mixr"><span class="mxn">' + esc(c.name) + (m.regular ? '<span class="tag reg">정규</span>' : '') + '</span><span class="bar"><i style="width:' + pc + '%;background:' + (CAT_COLOR[c.cat] || '#888') + '"></i></span><b>' + pc + '%</b></div>';
+    }).join('') + '<p style="margin-top:8px">한 콘텐츠가 채널 영상의 ' + pct(T.TUNE.regShare) + ' 이상(' + T.TUNE.regMin + '편 이상)이면 정규 콘텐츠가 된다. 정규는 식상하지 않고 떡락도 덜하다. 대신 떡상과 새 구독이 조금 줄어든다. ' + pct(T.TUNE.regDrop) + ' 밑으로 떨어지면 빠진다.</p></div>';
   }
   function gearEffect(slot, lv) {
     if (slot === 'room') return '모든 콘텐츠 품질 +' + Math.round((D.ROOM_BONUS[lv] - D.ROOM_BONUS[lv - 1]) * 100) + '%, 휴식 회복 ×' + D.ROOM_REST[lv] + ', 최대 컨디션 +8';
@@ -320,7 +344,10 @@
     if (!lines || !lines.length) return '';
     return '<div class="fxl">' + lines.map((l) => '<span class="' + (l.v > 0 ? 'p' : l.v < 0 ? 'm' : '') + '">' + esc(l.label) + ' <b>' + esc(l.text) + '</b></span>').join('') + '</div>';
   }
-  const band = (tone, ic, title, who) => '<div class="band ' + (tone || '') + '"><span class="ic"><img src="' + icon(ic) + '" alt=""></span><div><h2>' + esc(title) + '</h2>' + (who ? '<div class="who">' + esc(who) + '</div>' : '') + '</div></div>';
+  // npc가 있으면 아이콘 자리에 그 사람 얼굴(그림이 있는 캐릭터)이나 그 사람 아이콘
+  const band = (tone, ic, title, who, npc) => '<div class="band ' + (tone || '') + '">' +
+    (npc && npc.char ? '<span class="ic face" style="--c:' + LOOK[npc.char].c + '">' + faceImg(npc.char, 52) + '</span>' : '<span class="ic"><img src="' + icon((npc && npc.icon) || ic) + '" alt=""></span>') +
+    '<div><h2>' + esc(title) + '</h2>' + (who ? '<div class="who">' + esc(who) + '</div>' : '') + '</div></div>';
 
   async function showUpload(rec) {
     const c = T.CONTENT_BY[rec.cid];
@@ -329,6 +356,7 @@
     if (rec.trend) notes.push('유행 분야 보너스');
     if (rec.buff && rec.buff !== 1) notes.push('효과 ×' + Math.round(rec.buff * 100) / 100);
     if (rec.fatigue) notes.push('식상함 −' + rec.fatigue + '%');
+    if (rec.regular) notes.push('정규 콘텐츠라 식상함 없음');
     if (rec.viral) notes.push('알고리즘이 이 영상을 밀어 줬다');
     if (rec.flop) notes.push('추천에 거의 안 걸렸다');
     const body = '<div class="thumb' + (rec.flop ? ' flop' : '') + '" style="--tc:' + (CAT_COLOR[c.cat] || '#888') + '">' +
@@ -359,10 +387,10 @@
       '<text x="50" y="61" text-anchor="middle" font-family="Black Han Sans, sans-serif" font-size="21" fill="#16141b" id="d20n">' + n + '</text></svg>';
   }
   async function showEvent(ev) {
-    const head = band(ev.tone, ev.icon, ev.title, ev.who);
+    const head = band(ev.tone, ev.icon, ev.title, ev.who, ev.npc);
     if (!ev.choices) {
       const res = T.resolve(S, ev, 0);
-      openModal(mdl(band(res.tone, ev.icon, ev.title, ev.who) + '<div class="mb"><p>' + esc(ev.text) + '</p>' + fxLines(res.lines) + '</div>', '<button class="btn ink wide" data-act="mok">확인</button>'));
+      openModal(mdl(band(res.tone, ev.icon, ev.title, ev.who, ev.npc) + '<div class="mb"><p>' + esc(ev.text) + '</p>' + fxLines(res.lines) + '</div>', '<button class="btn ink wide" data-act="mok">확인</button>'));
       setMood(S.mood); render();
       await waitModal(); closeModal(); return res;
     }
@@ -384,7 +412,7 @@
         '<div class="res ' + (res.ok ? 'ok' : 'no') + '">' + (res.ok ? '성공' : '실패') + (res.crit === 'crit' ? '<span class="crit">대성공 효과 ×1.5</span>' : res.crit === 'fumble' ? '<span class="crit">대실패 효과 ×1.5</span>' : '') + '</div></div></div>';
     }
     const spin = res.dice && !RM;
-    openModal(mdl(band(res.tone, ev.icon, ev.title, ev.who) + '<div class="mb"><p class="who">선택: ' + esc(ch.label) + '</p>' + roll +
+    openModal(mdl(band(res.tone, ev.icon, ev.title, ev.who, ev.npc) + '<div class="mb"><p class="who">선택: ' + esc(ch.label) + '</p>' + roll +
       '<div id="evres"' + (spin ? ' style="visibility:hidden"' : '') + '><p>' + esc(res.text || '') + '</p>' + (res.lines.length ? '<div style="height:10px"></div>' + fxLines(res.lines) : '') + '</div></div>',
       '<button class="btn ink wide" data-act="mok" id="evok"' + (spin ? ' disabled' : '') + '>확인</button>'));
     if (spin) {
@@ -419,6 +447,14 @@
     openModal(mdl('<div class="mb" style="text-align:center;justify-items:center">' + (m.award ? plaqueSVG(m.award) : medalSVG(m.subs)) + '<h2>' + esc(m.title) + '</h2><p>' + esc(m.text) + '</p>' +
       '<div class="fxl" style="justify-content:center"><span class="p">스탯 포인트 <b>+' + m.points + '</b></span><span class="p">멘탈 <b>+' + m.mental + '</b></span>' + (m.monetize ? '<span class="p">광고 수익 <b>시작</b></span>' : '') + '</div></div>',
       '<button class="btn red wide" data-act="mok">좋았어</button>'));
+    await waitModal(); closeModal();
+  }
+  async function showRegular(cid) {
+    const c = T.CONTENT_BY[cid], pc = Math.round(T.shareOf(S, cid) * 100);
+    say(LOOK[S.char].reg(c.name), 4200); setMood('up');
+    openModal(mdl(band('up', c.icon, '정규 편성!', '채널 영상의 ' + pc + '%') + '<div class="mb"><p>이제 「' + esc(c.name) + '」' + ja(c.name, '은') + ' 이 채널의 정규 콘텐츠다. 시청자들이 다음 편을 기다린다.</p>' +
+      fxLines([{ label: '식상함', v: 1, text: '없음' }, { label: '떡락 확률', v: 1, text: times(T.TUNE.regFlop) }, { label: '떡상 확률', v: -1, text: times(T.TUNE.regViral) }, { label: '새 구독', v: -1, text: '×' + T.TUNE.regConv }]) +
+      '<p class="who">고정 시청자가 받쳐 줘서 덜 망하지만, 새로울 게 없어서 크게 터지기도 어렵다. 다른 콘텐츠를 많이 해서 비중이 ' + pct(T.TUNE.regDrop) + ' 밑으로 떨어지면 정규에서 빠진다.</p></div>', '<button class="btn red wide" data-act="mok">좋았어</button>'));
     await waitModal(); closeModal();
   }
   async function showLevelUp(n) {
@@ -460,10 +496,16 @@
         r = T.produce(S, arg);
         if (r.error) { toast(r.error); return; }
         await showUpload(r.rec);
-        setMood(S.mood);
-        const L = LOOK[S.char];
-        say(r.rec.viral ? pick(L.up) : r.rec.flop ? pick(L.down) : r.rec.stars >= 4 ? '이번 건 잘 뽑혔다!' : pick(charOf(S.char).lines));
+        const regNew = r.rec.regNew || [], regDrop = r.rec.regDrop || [];
+        for (const cid of regNew) await showRegular(cid);
+        if (!regNew.length) {
+          setMood(S.mood);
+          const L = LOOK[S.char];
+          say(r.rec.viral ? pick(L.up) : r.rec.flop ? pick(L.down) : r.rec.stars >= 4 ? '이번 건 잘 뽑혔다!' : pick(charOf(S.char).lines));
+        }
         note = (r.rec.live ? '라이브' : '업로드') + ' 조회수 ' + kn(r.rec.views) + (r.rec.viral ? ' 떡상' : r.rec.flop ? ' 떡락' : '');
+        if (regNew.length) note += ' · ' + regNew.map((id) => '「' + T.CONTENT_BY[id].name + '」 정규 편성').join(' · ');
+        if (regDrop.length) note += ' · ' + regDrop.map((id) => '「' + T.CONTENT_BY[id].name + '」 정규 종료').join(' · ');
       } else if (kind === 'rest') {
         r = T.rest(S); setMood('base'); note = '휴식 · 컨디션 +' + r.energy + ' · 멘탈 +' + r.mental;
         say(pick(['하루 푹 잤다. 개운해!', '오늘은 아무것도 안 할 거야.', '충전 완료!']));
@@ -575,7 +617,7 @@
   function boot(data) {
     data = data || {};
     if (data.S && data.S.stats) {
-      S = data.S;
+      S = T.upgrade(data.S);
       if (data.cur === 'end' || (S.over && !S.endless)) showEnd(); else enterLobby();
     } else if (data.cur === 'create' && data.C) { C = data.C; show('create'); renderCreate(); }
     else showTitle();

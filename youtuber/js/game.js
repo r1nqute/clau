@@ -16,17 +16,37 @@
     trendMult: 1.5, trendAgi: 0.008,
     churn: 0.004,
     tailShare: 0.16,
-    eventChance: 0.42, eventChanceIdle: 0.25
+    eventChance: 0.42, eventChanceIdle: 0.25,
+    regShare: 0.3, regMin: 6, regDrop: 0.2,   // 정규 콘텐츠: 채널 영상의 30% 이상(6편 이상)이면 편성, 20% 밑이면 빠짐
+    regViral: 0.5, regFlop: 0.5,               // 정규는 고정 시청자가 받쳐 줘서 떡락이 덜하고, 새로울 게 없어서 떡상도 덜하다
+    regConv: 0.9,                              // 볼 사람은 이미 구독했다: 정규 콘텐츠는 새 구독 전환 ×0.9
+    crewMult: 1.1                              // 크루에 들면 서로 홍보해 줘서 조회수 ×1.1
   };
 
   var STAT_IDS = D.STATS.map(function (x) { return x.id; });
   var CONTENT_BY = {}; D.CONTENT.forEach(function (c) { CONTENT_BY[c.id] = c; });
+  var NPC_BY = {}; D.NPCS.forEach(function (n) { NPC_BY[n.id] = n; });
 
   function rint(R, a, b) { return a + Math.floor(R() * (b - a + 1)); }
   function pick(R, arr) { return arr[Math.floor(R() * arr.length)]; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function gauss(R) { var u = 1 - R(), v = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   function won(n) { return '₩' + Math.round(n).toLocaleString('ko-KR'); }
+  function man(n) {
+    n = Math.round(n);
+    if (n < 1e4) return n.toLocaleString('ko-KR');
+    if (n < 1e8) { var v = n / 1e4; return (v < 100 ? Math.floor(v * 10) / 10 : Math.floor(v)).toLocaleString('ko-KR') + '만'; }
+    return (Math.floor(n / 1e7) / 10).toLocaleString('ko-KR') + '억';
+  }
+  // 받침 보고 조사 붙이기: jo('린', '이') → 린이, jo('하나', '이') → 하나가
+  var JOSA = { '이': ['이', '가'], '은': ['은', '는'], '을': ['을', '를'], '과': ['과', '와'], '아': ['아', '야'], '이다': ['이다', '다'], '이랑': ['이랑', '랑'] };
+  function jo(w, p) {
+    w = String(w);
+    var code = w.charCodeAt(w.length - 1) - 0xAC00, jong = code >= 0 && code < 11172 ? code % 28 : 0;
+    if (p === '으로') return w + (jong && jong !== 8 ? '으로' : '로');
+    var pair = JOSA[p]; if (!pair) return w + p;
+    return w + (jong ? pair[0] : pair[1]);
+  }
 
   // ── 시작 ──
   function rollPool(R) {
@@ -58,11 +78,28 @@
       trend: pick(R, D.CATS), trendDay: 1,
       buffs: [], videos: 0, recent: [], best: null, pool: 0,
       hist: [0], log: [], flags: {}, seen: {}, reached: {},
-      counts: { up: 0, down: 0, viral: 0, flop: 0, live: 0, rest: 0, out: 0, job: 0, scandal: 0 },
+      made: {}, regular: {}, rel: {}, duo: {}, collabWith: null,
+      counts: { up: 0, down: 0, viral: 0, flop: 0, live: 0, rest: 0, out: 0, job: 0, scandal: 0, collab: 0 },
       lastUpload: 0, lowStreak: 0, shadyMoney: 0, mood: 'base', today: null
     };
     s.energy = maxEnergy(s);
     addLog(s, '채널 「' + s.channel + '」 개설. 구독자 0명에서 시작한다.', 'mid');
+    return s;
+  }
+  // 예전 저장에 없던 칸 채우기 (여러 번 불러도 같다)
+  function upgrade(s) {
+    if (!s) return s;
+    if (!s.made) { s.made = {}; (s.recent || []).forEach(function (r) { s.made[r.cid] = (s.made[r.cid] || 0) + 1; }); }
+    if (!s.regular) s.regular = {};
+    if (!s.rel) s.rel = {};
+    if (!s.duo) s.duo = {};
+    if (s.collabWith === undefined) s.collabWith = null;
+    if (!s.counts.collab) s.counts.collab = 0;
+    if (s.flags && s.flags.collab) {
+      var pool = npcCands(s, 'peer');
+      if (pool.length) { var n = pool[s.day % pool.length]; s.collabWith = n.id; s.rel[n.id] = s.rel[n.id] || 0; s.duo[n.id] = s.duo[n.id] || 1; }
+      delete s.flags.collab;
+    }
     return s;
   }
 
@@ -88,15 +125,16 @@
   function trendMult(s, c) { return s.trend === c.cat ? TUNE.trendMult + s.stats.agi * TUNE.trendAgi : 1; }
   function viralChance(s, c) {
     var p = TUNE.viralBase + s.stats.cre * TUNE.viralCre + (c.viral || 0) + (s.trend === c.cat ? TUNE.viralTrend : 0) + (s.trait === 'lucky' ? 0.03 : 0);
-    return Math.min(TUNE.viralCap, p);
+    return Math.min(TUNE.viralCap, p) * (isRegular(s, c.id) ? TUNE.regViral : 1);
   }
   // 채널이 클수록 구독 전환은 둔해진다(이미 볼 사람은 다 봤다)
   function sizeDamp(s) { return Math.pow(1 + s.subs / TUNE.convS0, -TUNE.convK); }
   function convRate(s, c) {
-    return TUNE.conv * c.conv * (1 + s.stats.talk * 0.008 + s.stats.kind * 0.006) * sizeDamp(s);
+    return TUNE.conv * c.conv * (1 + s.stats.talk * 0.008 + s.stats.kind * 0.006) * sizeDamp(s) * (isRegular(s, c.id) ? TUNE.regConv : 1);
   }
-  // 같은 컨텐츠를 연달아 하면 시청자가 질린다
+  // 같은 컨텐츠를 연달아 하면 시청자가 질린다. 정규 콘텐츠는 시청자가 기다리는 거라 질리지 않는다.
   function fatigue(s, c) {
+    if (isRegular(s, c.id)) return 1;
     var n = s.recent.slice(0, 5).filter(function (r) { return r.cid === c.id; }).length;
     return Math.max(0.55, 1 - n * TUNE.fatigue);
   }
@@ -120,6 +158,74 @@
     if ((c.price || 0) > s.money) return { ok: false, why: '제작비 ' + won(c.price) + ' 필요' };
     return { ok: true };
   }
+  // ── 정규 콘텐츠 ──
+  function madeTotal(s) { var t = 0; for (var k in s.made) t += s.made[k]; return t; }
+  function shareOf(s, cid) { var t = madeTotal(s); return t ? (s.made[cid] || 0) / t : 0; }
+  function isRegular(s, cid) { return !!(s.regular && s.regular[cid]); }
+  // 지금부터 이 콘텐츠만 올리면 몇 편 뒤에 정규가 되나
+  function toRegular(s, cid) {
+    if (isRegular(s, cid)) return 0;
+    var n = s.made[cid] || 0, t = madeTotal(s), r = TUNE.regShare;
+    return Math.max(1, TUNE.regMin - n, Math.ceil((r * t - n) / (1 - r) - 1e-9));
+  }
+  function updateRegular(s) {
+    var out = { added: [], dropped: [] }, t = madeTotal(s);
+    Object.keys(s.made).forEach(function (cid) {
+      var sh = s.made[cid] / t, c = CONTENT_BY[cid];
+      if (!c) return;
+      if (!s.regular[cid] && s.made[cid] >= TUNE.regMin && sh >= TUNE.regShare) {
+        s.regular[cid] = s.day; out.added.push(cid);
+        addLog(s, '「' + c.name + '」 정규 편성! 채널 영상의 ' + Math.round(sh * 100) + '%. 이제 식상하지 않다.', 'up');
+      } else if (s.regular[cid] && sh < TUNE.regDrop) {
+        delete s.regular[cid]; out.dropped.push(cid);
+        addLog(s, '「' + c.name + '」 정규 편성이 끝났다. (비중 ' + Math.round(sh * 100) + '%)', 'mid');
+      }
+    });
+    return out;
+  }
+  // 채널 구성: 많이 올린 순
+  function mix(s) {
+    var t = madeTotal(s);
+    return Object.keys(s.made).filter(function (cid) { return CONTENT_BY[cid]; }).map(function (cid) {
+      return { cid: cid, n: s.made[cid], share: t ? s.made[cid] / t : 0, regular: isRegular(s, cid) };
+    }).sort(function (a, b) { return b.n - a.n; });
+  }
+
+  // ── 다른 스트리머들 ──
+  function relOf(s, id) { return (s.rel && s.rel[id]) || 0; }
+  function relLabel(r) { return r <= -2 ? '앙숙' : r === -1 ? '서먹함' : r === 0 ? '아는 사이' : r === 1 ? '합방 동료' : r === 2 ? '친구' : '절친'; }
+  function npcSubs(s, n) { return n.subs || Math.max(300, Math.round(s.subs * n.k / 10) * 10); }
+  // 사건이 상대를 고르는 방식: peer(아무나) friend(친구 이상) cold(만났지만 사이가 안 좋음) duo(합방해 본 사람) last(마지막 합방 상대) 또는 id
+  function npcCands(s, sel) {
+    var pool = D.NPCS.filter(function (n) { return n.char !== s.char; });
+    var met = function (n) { return s.rel && Object.prototype.hasOwnProperty.call(s.rel, n.id); };
+    if (sel === 'peer') return pool.filter(function (n) { return !n.big; });
+    if (sel === 'friend') return pool.filter(function (n) { return !n.big && relOf(s, n.id) >= 2; });
+    if (sel === 'cold') return pool.filter(function (n) { return !n.big && met(n) && relOf(s, n.id) <= 0; });
+    if (sel === 'duo') return pool.filter(function (n) { return !n.big && s.duo && s.duo[n.id] > 0; });
+    if (sel === 'last') return pool.filter(function (n) { return n.id === s.collabWith; });
+    return pool.filter(function (n) { return n.id === sel; });
+  }
+  function pickNpc(R, list) {
+    var tot = 0; list.forEach(function (n) { tot += n.char ? 2 : 1; });
+    var r = R() * tot;
+    for (var i = 0; i < list.length; i++) { r -= list[i].char ? 2 : 1; if (r <= 0) return list[i]; }
+    return list[list.length - 1];
+  }
+  function npcInfo(s, n) {
+    var subs = npcSubs(s, n), met = s.rel && Object.prototype.hasOwnProperty.call(s.rel, n.id);
+    return {
+      id: n.id, name: n.name, channel: n.channel, char: n.char || null, icon: n.icon || null, subs: subs, rel: relOf(s, n.id), met: !!met,
+      who: (n.channel.indexOf(n.name) >= 0 ? '「' + n.channel + '」' : n.name + ' · 「' + n.channel + '」') + ' 구독자 ' + man(subs) + (met ? ' · ' + relLabel(relOf(s, n.id)) : '')
+    };
+  }
+  // 인맥 목록: 만난 적 있는 사람만, 사이 좋은 순
+  function mates(s) {
+    return D.NPCS.filter(function (n) { return n.char !== s.char && s.rel && Object.prototype.hasOwnProperty.call(s.rel, n.id); })
+      .map(function (n) { var i = npcInfo(s, n); i.label = relLabel(i.rel); i.duo = (s.duo && s.duo[n.id]) || 0; return i; })
+      .sort(function (a, b) { return b.rel - a.rel || b.duo - a.duo; });
+  }
+
   function statName(k) { for (var i = 0; i < D.STATS.length; i++) if (D.STATS[i].id === k) return D.STATS[i].name; return k; }
 
   // ── 영상 한 편 ──
@@ -161,13 +267,15 @@
     var trend = trendMult(s, c);
     var ctr = 1 + s.stats.cre * 0.005 + (s.trait === 'face' ? 0.1 : 0);
     var buff = consumeBuffs(s);
+    var reg = isRegular(s, c.id);
     var fat = fatigue(s, c);
+    var crew = s.flags.crew ? TUNE.crewMult : 1;
     var reach = TUNE.baseReach + TUNE.subsReach * Math.pow(s.subs, TUNE.subsExp);
     var noise = Math.exp(gauss(R) * (c.spread || 0.33));
-    var pv = viralChance(s, c), pf = Math.max(0.02, TUNE.flopBase - q * TUNE.flopQ);
+    var pv = viralChance(s, c), pf = Math.max(0.02, TUNE.flopBase - q * TUNE.flopQ) * (reg ? TUNE.regFlop : 1);
     var viral = R() < pv, flop = !viral && R() < pf;
     var vm = viral ? 3 + R() * 9 : flop ? 0.25 + R() * 0.25 : 1;
-    var views = Math.max(3, Math.round(reach * qm * c.appeal * trend * ctr * buff * fat * noise * vm));
+    var views = Math.max(3, Math.round(reach * qm * c.appeal * trend * ctr * buff * fat * crew * noise * vm));
     var conv = convRate(s, c);
     var gained = Math.round(views * conv * (flop ? 0.5 : 1));
     var likes = Math.round(views * (0.025 + s.stats.kind * 0.0006 + (viral ? 0.01 : 0)));
@@ -194,13 +302,17 @@
     var rec = {
       day: s.day, cid: c.id, cat: c.cat, title: fillText(R, pick(R, D.TITLES[c.id])), thumb: pick(R, D.THUMB[c.id]),
       views: views, gained: gained, likes: likes, cmts: cmts, ad: ad, dono: dono, price: price, money: ad + dono,
-      viral: viral, flop: flop, live: !!c.live, stars: st, q: Math.round(q * 10) / 10, exp: expGain, cost: cost, buff: buff, trend: trend > 1, fatigue: fat < 1 ? Math.round((1 - fat) * 100) : 0
+      viral: viral, flop: flop, live: !!c.live, stars: st, q: Math.round(q * 10) / 10, exp: expGain, cost: cost, buff: buff, trend: trend > 1, fatigue: fat < 1 ? Math.round((1 - fat) * 100) : 0,
+      regular: reg, crew: crew > 1, regNew: [], regDrop: []
     };
     rec.comments = makeComments(R, c, rec);
     s.recent.unshift(rec); if (s.recent.length > 12) s.recent.pop();
     if (!s.best || views > s.best.views) s.best = { title: rec.title, views: views, day: s.day, cid: c.id };
     s.mood = viral ? 'up' : flop ? 'down' : 'base';
     addLog(s, (c.live ? '라이브 ' : '업로드 ') + '「' + rec.title + '」 조회수 ' + views.toLocaleString('ko-KR') + (viral ? ' — 떡상!' : flop ? ' — 망했다' : ''), viral ? 'up' : flop ? 'down' : 'mid');
+    s.made[c.id] = (s.made[c.id] || 0) + 1;
+    var rg = updateRegular(s);
+    rec.regNew = rg.added; rec.regDrop = rg.dropped;
     var same = s.recent.slice(0, 6).filter(function (r) { return r.cat === c.cat; }).length;
     return { rec: rec, ctx: { content: true, last: rec, sameCat: same } };
   }
@@ -337,23 +449,34 @@
   // ── 사건 ──
   function sponsorFee(s) { return Math.round((200000 + s.subs * 6) * (1 + s.stats.int * 0.01) / 10000) * 10000; }
 
+  // {name} {last} {fee} {newtrend} {npc} {npcch} {npcsubs}, 조사는 {npc:이} {name:을} 처럼
   function fill(str, s, ctx, data) {
-    return str.replace(/\{(\w+)\}/g, function (m, k) {
-      if (k === 'last') return ctx && ctx.last ? ctx.last.title : (s.recent[0] ? s.recent[0].title : '그 영상');
-      if (k === 'name') return s.name;
-      if (k === 'fee') return won(data.fee);
-      if (k === 'newtrend') return '#' + data.newtrend;
-      return m;
+    return str.replace(/\{(\w+)(?::([^}]+))?\}/g, function (m, k, p) {
+      var v;
+      if (k === 'last') v = ctx && ctx.last ? ctx.last.title : (s.recent[0] ? s.recent[0].title : '그 영상');
+      else if (k === 'name') v = s.name;
+      else if (k === 'fee') v = won(data.fee);
+      else if (k === 'newtrend') v = '#' + data.newtrend;
+      else if (k === 'npc' && data.npc) v = data.npc.name;
+      else if (k === 'npcch' && data.npc) v = data.npc.channel;
+      else if (k === 'npcsubs' && data.npc) v = man(data.npc.subs);
+      else return m;
+      return p ? jo(v, p) : v;
     });
   }
   function instance(e, s, ctx, R) {
-    var data = { fee: sponsorFee(s), newtrend: null };
+    var n = e.npc ? pickNpc(R, npcCands(s, e.npc)) : null;
+    var data = { fee: sponsorFee(s), newtrend: null, npc: n ? npcInfo(s, n) : null };
     if (e.id === 'trendshift') { var nt; do { nt = pick(R, D.CATS); } while (nt === s.trend); data.newtrend = nt; }
+    var f = function (t) { return t ? fill(t, s, ctx, data) : t; };
+    var out = function (o) { return o ? { text: f(o.text), fx: o.fx || {} } : null; };
+    var text = typeof e.text === 'function' ? e.text(n, s) : e.text;
+    var choices = typeof e.choices === 'function' ? e.choices(n, s) : e.choices;
     return {
-      id: e.id, tone: e.tone, title: e.title, icon: e.icon, who: e.who || null, data: data,
-      text: fill(e.text, s, ctx, data), fx: e.fx || null,
-      choices: e.choices ? e.choices.map(function (c) {
-        return { label: c.label, check: c.check || null, coin: c.coin || null, cost: c.cost || 0, ok: c.ok, fail: c.fail || null };
+      id: e.id, tone: e.tone, title: e.title, icon: e.icon, who: data.npc ? data.npc.who : (e.who || null), npc: data.npc, data: data,
+      text: f(text), fx: e.fx || null,
+      choices: choices ? choices.map(function (c) {
+        return { label: f(c.label), check: c.check || null, coin: c.coin || null, cost: c.cost || 0, ok: out(c.ok), fail: out(c.fail) };
       }) : null,
       lastRef: ctx && ctx.last ? ctx.last.day + ':' + ctx.last.title : null
     };
@@ -367,6 +490,7 @@
     var cands = [], total = 0;
     D.EVENTS.forEach(function (e) {
       if (s.seen[e.id] && s.day - s.seen[e.id] < 9) return;
+      if (e.npc && !npcCands(s, e.npc).length) return;
       if (e.when && !e.when(s, ctx)) return;
       var w = e.weight ? e.weight(s, ctx) : 1;
       if (w <= 0) return;
@@ -416,6 +540,12 @@
         if (money) add('수익', money, won);
       }
     }
+    var N = ev && ev.npc;
+    if (fx.npcSubs && N) {
+      var gN = Math.round(N.subs * m(fx.npcSubs));
+      if (fx.subsMin) gN = Math.max(gN, Math.round(m(fx.subsMin)));
+      dSubs += gN;
+    }
     if (dSubs) { s.subs = Math.max(0, s.subs + dSubs); add('구독자', dSubs); }
     var dMoney = 0;
     if (fx.money) dMoney += fx.money;
@@ -450,6 +580,17 @@
     if (fx.staff) { s.gear.staff = Math.max(s.gear.staff, fx.staff); lines.push({ label: '편집자', v: 1, text: D.GEAR.staff.tiers[s.gear.staff].name }); }
     if (fx.trend) { s.trend = ev.data.newtrend; s.trendDay = s.day; lines.push({ label: '트렌드', v: 1, text: '#' + s.trend }); }
     if (fx.skip) lines.push({ label: '휴방', v: -1, text: fx.skip + '일' });
+    if (N && (fx.rel || fx.mend || fx.met || fx.collab)) {
+      var r0 = relOf(s, N.id), r1 = r0;
+      if (fx.rel) r1 = clamp(r0 + fx.rel, -3, 5);
+      if (fx.mend) r1 = Math.max(r1, 0);
+      s.rel[N.id] = r1;
+      if (fx.collab) { s.duo[N.id] = (s.duo[N.id] || 0) + 1; s.collabWith = N.id; s.counts.collab = (s.counts.collab || 0) + 1; }
+      if (r1 !== r0) lines.push({ label: jo(N.name, '과') + ' 사이', v: r1 > r0 ? 1 : -1, text: (r1 > r0 ? '▲ ' : '▼ ') + relLabel(r1) });
+    }
+    if (fx.uncollab) s.collabWith = null;
+    if (fx.crew) { s.flags.crew = true; lines.push({ label: '크루', v: 1, text: '떡상즈 결성' }); }
+    if (fx.uncrew) { delete s.flags.crew; lines.push({ label: '크루', v: -1, text: '해체' }); }
     return lines;
   }
 
@@ -505,6 +646,8 @@
     maxEnergy: maxEnergy, costOf: costOf, quality: quality, stars: stars, fatigue: fatigue, canMake: canMake, lacks: lacks, viralChance: viralChance, trendMult: trendMult,
     produce: produce, rest: rest, outing: outing, job: job, gearNext: gearNext, buy: buy,
     endDay: endDay, breakdown: breakdown, skipDays: skipDays, need: need, levelUps: levelUps, milestones: milestones, allocate: allocate,
-    pickEvent: pickEvent, resolve: resolve, chance: chance, ending: ending, statName: statName, won: won, sponsorFee: sponsorFee
+    pickEvent: pickEvent, resolve: resolve, chance: chance, ending: ending, statName: statName, won: won, sponsorFee: sponsorFee,
+    upgrade: upgrade, jo: jo, man: man, isRegular: isRegular, shareOf: shareOf, toRegular: toRegular, mix: mix,
+    relOf: relOf, relLabel: relLabel, mates: mates, NPC_BY: NPC_BY
   };
 })(typeof window !== 'undefined' ? window : globalThis);

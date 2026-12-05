@@ -166,6 +166,8 @@ img{display:block;max-width:100%}
 .tag.tr{background:var(--hi);border-color:var(--ink);color:var(--ink)}
 .tag.live{background:var(--up);border-color:var(--up);color:#fff}
 .tag.fat{background:#dfe8ff;border-color:#b9cbff;color:#2546a8}
+.tag.reg{background:var(--ink);border-color:var(--ink);color:var(--hi)}
+.tag.regn{background:#fff3c4;border-color:#e9c34a;color:#6b4e00}
 .cd{grid-column:2/4;font-size:13px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:2px 10px}
 .cd .lock{color:var(--down);font-weight:700}
 .cd .need{color:var(--up);font-weight:700}
@@ -193,6 +195,19 @@ img{display:block;max-width:100%}
 .logl li{display:grid;grid-template-columns:48px 1fr;gap:8px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--rule)}
 .logl .d{font:400 14px/1.4 var(--disp);color:var(--ink2)}
 .logl .up{color:#c8102e}.logl .down{color:#1d4fd8}
+/* 인맥, 채널 구성 */
+.mates{display:grid;gap:8px;margin-top:8px}
+.mate{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center}
+.mava{position:relative;width:36px;height:36px;border-radius:50%;border:2px solid var(--ink);background:var(--c);overflow:hidden;display:grid;place-items:center}
+.mava .mi{width:24px;height:24px}
+.mn{display:grid;line-height:1.3}
+.mn b{font-size:15px}
+.mn small{font-size:12px;color:var(--ink2)}
+.rl{font-size:12px;font-weight:700;padding:2px 8px;border-radius:9px;border:2px solid var(--ink);background:var(--paper2);white-space:nowrap}
+.rl.p{background:#ffe3e8}.rl.m{background:#e1e9ff}
+.mixr{display:grid;grid-template-columns:minmax(0,10em) 1fr 40px;gap:8px;align-items:center;font-size:14px;margin-top:8px}
+.mxn{display:flex;gap:4px;align-items:center;font-weight:700;white-space:nowrap;overflow:hidden}
+.mixr b{font:400 15px/1 var(--disp);text-align:right}
 .fig{position:relative;height:150px;border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--paper)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .fig .lab{position:absolute;left:10px;top:8px;font-size:13px;font-weight:700;color:var(--ink2)}
@@ -218,6 +233,7 @@ img{display:block;max-width:100%}
 .band.up{background:var(--up)}.band.down{background:var(--down)}
 .band .ic{width:56px;height:56px;flex:none;border-radius:14px;background:var(--paper);border:2px solid var(--ink);display:grid;place-items:center}
 .band .ic img{width:42px;height:42px}
+.band .ic.face{position:relative;overflow:hidden;background:var(--c);width:56px;height:56px}
 .band h2{margin:0;font:400 26px/1.1 var(--disp)}
 .band .who{color:#ffffffd9}
 .choices{display:grid;gap:8px}
