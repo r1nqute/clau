@@ -16,7 +16,7 @@
   // w: 스탯 비중(합 1) / cost: 컨디션 / appeal: 조회수 배율 / conv: 구독 전환 배율 / tail: 다음 날부터 붙는 꼬리 조회수
   var CONTENT = [
     { id: 'chat', name: '저스트 채팅', icon: 'mic', cat: '토크', live: true, w: { talk: 0.65, kind: 0.35 }, cost: 14, appeal: 0.85, conv: 1.15, tail: 0.15, gear: 'mic', face: 'talk', desc: '시청자랑 수다 떨기. 화술이 전부다.' },
-    { id: 'game', name: '게임 방송', icon: 'gamepad', cat: '게임', live: true, w: { agi: 0.6, talk: 0.4 }, cost: 18, appeal: 1.1, conv: 1.05, tail: 0.3, gear: 'pc', face: 'focus', desc: '손이 빠르면 하이라이트가, 입이 살면 클립이 나온다.' },
+    { id: 'game', name: '게임 방송', icon: 'gamepad', cat: '게임', live: true, gm: 1, lp: 1, gw: 1, w: { agi: 0.6, talk: 0.4 }, cost: 18, appeal: 1.1, conv: 1.05, tail: 0.3, gear: 'pc', face: 'focus', desc: '손이 빠르면 하이라이트가, 입이 살면 클립이 나온다.' },
     { id: 'mukbang', name: '먹방', icon: 'bowl', cat: '먹방', w: { hp: 0.6, talk: 0.2, kind: 0.2 }, cost: 24, appeal: 1.1, conv: 1.0, tail: 0.35, gear: 'cam', face: 'eat', desc: '위장이 곧 장비다. 체력 소모가 크다.' },
     { id: 'eatlive', name: '먹방 라이브', icon: 'teapot', cat: '먹방', live: true, w: { hp: 0.5, talk: 0.3, kind: 0.2 }, cost: 26, appeal: 1.0, conv: 1.0, tail: 0.2, gear: 'cam', face: 'eat', desc: '채팅이랑 수다 떨면서 먹는다. 다시보기는 덜 남지만 후원이 들어온다.' },
     { id: 'vlog', name: '일상 브이로그', icon: 'camcorder', cat: '일상', w: { cre: 0.35, kind: 0.4, look: 0.25 }, cost: 14, appeal: 0.8, conv: 1.3, tail: 0.3, gear: 'cam', face: 'smile', desc: '조회수는 잔잔해도 팬이 단단해진다.' },
@@ -37,12 +37,13 @@
     { id: 'travel', name: '여행 브이로그', icon: 'luggage', cat: '일상', w: { cre: 0.35, hp: 0.25, kind: 0.2, look: 0.2 }, cost: 40, price: 300000, appeal: 1.35, conv: 1.2, tail: 0.5, mental: 8, need: { subs: 10000 }, gear: 'cam', face: 'happy', desc: '경비가 들지만 그림이 산다.' },
     { id: 'project', name: '대형 기획', icon: 'cam-cinema', cat: '기획', w: { cre: 0.4, int: 0.3, hp: 0.3 }, cost: 55, price: 1500000, appeal: 1.45, conv: 1.15, tail: 0.6, need: { cre: 25, int: 20 }, spread: 0.45, gear: 'cam', face: 'focus', desc: '제작비 백오십만 원. 한 방이 크다.' },
     // ◆ 플랫폼 전용 라이브 (plat: 그 플랫폼에서 생방송할 때만 켤 수 있다)
-    { id: 'watchparty', name: 'e스포츠 같이 보기', icon: 'monitor-wide', cat: '게임', live: true, plat: 'chzzk', w: { talk: 0.5, int: 0.3, agi: 0.2 }, cost: 12, appeal: 1.05, conv: 0.9, tail: 0.05, gear: 'mic', face: 'wow', desc: '대회 중계를 틀어 놓고 같이 응원한다. 중계권 때문에 다시보기는 거의 안 남는다.' },
-    { id: 'viewerplay', name: '시청자 참여 게임', icon: 'joystick', cat: '게임', live: true, plat: 'chzzk', w: { kind: 0.4, agi: 0.3, talk: 0.3 }, cost: 16, appeal: 0.95, conv: 1.35, tail: 0.1, gear: 'pc', face: 'happy', desc: '시청자랑 한 팀으로 게임한다. 같이 놀아 본 사람은 잘 안 떠난다.' },
+  // gm: 주 종목으로 하는 게임 콘텐츠(티어 능력이 붙는다) / lp: 랭크 점수가 오르는 배수 / gw: 콘텐츠 스탯 대신 주 종목의 스탯을 쓴다
+    { id: 'watchparty', name: 'e스포츠 같이 보기', icon: 'monitor-wide', cat: '게임', live: true, plat: 'chzzk', gm: 1, w: { talk: 0.5, int: 0.3, agi: 0.2 }, cost: 12, appeal: 1.05, conv: 0.9, tail: 0.05, gear: 'mic', face: 'wow', desc: '대회 중계를 틀어 놓고 같이 응원한다. 중계권 때문에 다시보기는 거의 안 남는다.' },
+    { id: 'viewerplay', name: '시청자 참여 게임', icon: 'joystick', cat: '게임', live: true, plat: 'chzzk', gm: 1, lp: 0.5, w: { kind: 0.4, agi: 0.3, talk: 0.3 }, cost: 16, appeal: 0.95, conv: 1.35, tail: 0.1, gear: 'pc', face: 'happy', desc: '시청자랑 한 팀으로 게임한다. 같이 놀아 본 사람은 잘 안 떠난다.' },
     { id: 'global', name: '영어 방송', icon: 'passport', cat: '토크', live: true, plat: 'twitch', w: { int: 0.5, talk: 0.3, kind: 0.2 }, cost: 18, appeal: 1.25, conv: 0.95, tail: 0.2, viral: 0.03, need: { int: 14 }, gear: 'mic', face: 'talk', desc: '해외 시청자와 영어로 수다를 떤다. 한국 문화 질문이 쏟아진다. 영어 실력은 지능으로 본다.' },
     { id: 'irl', name: '야외 IRL 방송', icon: 'phone-old', cat: '일상', live: true, plat: 'twitch', w: { agi: 0.4, talk: 0.4, hp: 0.2 }, cost: 24, appeal: 1.3, conv: 0.9, tail: 0.1, risk: 'scandal', spread: 0.5, gear: 'cam', face: 'wow', desc: '폰 하나 들고 서울 거리를 걸으며 방송한다. 무슨 일이 생길지 모른다.' },
     { id: 'radio', name: '보이는 라디오', icon: 'cassette', cat: '토크', live: true, plat: 'soop', w: { talk: 0.45, sing: 0.3, kind: 0.25 }, cost: 14, appeal: 0.9, conv: 1.1, tail: 0.2, gear: 'mic', face: 'talk', desc: '사연을 읽고 신청곡을 부르는 심야 방송. 애청자들이 별풍선으로 사연을 보낸다.' },
-    { id: 'match', name: '멸망전 팀 대결', icon: 'arcade', cat: '게임', live: true, plat: 'soop', w: { agi: 0.5, talk: 0.3, hp: 0.2 }, cost: 26, appeal: 1.4, conv: 1.0, tail: 0.3, spread: 0.5, need: { agi: 12 }, gear: 'pc', face: 'focus', desc: '스트리머 여럿이 팀을 짜서 붙는 대회. 지면 벌칙, 이기면 상금.' },
+    { id: 'match', name: '멸망전 팀 대결', icon: 'arcade', cat: '게임', live: true, plat: 'soop', gm: 1, lp: 1.2, w: { agi: 0.5, talk: 0.3, hp: 0.2 }, cost: 26, appeal: 1.4, conv: 1.0, tail: 0.3, spread: 0.5, need: { agi: 12 }, gear: 'pc', face: 'focus', desc: '스트리머 여럿이 팀을 짜서 붙는 대회. 지면 벌칙, 이기면 상금.' },
     // ◆ 버튜버 전용 (vt: 있어야 하는 아바타 등급)
     { id: 'asmr', name: 'ASMR 방송', icon: 'headphones', cat: '음악', live: true, vt: 1, w: { sing: 0.45, kind: 0.35, talk: 0.2 }, cost: 12, appeal: 0.85, conv: 1.1, tail: 0.7, gear: 'mic', face: 'smile', desc: '속삭이는 목소리와 빗소리. 잠들기 전에 틀어 두는 사람이 많아서 꼬리가 길다.' },
     { id: 'outfit', name: '신의상 공개 방송', icon: 'palette', cat: '뷰티', live: true, vt: 2, w: { cre: 0.4, talk: 0.3, look: 0.3 }, cost: 20, price: 800000, appeal: 1.5, conv: 1.3, tail: 0.3, gear: 'cam', face: 'happy', desc: '새 의상을 입은 아바타를 처음 공개한다. 의상 제작비 팔십만 원.' },
@@ -79,6 +80,61 @@
     { tier: 2, name: 'Live2D 아바타', short: 'Live2D', price: 1500000, look: 18, desc: '눈 깜빡임, 머리카락 흔들림까지. 버튜버의 기본.' },
     { tier: 3, name: '3D 아바타', short: '3D', price: 6000000, look: 26, desc: '전신이 움직인다. 3D 라이브와 댄스 커버를 할 수 있다.' }
   ];
+
+  // ── 게임 종목 ── 게임 방송·시청자 참여 게임·멸망전·e스포츠 같이 보기는 '주 종목'으로 한다.
+  // w: 게임 방송 품질에 들어가는 스탯(게임 방송은 콘텐츠 대신 종목의 스탯을 쓴다) / plat: 그 플랫폼에서 라이브할 때 게임 콘텐츠 품질 배수
+  // top: 다이아몬드 위 두 티어 이름 / solo: 1대1 게임이라 대회에 팀원이 없다
+  // 게임 이름만 빌렸다. 티어 구간, 수치, 대회는 모두 게임 속 설정이다.
+  var GAMES = [
+    { id: 'lol', name: '리그 오브 레전드', short: '롤', icon: 'compass', w: { int: 0.4, agi: 0.4, talk: 0.2 }, plat: { chzzk: 1.06, soop: 1.03 }, top: ['마스터', '챌린저'],
+      about: '5대5 팀 전략 게임. 판단과 손이 반반이다. 국내에서 가장 많이 보는 게임이라 치지직에서 잘 된다.' },
+    { id: 'valo', name: '발로란트', short: '발로', icon: 'crosshair', w: { agi: 0.6, int: 0.2, talk: 0.2 }, plat: { chzzk: 1.04, twitch: 1.08 }, top: ['불멸', '레디언트'],
+      about: '5대5 전술 슈팅. 에임이 전부다. 해외 시청자가 많이 봐서 트위치와 궁합이 좋다.' },
+    { id: 'pubg', name: '배틀그라운드', short: '배그', icon: 'backpack', w: { agi: 0.5, int: 0.3, hp: 0.2 }, plat: { soop: 1.06, twitch: 1.03 }, top: ['마스터', '서바이버'],
+      about: '백 명이 떨어져 한 명이 남는 배틀로얄. 한 판이 길어서 오래 버티는 체력도 실력이다.' },
+    { id: 'ow', name: '오버워치 2', short: '옵치', icon: 'joystick', w: { agi: 0.5, talk: 0.3, kind: 0.2 }, plat: { twitch: 1.06 }, top: ['그랜드마스터', '챔피언'],
+      about: '5대5 영웅 슈팅. 팀원과 말이 잘 통하면 이긴다. 친절하면 트롤이 덜 나온다.' },
+    { id: 'sc', name: '스타크래프트', short: '스타', icon: 'keyboard', w: { int: 0.5, agi: 0.5 }, plat: { soop: 1.1 }, top: ['마스터', '그랜드마스터'], solo: true,
+      about: '1대1 실시간 전략. 숲에서 오래 사랑받는 종목이다. 대회에 팀원 없이 혼자 나간다.' }
+  ];
+  // 티어 여덟 단계. 아래 여섯은 종목 공통, 위 둘은 종목마다 이름이 다르다(GAMES.top).
+  // 티어 능력은 주 종목 게임 콘텐츠에 붙는다. q: 품질 배수 / viral: 떡상 확률 +%p / flop: 떡락 확률 배수 / dono: 후원 배수 / cup: 대회 판정 보너스
+  var TIER_NAMES = ['아이언', '브론즈', '실버', '골드', '플래티넘', '다이아몬드'];
+  var TIERS = [
+    { color: '#6f6a64', q: 0.95, viral: 0.005, cup: -2, note: '못해서 웃긴 클립이 가끔 돈다' },
+    { color: '#a86b3c', q: 1, cup: -1 },
+    { color: '#8e9aa6', q: 1.02, cup: 0 },
+    { color: '#d9a400', q: 1.04, cup: 0, note: '치지직컵 신청 자격이 생긴다' },
+    { color: '#2fa58c', q: 1.06, viral: 0.005, flop: 0.95, cup: 1 },
+    { color: '#3f7cff', q: 1.08, viral: 0.01, flop: 0.9, dono: 1.1, cup: 1 },
+    { color: '#9b5cf6', q: 1.11, viral: 0.015, flop: 0.85, dono: 1.15, cup: 2, note: '객원 해설 섭외가 온다' },
+    { color: '#ff3355', q: 1.14, viral: 0.02, flop: 0.8, dono: 1.2, cup: 2, note: '프로팀 스카우트가 지켜본다' }
+  ];
+
+  // ── 대회 ── 해마다 같은 날 열린다(연장 방송이면 100일마다 다시). 열리기 열흘 전부터 하루 전까지 신청하고, 그날 출전하면 하루를 쓴다.
+  // host: 그 플랫폼에서 라이브해야 신청할 수 있다 / invite: 구독자가 이만큼 넘으면 다른 플랫폼이어도 초청 / games: 나갈 수 있는 종목(null이면 아무거나)
+  // need: 주 종목 티어·구독자 조건 / prize: 우승·준우승·4강·8강 상금 / fame: 구독자 보상 배수 / dc: 라운드마다 이겨야 하는 목표값 / team: 팀전
+  // 대회 이름은 플랫폼 이름을 빌렸고, 날짜·상금·규칙은 모두 게임 속 설정이다.
+  var TOURNEYS = [
+    { id: 'pcbang', name: '동네 PC방 대회', icon: 'keyboard', host: null, days: [12, 47, 82], games: null, need: { tier: 1 }, team: false,
+      prize: [500000, 200000, 100000], fame: 0.4, dc: [10, 12, 14],
+      about: '단골 PC방 사장님이 여는 작은 대회. 상금은 작아도 첫 대회로 딱이다. 종목은 아무거나.' },
+    { id: 'soopmj', name: '숲 멸망전', icon: 'arcade', host: 'soop', invite: 30000, days: [25, 55, 85], games: ['lol', 'pubg', 'sc'], need: { tier: 2, subs: 3000 }, team: true,
+      prize: [15000000, 6000000, 2000000, 800000], fame: 1.3, dc: [12, 14, 16, 18],
+      about: '숲 스트리머들이 팀을 짜서 붙는 멸망전. 지면 벌칙, 이기면 상금. 애청자 응원이 뜨겁다.' },
+    { id: 'chzzkcup', name: '치지직컵', icon: 'gamepad', host: 'chzzk', invite: 50000, days: [30, 60, 90], games: ['lol', 'valo'], need: { tier: 3, subs: 5000 }, team: true,
+      prize: [20000000, 8000000, 3000000, 1000000], fame: 1.6, dc: [13, 15, 17, 19],
+      about: '치지직 스트리머 팀 대항전. 중계 시청자가 많아서 잘하면 크게 뜬다.' },
+    { id: 'twinv', name: '트위치 인비테이셔널', icon: 'passport', host: 'twitch', invite: 80000, days: [35, 70], games: ['valo', 'ow', 'pubg'], need: { tier: 4, subs: 8000 }, team: true,
+      prize: [25000000, 10000000, 4000000, 1500000], fame: 1.5, dc: [14, 16, 18, 20],
+      about: '해외 스트리머까지 부르는 국제 초청전. 클립이 해외 커뮤니티로 퍼진다.' },
+    { id: 'creleague', name: '크리에이터 e스포츠 리그', icon: 'monitor-wide', host: null, days: [50, 95], games: null, need: { tier: 4, subs: 30000 }, team: true,
+      prize: [30000000, 12000000, 5000000, 2000000], fame: 2, dc: [15, 17, 19, 21],
+      about: '구독자 3만 명이 넘는 크리에이터만 나오는 큰 리그. 플랫폼 상관없이 누구나 신청할 수 있다.' }
+  ];
+  // 상대 팀 이름이 모자랄 때 쓴다
+  var CUP_FOES = ['팀 고인물', '팀 새벽세시', '치킨은반반', '민초연합', '랭크 지박령', '피지컬 괴물들', '퇴근하고싶다', '탕수육부먹파', '팀 에임핵아님', '버스기사 협회'];
+  var GAME_BY = {}; GAMES.forEach(function (g) { GAME_BY[g.id] = g; });
 
   var GEAR = {
     mic: { name: '마이크', icon: 'mic', tiers: [
@@ -310,7 +366,7 @@
   };
   var TITLES = {
     chat: ['오늘 진짜 별일 다 있었음 (수다)', '구독자랑 밸런스 게임 하기', '새벽 수다방, 아무 얘기나', '고민 상담 해 드립니다', 'TMI 대방출 Q&A'],
-    game: ['{game} 랭크 {n}연승 도전', '구독자랑 {game} 내전 ㅋㅋㅋ', '{game} 처음 해 봤는데 재능 있는 듯?', '이 판은 진짜 레전드였다', '{game} 노데스 클리어 도전'],
+    game: ['{game} 랭크 {n}연승 도전', '구독자랑 {game} 내전 ㅋㅋㅋ', '[{game}] {tier} 구간 솔랭 실화냐', '이 판은 진짜 레전드였다', '{tier} 탈출할 때까지 안 끕니다 ({game})', '{game} 장인 되는 법 ({tier} 시점)'],
     eatlive: ['[먹방 라이브] {food} 같이 먹어요', '{food} {n}인분 라이브로 도전', '야식 {food} 라이브 (채팅 읽음)', '시청자 추천 {food} 먹방 라이브'],
     mukbang: ['{food} {n}인분 혼자 다 먹기', '편의점 신상 전부 먹어 봄', '맵기 {n}단계 {food} 도전', '{food} 먹방 (소리 주의)', '치팅데이 {food} 폭식'],
     beauty: ['데일리 메이크업 {n}분 컷', '{style} 코디 일주일', '자취생 저렴이 화장품 추천', '{n}만 원으로 {style} 완성하기', '퍼스널 컬러 진단 받아 봄'],
@@ -331,7 +387,7 @@
     travel: ['{city} {n}박 {m}일 여행', '혼자 {city} 가기', '{city} 현지인 맛집 투어'],
     project: ['[대형기획] 구독자 {n}0명과 {big}', '제작비 몰빵한 {big}', '한 달 준비한 {big}'],
     watchparty: ['결승전 같이 보기 (화면은 중계 채널에서)', '{game} 리그 같이 응원해요', '오늘 경기 예측 맞히면 이벤트', '역전승 나오면 소리 지름 주의'],
-    viewerplay: ['시청자랑 {game} 한 판 (선착순 참여)', '시청자 팀 vs 내 팀 {game} 대결', '참여하신 분 전원 칭호 드림 ({game})', '시참 {n}판 연속'],
+    viewerplay: ['시청자랑 {game} 한 판 (선착순 참여)', '시청자 팀 vs 내 팀 {game} 대결', '참여하신 분 전원 칭호 드림 ({game})', '시참 {n}판 연속', '{tier} 스트리머랑 {game} 한 판'],
     global: ['Korean streamer talks with world chat', '영어로 한국 문화 Q&A', 'Teaching Korean slang to chat', '해외 시청자랑 {food} 얘기'],
     irl: ['서울 밤거리 IRL 산책', '{place} IRL 라이브', '폰 하나 들고 {city} 걷기', '편의점 신상 털기 IRL'],
     radio: ['[보이는 라디오] 오늘 밤의 사연', '새벽 두 시, 사연 읽어 드려요', '신청곡 받는 심야 라디오', '[라디오] {genre} 특집'],
@@ -817,7 +873,7 @@
         { label: '{myplat}에 남는다', ok: { text: '"지금 플랫폼이 편해요." 정중히 거절했다.', fx: { flag: 'platoffer', mental: 2 } } }] },
     // ◆ 버튜버
     { id: 'vt_3d', tone: 'up', title: '3D 데뷔 쇼케이스', icon: 'discs', who: '{mycorp}',
-      when: function (s) { return s.vt && s.vt.agency && s.vt.tier < 3 && s.subs >= 50000; }, weight: function () { return 3; },
+      when: function (s) { return s.vt && s.corp && CORP_AV[s.corp.id] && s.vt.tier < 3 && s.subs >= 50000; }, weight: function () { return 3; },
       text: '{mycorp}에서 3D 아바타를 만들어 준다는 연락이 왔다. 쇼케이스 날짜가 잡혔다.',
       choices: [
         { label: '무대에서 노래한다', check: { stat: 'sing', dc: 15 },
@@ -852,8 +908,127 @@
         { label: '같이 디자인한다', check: { stat: 'cre', dc: 13 },
           ok: { text: '선주문이 하루 만에 마감됐다.', fx: { moneySubs: 15, moneyMin: 1200000, subsPct: 0.02 } },
           fail: { text: '디자인이 늦어져 배송이 밀렸다. 그래도 팔리긴 했다.', fx: { money: 400000, mental: -4 } } },
-        { label: '아직은 이르다', ok: { text: '팬이 더 모이면 하기로 했다.', fx: { mental: 2 } } }] }
+        { label: '아직은 이르다', ok: { text: '팬이 더 모이면 하기로 했다.', fx: { mental: 2 } } }] },
+    // ◆ 게임 종목·티어 ({game} 주 종목 줄임말 · {gamefull} 정식 이름 · {tier} 지금 티어 · {next} 다음 티어)
+    { id: 'g_season', tone: 'mid', title: '새 시즌 개막', icon: 'gamepad', who: '{gamefull}',
+      when: function (s) { return gTier(s) >= 0 && s.day >= 15 && gPlayed(s) >= 4; }, weight: function () { return 0.8; },
+      text: '{gamefull} 새 시즌이 열렸다. 시즌 첫 판들이 이번 시즌 출발점을 정한다. 채팅창: "이번 시즌 목표 티어는?"',
+      choices: function (n, s) { return [
+        { label: '시즌 첫 판을 방송으로 켠다', check: { stat: gStats(s)[0], dc: 13 },
+          ok: { text: '첫 다섯 판 중 네 판을 이겼다. "출발 좋다!" 채팅창이 축제다.', fx: { lp: 40, subsPct: 0.015, subsMin: 30, mental: 4 } },
+          fail: { text: '시즌 첫날부터 연패했다. 이번 시즌도 험난하다.', fx: { lp: -25, mental: -5 } } },
+        { label: '조용히 손만 푼다', ok: { text: '방송은 쉬고 연습만 했다. 감은 확실히 올라왔다.', fx: { lp: 12, energy: -8 } } }]; } },
+    { id: 'g_patch', tone: 'mid', title: '대규모 패치', icon: 'wrench', who: '{gamefull}',
+      when: function (s) { return gTier(s) >= 0 && gPlayed(s) >= 3; },
+      text: '{game} 대규모 패치가 떴다. 메타가 통째로 바뀌어서 다들 우왕좌왕이다.',
+      choices: function (n, s) { return [
+        { label: '패치 노트 정리 방송을 한다', check: { stat: 'int', dc: 13 },
+          ok: { text: '"이 사람 설명 듣고 이해했다" 패치 정리 다시보기가 검색 상위에 걸렸다.', fx: { buff: { mult: 1.3, uses: 2, label: '패치 분석' }, subsMin: 20, lp: 10 } },
+          fail: { text: '분석이 다 틀렸다. 다음 날 바로 핫픽스가 나왔다.', fx: { mental: -4 } } },
+        { label: '새 메타를 남들보다 먼저 탄다', check: { stat: gStats(s)[0], dc: 14 },
+          ok: { text: '하루 먼저 새 메타를 탔다. 연승이다.', fx: { lp: 30, mental: 4 } },
+          fail: { text: '아직 손에 안 익었다. 연패.', fx: { lp: -15, mental: -4 } } }]; } },
+    { id: 'g_tilt', tone: 'down', title: '연패의 늪', icon: 'joystick', who: '{game} 랭크',
+      when: function (s, c) { return gTier(s) >= 0 && c.content && c.last && !!LP_CIDS[c.last.cid]; },
+      text: '오늘따라 팀운이 없다. 다섯 판 내리 졌다. 채팅창에 "오늘은 그만 ㄱㄱ"가 올라온다.',
+      choices: [
+        { label: '"한 판만 더" 이를 악문다', check: { stat: 'hp', dc: 13 },
+          ok: { text: '여섯 번째 판에서 캐리했다. 연패를 끊는 장면이 클립으로 돌았다.', fx: { lp: 10, boost: [1.2, 1.6] } },
+          fail: { text: '결국 일곱 연패. 방송을 끄고 한참 천장만 봤다.', fx: { lp: -25, mental: -8 } } },
+        { label: '웃으면서 접는다', check: { stat: 'kind', dc: 11 },
+          ok: { text: '"졌잘싸!" 시청자들이 오히려 위로해 줬다.', fx: { lp: -10, mental: 3 } },
+          fail: { text: '웃으려 했는데 표정이 굳어 있었다.', fx: { lp: -10, mental: -4 } } }] },
+    { id: 'g_duo', tone: 'up', title: '랭크 듀오 신청', icon: 'gamepad', npc: 'gamer',
+      when: function (s) { return gTier(s) >= 1 && gPlayed(s) >= 2; },
+      text: '{npc:이} 연락해 왔다. "{game} {tier}라며? 같이 랭크 올려 보자. 듀오 방송 어때?"',
+      choices: function (n, s) { return [
+        { label: '듀오 방송을 켠다', check: { stat: gStats(s)[0], dc: 13 },
+          ok: { text: '호흡이 척척 맞았다. 연승 행진에 양쪽 채팅창이 동시에 터졌다.', fx: { npcSubs: 0.05, subsMin: 40, lp: 30, rel: 1, collab: 1, exp: 20 } },
+          fail: { text: '서로 탓하다가 연패했다. 그래도 그 티격태격이 웃겼다는 반응.', fx: { npcSubs: 0.015, lp: -10, collab: 1 } } },
+        { label: '오늘은 솔로 랭크만', ok: { text: '"다음에 꼭 하자!"', fx: { met: 1 } } }]; } },
+    { id: 'g_cheat', tone: 'down', title: '핵 의심 글', icon: 'newspaper', who: '커뮤니티',
+      when: function (s) { return gTier(s) >= 5 && s.subs >= 3000; },
+      text: '"{name} {tier} 이거 프로그램 쓰는 거 아님?" 내 플레이를 프레임 단위로 뜯어본 글이 올라왔다.',
+      choices: [
+        { label: '손 캠 켜고 풀 방송한다', check: { stat: 'agi', dc: 14 },
+          ok: { text: '손이 화면보다 빨랐다. "의심해서 죄송합니다" 댓글이 줄을 이었다.', fx: { subsPct: 0.04, subsMin: 60, mental: 6 } },
+          fail: { text: '긴장해서 평소만큼 안 됐다. "역시 수상하다"는 소리까지 들었다.', fx: { subsPct: -0.02, mental: -10 } } },
+        { label: '전적과 다시보기를 차분히 공개한다', check: { stat: 'int', dc: 12 },
+          ok: { text: '몇 달 치 다시보기를 정리해서 올렸다. 의심하던 사람들이 조용해졌다.', fx: { subsPct: 0.01, mental: 4 } },
+          fail: { text: '정리하는 동안 일주일 내내 욕을 먹었다.', fx: { mental: -8 } } }] },
+    { id: 'g_pro', tone: 'up', title: '프로팀 입단 테스트', icon: 'idcard', who: '프로게임단 스카우트',
+      when: function (s) { return gTier(s) >= 7 && !s.flags.proTest; }, weight: function () { return 3; },
+      text: '{game} 프로게임단에서 연락이 왔다. {tier} 스트리머가 있다는 소문을 듣고 입단 테스트를 보러 오라고 한다.',
+      choices: function (n, s) { return [
+        { label: '테스트 과정을 방송으로 공개한다', check: { stat: gStats(s)[0], dc: 17 },
+          ok: { text: '테스트 통과. "방송이 더 좋다"며 입단은 정중히 거절했다. 그 장면 하나로 레전드가 됐다.', fx: { subsPct: 0.08, subsMin: 2000, exp: 50, mental: 10, flag: 'proTest' } },
+          fail: { text: '프로의 벽은 높았다. 그래도 끝까지 해낸 모습에 응원이 쏟아졌다.', fx: { subsPct: 0.03, subsMin: 500, mental: -2, flag: 'proTest' } } },
+        { label: '방송이 좋다며 사양한다', ok: { text: '"저는 방송하는 게 좋아요." 시청자들이 안도했다.', fx: { subsPct: 0.01, mental: 4, flag: 'proTest' } } }]; } },
+    // ◆ 대회와 구독자 이벤트 ({cup} 신청할 수 있는 대회 · {cupday} 그 날짜 · {lastcup} 마지막으로 나간 대회 · {signcup} 신청해 둔 대회)
+    { id: 'cup_scout', tone: 'up', title: '대회 팀 합류 제안', icon: 'trophy', npc: 'gamer', cup: 'open',
+      text: '{npc:이} 연락해 왔다. "{cup} 같이 나갈래? 우리 팀에 {game} 잘하는 사람이 필요해." 대회는 {cupday}.',
+      choices: [
+        { label: '같이 나간다 (참가 신청)', ok: { text: '{cup} 참가 신청 완료. {npc:과} 한 팀이다.', fx: { cupSign: 1, rel: 1 } } },
+        { label: '이번엔 쉰다', ok: { text: '"다음 대회 때는 꼭 같이 하자!"', fx: { met: 1 } } }] },
+    { id: 'cup_pledge', tone: 'mid', title: '우승 공약', icon: 'trophy', who: '{signcup} · {signday}',
+      when: function (s) { return !!signedSoon(s); }, weight: function () { return 2.5; },
+      text: '{signcup} 출전 소식에 채팅창이 들썩인다. "우승하면 뭐 해 줄 거예요? 공약 걸어 주세요!"',
+      choices: [
+        { label: '"우승하면 상금 절반 구독자 나눔!"', ok: { text: '공약이 퍼지면서 응원하러 오겠다는 시청자가 늘었다. 대회 날 응원 +1.', fx: { pledge: 'share', subsMin: 30 } } },
+        { label: '"우승 못 하면 벌칙 방송!"', ok: { text: '"벌칙 보려고 응원 안 함 ㅋㅋ" 그래도 다들 기대 중이다. 대회 날 응원 +1.', fx: { pledge: 'penalty', subsMin: 20 } } },
+        { label: '공약은 부담스럽다', ok: { text: '"실력으로 보여 드릴게요."', fx: { mental: 2 } } }] },
+    { id: 'cup_clip', tone: 'up', title: '대회 명장면 역주행', icon: 'cam-cinema', who: '{lastcup}',
+      when: function (s) { var L = s.cups && s.cups.last; return !!L && L.wins >= 1 && s.day - L.day <= 4; }, weight: function () { return 2; },
+      text: '{lastcup}에서 나온 내 플레이가 하이라이트 영상으로 돌고 있다. 조회수가 계속 오른다.',
+      choices: [
+        { label: '본인 등판, 리뷰 영상을 올린다', check: { stat: 'cre', dc: 12 },
+          ok: { text: '"본인 등판" 리뷰 영상이 원본보다 더 떴다.', fx: { subsPct: 0.035, subsMin: 100, exp: 20 } },
+          fail: { text: '편집이 늦어서 화제가 식은 뒤에 올라갔다.', fx: { subsMin: 30 } } },
+        { label: '고정 댓글로 감사 인사만', ok: { text: '"채널 구독하고 왔습니다" 댓글이 줄줄이 달렸다.', fx: { subsPct: 0.012, subsMin: 40 } } }] },
+    { id: 'cup_cast', tone: 'up', title: '객원 해설 섭외', icon: 'mic', who: 'e스포츠 중계진',
+      when: function (s) { return gTier(s) >= 6 || (gTier(s) >= 4 && s.subs >= 20000); },
+      text: '{game} 대회 중계진에서 연락이 왔다. {tier} 스트리머의 눈으로 객원 해설을 해 달라고 한다.',
+      choices: [
+        { label: '해설석에 앉는다', check: { stat: 'talk', dc: 14 },
+          ok: { text: '"이 해설 누구야?" 중계 채팅창에 내 채널 링크가 돌았다.', fx: { subsPct: 0.04, subsMin: 150, money: 800000, exp: 25 } },
+          fail: { text: '말이 꼬여서 선수 이름을 두 번 틀렸다. 출연료는 받았다.', fx: { money: 800000, mental: -5 } } },
+        { label: '방송 일정이 있어서 거절한다', ok: { text: '"다음 시즌에 다시 연락드릴게요."', fx: { mental: 2 } } }] },
+    { id: 'cup_host', tone: 'up', title: '시청자 대회 열기', icon: 'trophy', who: '구독자 이벤트',
+      when: function (s) { return gTier(s) >= 0 && s.subs >= 2000 && gPlayed(s) >= 3; },
+      text: '채팅창에 "구독자 대회 열어 주세요!" 요청이 쏟아진다. 상금을 걸고 시청자끼리 {game} 대회를 열어 볼까?',
+      choices: [
+        { label: '상금 걸고 크게 연다 (₩1,000,000)', cost: 1000000, check: { stat: 'cre', dc: 13 },
+          ok: { text: '참가 신청이 수백 명. 결승전은 동시 시청자 기록을 갈아 치웠다.', fx: { money: -1000000, subsPct: 0.06, subsMin: 300, mental: 8, exp: 30 } },
+          fail: { text: '진행이 늘어져 새벽까지 갔다. 그래도 참가자들은 즐거워했다.', fx: { money: -1000000, subsPct: 0.02, subsMin: 100, energy: -15 } } },
+        { label: '문화상품권 걸고 작게 연다 (₩200,000)', cost: 200000, check: { stat: 'kind', dc: 11 },
+          ok: { text: '소소하지만 따뜻했다. 참가자들이 단골 시청자가 됐다.', fx: { money: -200000, subsPct: 0.025, subsMin: 60, mental: 5 } },
+          fail: { text: '참가자가 생각보다 적었다. 그래도 온 사람들은 즐거워했다.', fx: { money: -200000, subsMin: 15 } } },
+        { label: '다음에 열기로 한다', ok: { text: '"구독자 더 모이면 꼭 열게요!"', fx: { mental: 1 } } }] },
+    // ◆ 소속사 ({corp} 제안한 회사 · {mycorp} 지금 회사)
+    { id: 'corp_poach', tone: 'mid', title: '이적 제안', icon: 'briefcase', corp: 'poach', who: '{corp} · {corpwhere}',
+      when: function (s) { return !!s.corp && s.subs >= 20000 && s.day - (s.corp.since || 1) >= 10; },
+      text: function (n, s) {
+        return CORP_KIND[s.corp.id] === 'job' ? '{corp}에서 연락이 왔다. 회사를 그만두고 전업 크리에이터로 넘어오면 바로 계약하겠다고 한다. 게임 속 조건은 {corpgood}, 광고 수익의 {corpcut}는 회사 몫.'
+          : '{corp}에서 조용히 연락이 왔다. {mycorp:과}의 계약을 정리하고 넘어오라고 한다. 위약금은 회사가 대신 내 준다. 게임 속 조건은 {corpgood}, 광고 수익의 {corpcut}는 회사 몫.';
+      },
+      choices: [
+        { label: '{corp:으로} 옮긴다', ok: { text: '{mycorp}에 작별 인사를 하고 {corp:과} 새 계약서에 사인했다.', fx: { corpMove: 1 } } },
+        { label: '{mycorp}에 남는다', ok: { text: '"지금 자리가 좋아요." 정중히 거절했다. 소문을 들은 회사가 보너스를 챙겨 줬다.', fx: { mental: 4, money: 500000 } } }] }
   ];
+  // 사건 조건에 쓰는 작은 도우미
+  function gTier(s) { var e = s.game && s.tiers && s.tiers[s.game]; return e ? e.t : -1; }   // 주 종목 티어(주 종목이 없으면 -1)
+  function gStats(s) { var g = GAME_BY[s.game] || GAMES[0]; return Object.keys(g.w).sort(function (a, b) { return g.w[b] - g.w[a]; }); }   // 주 종목에서 많이 쓰는 스탯 순
+  function gPlayed(s) { return (s.made.game || 0) + (s.made.viewerplay || 0) + (s.made.match || 0); }
+  var LP_CIDS = { game: 1, viewerplay: 1, match: 1 };
+  // 신청해 둔 대회 중 이레 안에 열리고 아직 공약이 없는 것
+  function signedSoon(s) {
+    var sg = s.cups && s.cups.signed, best = null;
+    if (!sg) return null;
+    Object.keys(sg).forEach(function (id) { var x = sg[id], d = x.day - s.day; if (d >= 1 && d <= 7 && !x.pledge && (!best || x.day < best.day)) best = { id: id, day: x.day }; });
+    return best;
+  }
+  function wonD(n) { return '₩' + Math.round(n).toLocaleString('ko-KR'); }
+  var PROMO_GO = { agi: '피지컬로 찍어 누른다', int: '운영으로 천천히 굴린다', talk: '콜로 팀을 이끈다', hp: '끝까지 버틴다', kind: '팀 분위기부터 살린다' };
 
   // ── 학창 시절 ── 고1 1학기부터 고3 2학기까지 11번 고른다. 학기 끝엔 내신 시험, 고3 2학기 끝엔 수능.
   var TERMS = [
@@ -1014,33 +1189,34 @@
   // ── 진로 ── 실제 회사 이름만 빌렸다. 조건과 대우는 전부 게임 속 설정이고, 해당 회사와는 아무 관계가 없다.
   // kind: mcn(소속 크리에이터) / vtuber(오디션, 아바타로 방송) / job(직원으로 일하면서 퇴근 후 방송)
   // need: 서류 조건. subs는 학생 때 채널 구독자, suneung은 수능 등급(이 숫자 이내), 나머지는 스탯
-  // test: 면접·오디션 (d20 + 스탯/2 ≥ dc)
+  // move: 방송하다가 옮겨 갈 때(소속사 변경 신청) 서류 조건. 회사원(job)은 방송 중에 지원할 수 없다.
+  // test: 면접·오디션 (d20 + 스탯/2 ≥ dc). 옮겨 갈 때는 구독자 3만 명부터 +1, 10만 명부터 +2
   // perk: cut(광고 수익 배율) cats(분야별 품질) collab(합방 연락) deal(협찬 단가) dealW(협찬 연락) tv(방송 섭외)
   //       gear(장비 지원 단계) staff(편집자 지원) debut(데뷔 구독자) dono(라이브 후원) salary(일당) tired(컨디션 소모) viral(떡상 +%p) flop(떡락 배율)
   var COMPANIES = [
     { id: 'sandbox', name: '샌드박스 네트워크', where: '한국 · MCN', kind: 'mcn', icon: 'gamepad',
       about: '국내 대표 MCN 가운데 하나. 게임·예능 크리에이터가 많다.',
-      need: { subs: 500, cre: 12, agi: 12 }, test: { stat: 'cre', dc: 13, label: '기획 면접' },
+      need: { subs: 500, cre: 12, agi: 12 }, move: { subs: 10000, cre: 14, agi: 14 }, test: { stat: 'cre', dc: 13, label: '기획 면접' },
       perk: { cut: 0.8, cats: { '게임': 1.06, '예능': 1.06 }, collab: 1.4, gear: 1 } },
     { id: 'treasure', name: '트레져헌터', where: '한국 · MCN', kind: 'mcn', icon: 'joystick',
       about: '국내 MCN. 게임·엔터테인먼트 크리에이터가 소속돼 있다.',
-      need: { subs: 300, talk: 12, agi: 10 }, test: { stat: 'talk', dc: 13, label: '면접' },
+      need: { subs: 300, talk: 12, agi: 10 }, move: { subs: 5000, talk: 13, agi: 12 }, test: { stat: 'talk', dc: 13, label: '면접' },
       perk: { cut: 0.8, cats: { '게임': 1.05, '토크': 1.05 }, collab: 1.3, staff: 1 } },
     { id: 'diatv', name: 'CJ ENM DIA TV', where: '한국 · MCN', kind: 'mcn', icon: 'cam-cinema',
       about: 'CJ ENM의 MCN 사업 브랜드.',
-      need: { subs: 1000, talk: 12, cre: 10 }, test: { stat: 'talk', dc: 14, label: '면접' },
+      need: { subs: 1000, talk: 12, cre: 10 }, move: { subs: 20000, talk: 14, cre: 12 }, test: { stat: 'talk', dc: 14, label: '면접' },
       perk: { cut: 0.8, deal: 1.4, dealW: 1.6, tv: 2.5, gear: 1 } },
     { id: 'leferi', name: '레페리', where: '한국 · 뷰티 MCN', kind: 'mcn', noVt: true, icon: 'brushes',
       about: '뷰티·라이프스타일 크리에이터 중심의 MCN.',
-      need: { look: 15, cre: 10 }, test: { stat: 'look', dc: 14, label: '카메라 테스트' },
+      need: { look: 15, cre: 10 }, move: { subs: 10000, look: 16, cre: 12 }, test: { stat: 'look', dc: 14, label: '카메라 테스트' },
       perk: { cut: 0.8, cats: { '뷰티': 1.08, '일상': 1.04 }, deal: 1.2, dealW: 1.3 } },
     { id: 'hololive', name: 'hololive production', where: '일본 · VTuber 기획사', kind: 'vtuber', icon: 'headphones',
       about: '커버 주식회사(도쿄)의 VTuber 기획사. 얼굴 대신 아바타로 방송한다.',
-      need: { sing: 16, talk: 13, int: 10 }, needNote: '일본어 실력은 지능으로 본다', test: { stat: 'sing', dc: 17, label: '오디션' },
+      need: { sing: 16, talk: 13, int: 10 }, move: { subs: 15000, sing: 18, talk: 14, int: 10 }, needNote: '일본어 실력은 지능으로 본다', test: { stat: 'sing', dc: 17, label: '오디션' },
       perk: { cut: 0.7, debut: 12000, avatar: 2, cats: { '음악': 1.08, '게임': 1.04 }, dono: 1.3 } },
     { id: 'nijisanji', name: 'NIJISANJI', where: '일본 · VTuber 기획사', kind: 'vtuber', icon: 'tablet',
       about: 'ANYCOLOR 주식회사(도쿄)의 VTuber 기획사. 얼굴 대신 아바타로 방송한다.',
-      need: { talk: 16, agi: 12, int: 10 }, needNote: '일본어 실력은 지능으로 본다', test: { stat: 'talk', dc: 17, label: '오디션' },
+      need: { talk: 16, agi: 12, int: 10 }, move: { subs: 15000, talk: 18, agi: 13, int: 10 }, needNote: '일본어 실력은 지능으로 본다', test: { stat: 'talk', dc: 17, label: '오디션' },
       perk: { cut: 0.7, debut: 10000, avatar: 2, cats: { '토크': 1.08, '게임': 1.04 }, collab: 1.5 } },
     { id: 'ytkr', name: '유튜브 코리아', where: '한국 · 구글코리아', kind: 'job', icon: 'laptop',
       about: '구글코리아 안의 유튜브 팀. 대학을 마치고 들어가 크리에이터 파트너 업무를 한다. 방송은 퇴근 후에.',
@@ -1052,7 +1228,10 @@
       perk: { salary: 200000, tired: 1.3, viral: 0.02, flop: 0.8 } }
   ];
 
-  // 따로 굴리는 사건: 뒷광고 폭로, 번아웃
+  var CORP_KIND = {}, CORP_AV = {};
+  COMPANIES.forEach(function (c) { CORP_KIND[c.id] = c.kind; if (c.perk.avatar) CORP_AV[c.id] = c.perk.avatar; });
+
+  // 따로 굴리는 사건: 뒷광고 폭로, 번아웃, 승급전, 대회 뒤 구독자 이벤트
   var FORCED = {
     exposed: { id: 'exposed', tone: 'down', title: '뒷광고 폭로', icon: 'newspaper',
       text: '「{name}, 표기 없는 광고 의혹」 커뮤니티에 계약서 캡처가 올라왔다. 지난번 그 협찬이다.',
@@ -1067,7 +1246,33 @@
         { label: '버틴다', check: { stat: 'hp', dc: 13 },
           ok: { text: '하룻밤 푹 자고 겨우 정신을 차렸다.', fx: { energy: 30 } },
           fail: { text: '결국 쓰러졌다. 이틀은 쉬어야 한다.', fx: { skip: 2, mental: -10, energy: 60 } } },
-        { label: '이틀 쉬겠다고 공지한다', ok: { text: '"푹 쉬고 오세요!" 응원 댓글이 달렸다.', fx: { skip: 2, mental: 10, energy: 80 } } }] }
+        { label: '이틀 쉬겠다고 공지한다', ok: { text: '"푹 쉬고 오세요!" 응원 댓글이 달렸다.', fx: { skip: 2, mental: 10, energy: 80 } } }] },
+    // 주 종목 LP가 100이 되면 다음 게임 콘텐츠 뒤에 바로 온다. 목표값은 지금 티어 + 9
+    promo: { id: 'promo', tone: 'up', title: '{next} 승급전', icon: 'gamepad', who: '{gamefull} · {tier} 100LP',
+      text: '{tier} 100LP. 다음 판은 {next} 승급전이다. 채팅창이 "승급전 브금 틀어 주세요"로 도배됐다.',
+      choices: function (n, s) {
+        var ks = gStats(s), t = gTier(s), dc = 8 + 2 * t;
+        var win = { text: '{next} 승급! 화면에 새 엠블럼이 떴다. 채팅창이 축하로 뒤덮였다.', fx: { tierUp: 1, subsPct: 0.012 + 0.006 * t, subsMin: 20 + 30 * t, mental: 8, exp: 25 } };
+        var lose = { text: '마지막 판에서 밀렸다. 승급 실패, LP가 깎였다.', fx: { lp: -30, mental: -6 } };
+        return [
+          { label: PROMO_GO[ks[0]] || '정면 승부', check: { stat: ks[0], dc: dc }, ok: win, fail: lose },
+          { label: PROMO_GO[ks[1]] || '머리 싸움', check: { stat: ks[1], dc: dc + 1 }, ok: win, fail: lose },
+          { label: '오늘은 접고 맑은 정신으로 다시', ok: { text: '승급전은 다음 게임 방송으로 미뤘다.', fx: { mental: 2 } } }];
+      } },
+    // 대회에서 상금을 받으면 그날 바로 (우승 공약으로 나눔을 약속했으면 대회 결과에서 이미 나눴다)
+    cupfan: { id: 'cupfan', tone: 'up', title: '{lastplace} 기념 구독자 이벤트', icon: 'trophy', who: '{lastcup}',
+      text: '"{lastplace} 축하해요!" 채팅창이 난리다. 상금은 {lastprize}. 응원해 준 구독자들한테 뭘 해 줄까?',
+      choices: function (n, s) {
+        var L = s.cups.last, a = Math.round(L.prize * 0.3 / 10000) * 10000, b = Math.round(L.prize * 0.1 / 10000) * 10000, team = L.mates && L.mates.length;
+        return [
+          { label: '상금 30%로 구독자 추첨 이벤트 (' + wonD(a) + ')', cost: a,
+            ok: { text: '추첨 방송에 사람이 몰렸다. "이 스트리머는 의리가 있다"는 소문이 났다.', fx: { money: -a, subsPct: 0.035, subsMin: 100, mental: 8 } } },
+          { label: (team ? '팀원들과 회식' : '나한테 주는 선물') + ' (' + wonD(b) + ')', cost: b,
+            ok: { text: team ? '고기 굽는 소리와 함께 다음 대회 각오를 다졌다.' : '갖고 싶던 키보드를 샀다. 손맛이 다르다.', fx: { money: -b, mental: 10, mateRel: 1 } } },
+          { label: '감사 소감 방송만 한다', check: { stat: 'talk', dc: 12 },
+            ok: { text: '진심이 담긴 소감이 클립으로 돌았다.', fx: { subsPct: 0.012, subsMin: 40, mental: 4 } },
+            fail: { text: '소감이 너무 길었다. 그래도 축하는 잔뜩 받았다.', fx: { mental: 2 } } }];
+      } }
   };
 
   root.TS_DATA = {
@@ -1075,6 +1280,6 @@
     STAFF_COST: STAFF_COST, STAFF_Q: STAFF_Q, SKILLS: SKILLS, MANAGERS: MANAGERS, PINS: PINS, TRAITS: TRAITS, CHARS: CHARS, NPCS: NPCS, MILESTONES: MILESTONES, ENDINGS: ENDINGS, EPITHETS: EPITHETS,
     FILL: FILL, TITLES: TITLES, THUMB: THUMB, NICKS: NICKS, COMMENTS: COMMENTS, EVENTS: EVENTS, FORCED: FORCED,
     TERMS: TERMS, SCHOOL_ACTS: SCHOOL_ACTS, SCHOOL_EVENTS: SCHOOL_EVENTS, COMPANIES: COMPANIES,
-    PLATFORMS: PLATFORMS, AVATARS: AVATARS
+    PLATFORMS: PLATFORMS, AVATARS: AVATARS, GAMES: GAMES, TIER_NAMES: TIER_NAMES, TIERS: TIERS, TOURNEYS: TOURNEYS, CUP_FOES: CUP_FOES
   };
 })(typeof window !== 'undefined' ? window : globalThis);
