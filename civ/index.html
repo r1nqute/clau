@@ -41,7 +41,7 @@ h1,h2,h3{font-family:'Gowun Batang',serif;margin:0;line-height:1.1}
 .toast{background:#1d212af0;border-left:4px solid var(--gold);padding:8px 12px;border-radius:6px;font-size:14px;animation:tin .25s}
 .toast.war{border-color:var(--red)}.toast.good{border-color:var(--jade)}
 @keyframes tin{from{opacity:0;transform:translateX(20px)}}
-#modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px}
+#modal{position:fixed;inset:0;z-index:10;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px}
 #modal[hidden]{display:none}
 #modal .box{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--red);border-radius:12px;width:min(960px,100%);max-height:calc(100% - 20px);overflow:auto;padding:18px 20px;position:relative}
 #modal .box.sm{width:min(460px,100%)}
@@ -76,8 +76,21 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:7px 6px;b
 .civs small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
 .lab{color:var(--dim);font-size:14px}
 kbd{background:#2a303c;border:1px solid #444c5c;border-radius:4px;padding:0 5px;font:13px system-ui}
+#coach{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));width:min(460px,calc(100vw - 20px));background:#232838f7;border:2px solid var(--gold);border-radius:12px;padding:12px 14px;z-index:5;box-shadow:0 8px 30px #0008}
+#coach .ch{display:flex;justify-content:space-between;gap:8px;align-items:baseline}#coach b{font-family:'Gowun Batang',serif;font-size:18px}#coach .ch span{color:var(--dim);font-size:13px}
+#coach p{margin:6px 0 4px;font-size:15px}#coach .acts button{min-height:36px}
+.hl{box-shadow:0 0 0 3px var(--gold),0 0 18px var(--gold)!important;animation:hlp 1.2s infinite}
+@keyframes hlp{50%{box-shadow:0 0 0 5px var(--gold),0 0 28px var(--gold)}}
+#todo{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+#todo button{min-height:30px;padding:3px 10px;font-size:13px;background:#1d212ae8;border-color:var(--gold)}
+.hint{color:var(--dim);font-size:14px;margin:0}
+.rec{color:var(--gold);font-weight:700;font-size:12px;margin-left:6px}
+.opt.recd{border-color:#a88a2c}
+h4.sec{margin:14px 0 6px;font-size:15px;color:var(--ink)}
+.civs .ld{color:var(--ink);font-size:13px;display:block;margin-top:2px}
+@media (max-width:700px){body.coaching #toasts{display:none}#coach{top:calc(108px + env(safe-area-inset-top))}#coach p{font-size:14px}}
 @media (max-width:640px){#top .st.opt2{display:none}#bEnd{min-width:120px;font-size:15px}#info{max-height:38vh;width:calc(100vw - 150px)}}
-@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+@media (prefers-reduced-motion:reduce){.toast,.hl{animation:none}}
 </style>
 </head>
 <body>
@@ -86,20 +99,21 @@ kbd{background:#2a303c;border:1px solid #444c5c;border-radius:4px;padding:0 5px;
   <span class="civ"><i id="tCol"></i><span id="tName"></span></span>
   <span class="st">턴 <b id="tTurn"></b></span>
   <span class="st opt2"><b id="tEra"></b></span>
-  <span class="st">금 <b id="tGold" class="g"></b></span>
-  <span class="st">과학 <b id="tSci" class="s"></b></span>
+  <span class="st" title="가진 금 (매 턴 늘어나는 양). 유지비와 구매에 씁니다.">금 <b id="tGold" class="g"></b></span>
+  <span class="st" title="연구 중인 기술과 진행률 (매 턴 과학)">과학 <b id="tSci" class="s"></b></span>
   <span class="sp"></span>
-  <button id="bTech">기술</button><button id="bDip">외교</button><button id="bMenu">메뉴</button>
+  <button id="bHome" title="수도로 화면 옮기기">수도</button><button id="bTech" title="연구할 기술 고르기 (T)">기술</button><button id="bDip" title="다른 나라와의 관계">외교</button><button id="bMenu">메뉴</button>
 </header>
 <section id="info"></section>
-<div id="endw" hidden><button id="bSkip">남은 유닛 두고 끝내기</button><button id="bEnd" class="pri">턴 끝내기</button></div>
+<div id="endw" hidden><div id="todo"></div><button id="bSkip">남은 유닛 두고 끝내기</button><button id="bEnd" class="pri">턴 끝내기</button></div>
 <div id="toasts"></div>
+<div id="coach" hidden><div class="ch"><b id="coT"></b><span id="coN"></span></div><p id="coB"></p><div class="acts"><button class="pri" id="coAct" hidden></button><button id="coNext">다음</button><button id="coOff">튜토리얼 끄기</button></div></div>
 <div id="modal" hidden><div class="box"><button class="x" id="mx">닫기</button><div id="mb"></div></div></div>
 <div id="title">
   <canvas id="tcanvas"></canvas>
   <div class="tin">
     <h1>천년의 <span>터</span></h1>
-    <p class="lead">개척자 한 무리와 전사 하나로 시작합니다. 강가에 첫 도시를 세우고, 글을 만들고, 성을 쌓고, 언젠가 별로 떠날 방주를 짓거나 다른 나라의 수도를 모두 차지하세요.</p>
+    <p class="lead">고구려, 로마, 이집트 같은 옛 문명 하나를 골라 개척자 한 무리로 시작합니다. 첫 도시를 세우고, 글을 만들고, 성을 쌓고, 언젠가 별로 떠날 방주를 짓거나 다른 나라의 수도를 모두 차지하세요.</p>
     <div class="lab">나라 고르기</div>
     <div class="civs" id="civPick"></div>
     <div class="lab">이웃 나라 수</div>
@@ -108,6 +122,8 @@ kbd{background:#2a303c;border:1px solid #444c5c;border-radius:4px;padding:0 5px;
     <div class="row" id="optSize"></div>
     <div class="lab">난이도</div>
     <div class="row" id="optDiff"></div>
+    <div class="lab">튜토리얼 · 처음 하는 분은 켜 두세요. 게임 중에 언제든 끌 수 있습니다.</div>
+    <div class="row" id="optTut"></div>
     <div class="row"><button class="pri" id="bStart" style="min-width:160px;min-height:50px;font-size:18px">새 게임 시작</button><button id="bCont" hidden style="min-height:50px">이어하기</button><button id="bHelp" style="min-height:50px">하는 법</button></div>
   </div>
 </div>
@@ -205,14 +221,18 @@ const BLD={
  w_hall:{n:'만민 회관',cost:300,req:'banking',g:10,c:5,won:1,d:'불가사의 · 금 +10, 문화 +5'},
  ark:{n:'별의 방주',cost:900,req:'rocketry',proj:1,d:'완성하면 과학 승리'},
 };
+const UDESC={settler:'새 도시를 세웁니다. 만들 때 인구 1이 줄어듭니다.',worker:'우리 땅에 농장·광산·벌목소를 짓습니다.',scout:'빠르고 멀리 봅니다. 땅을 둘러보는 데 씁니다.',warrior:'가장 처음 군사. 도시를 지키기에 알맞습니다.',archer:'두 칸 밖에서 쏩니다. 반격을 받지 않습니다.',spear:'말 탄 적에게 두 배로 강합니다.',horse:'빠른 기병. 약한 적을 덮치기 좋습니다.',sword:'고대의 강한 보병.',catapult:'성을 공격할 때 두 배로 강한 원거리 공성 무기.',knight:'빠르고 강한 중세 기병.',musket:'화약 시대의 보병.',cannon:'성을 부수는 원거리 공성 무기.',rifle:'산업 시대의 보병.',artillery:'세 칸 밖에서 쏘는 공성 무기.',tank:'빠르고 가장 강한 유닛.'};
 const CIVS=[
- {n:'한빛',col:'#e5533d',tr:'sci',td:'학문 · 과학 +20%',cities:['한빛','새벽골','별내','너른들','은가람','푸른재','솔내','해오름','다래골','노을터','맑은샘','꽃뫼','물안개','하늘재']},
- {n:'가온',col:'#3f84dd',tr:'prod',td:'장인 · 생산 +15%',cities:['가온','쇠내','돌모루','불뫼','검은여울','큰고개','너덜','숯골','망치들','구름재','바위섬','단단골','쇠북','붉은들']},
- {n:'누리',col:'#2fae8a',tr:'food',td:'풍요 · 인구가 더 빨리 늘어남',cities:['누리','보리울','밀밭골','젖샘','들꽃','이삭내','풀빛','논뫼','물레','곡식골','봄내','단비','너울','푸서리']},
- {n:'아라',col:'#9a5ac0',tr:'war',td:'무예 · 군사 유닛 힘 +15%',cities:['아라','칼바위','범골','매봉','활터','방패섬','성마루','북소리','깃발들','창내','말발굽','용바위','불티','굳센골']},
- {n:'다솜',col:'#e2a321',tr:'gold',td:'교역 · 도시마다 금 +2, 구매 20% 싸게',cities:['다솜','나루','장마당','은전골','배다리','소금내','저잣골','비단길','엽전들','물목','돛대섬','포구','어음골','등짐']},
- {n:'미르',col:'#e6e2d8',tr:'cult',td:'풍류 · 문화 +50%, 국경이 빨리 넓어짐',cities:['미르','가락','춤사위','거문골','노래내','붓골','먹뫼','시름섬','달맞이','탈골','장단','흥겨울','풀피리','소리재']},
+ {n:'고구려',ld:'광개토대왕',col:'#e5533d',tr:'war',td:'상무 정신 · 군사 유닛 힘 +15%',cities:['국내성','평양성','환도성','졸본성','요동성','안시성','백암성','신성','국원성','남평양','오골성','건안성','비사성','책성']},
+ {n:'신라',ld:'선덕여왕',col:'#ece6d6',tr:'cult',td:'화랑과 불국토 · 문화 +50%, 국경이 빨리 넓어짐',cities:['금성','상주','양주','강주','한주','삭주','웅주','전주','무주','명주','국원소경','금관소경','서원소경','남원소경']},
+ {n:'로마',ld:'아우구스투스',col:'#9a4fc4',tr:'prod',td:'로마의 길 · 생산 +15%',cities:['로마','안티움','카푸아','라벤나','네아폴리스','아퀼레이아','오스티아','메디올라눔','베로나','플로렌티아','루그두눔','론디니움','콜로니아','비잔티움']},
+ {n:'그리스',ld:'페리클레스',col:'#3f84dd',tr:'sci',td:'철학자들 · 과학 +20%',cities:['아테네','스파르타','코린토스','테베','아르고스','델포이','올림피아','밀레토스','에페소스','시라쿠사','미케네','크노소스','펠라','로도스']},
+ {n:'이집트',ld:'람세스 2세',col:'#e2a321',tr:'food',td:'나일강의 선물 · 인구가 더 빨리 늘어남',cities:['멤피스','테베','헬리오폴리스','기자','아비도스','엘레판티네','사이스','부바스티스','아바리스','덴데라','에드푸','콤옴보','타니스','아마르나']},
+ {n:'페르시아',ld:'키루스 2세',col:'#2fae8a',tr:'gold',td:'왕의 길 · 도시마다 금 +2, 구매 20% 싸게',cities:['파사르가대','페르세폴리스','수사','엑바타나','바빌론','사르디스','박트라','이스파한','타르수스','마라칸다','고르디온','다마스쿠스','아르벨라','니네베']},
+ {n:'한',ld:'한 무제',col:'#d0743a',tr:'wonder',td:'대역사 · 불가사의 생산 +30%',cities:['장안','낙양','한단','임치','성도','완','수양','팽성','강릉','계','진양','합비','남창','돈황']},
+ {n:'몽골',ld:'칭기즈 칸',col:'#56b9d8',tr:'ride',td:'초원의 기마 · 말 탄 유닛 이동 +1',cities:['카라코룸','아우라가','칸발리크','상도','바르스호토','코도에 아랄','울란우데','호브드','에르데니','타미르','오르콘','케룰렌','투울','셀렝게']},
 ];
+const josa=(w,a,b)=>{const c=w.charCodeAt(w.length-1)-0xac00;return w+(c>=0&&c<11172&&c%28?a:b)};
 const DIFF=[{n:'쉬움',m:.8},{n:'보통',m:1},{n:'어려움',m:1.25}];
 const SIZES=[{n:'작게',w:34,h:22},{n:'보통',w:46,h:30},{n:'크게',w:60,h:38}];
 
@@ -299,6 +319,7 @@ const unitsAt=(x,y)=>G.units.filter(u=>u.x===x&&u.y===y);
 const myCities=p=>G.cities.filter(c=>c.owner===p);
 const isMil=u=>!UNITS[u.type].civ;
 const P=p=>G.players[p];
+const maxMv=u=>UNITS[u.type].mv+(P(u.owner).tr==='ride'&&UNITS[u.type].mounted?1:0);
 
 function cityStats(c){
  const pl=P(c.owner),ci=I(c.x,c.y),cy=tileYield(ci);
@@ -339,7 +360,7 @@ function newGame(civIx,nAi,sz,diff){
  for(let tries=0;tries<20;tries++){G.tiles=genMap(G.W,G.H);if(biggestLand().n>G.W*G.H*.28)break}
  const order=[civIx,...CIVS.map((c,i)=>i).filter(i=>i!==civIx).sort(()=>rnd()-.5)].slice(0,nAi+1);
  const spots=startSpots(order.length);
- order.forEach((ci,p)=>{const C=CIVS[ci];G.players.push({id:p,civ:ci,n:C.n,col:C.col,tr:C.tr,ai:p!==ME,gold:p===ME?20:20,techs:[],res:null,rp:0,alive:true,names:0,tgt:null});
+ order.forEach((ci,p)=>{const C=CIVS[ci];G.players.push({id:p,civ:ci,n:C.n,ld:C.ld,col:C.col,tr:C.tr,ai:p!==ME,gold:p===ME?20:20,techs:[],res:null,rp:0,alive:true,names:0,tgt:null});
   const[x,y]=spots[p%spots.length];
   addUnit(p,'settler',x,y);addUnit(p,'warrior',x,y);if(p===ME)addUnit(p,'scout',x,y);else addUnit(p,'warrior',x,y);
  });
@@ -350,7 +371,7 @@ function newGame(civIx,nAi,sz,diff){
  select(G.units[0]);
  note('첫 개척자가 섰습니다. 자리가 좋으면 [도시 세우기]를 누르세요.','good');
 }
-function addUnit(p,type,x,y){const U=UNITS[type];const u={id:G.nid++,type,owner:p,x,y,hp:100,mp:U.mv,acted:false,fort:false,go:null,work:null,auto:false,skip:false,vet:false};G.units.push(u);return u}
+function addUnit(p,type,x,y){const U=UNITS[type];const u={id:G.nid++,type,owner:p,x,y,hp:100,mp:U.mv+(G.players[p].tr==='ride'&&U.mounted?1:0),acted:false,fort:false,go:null,work:null,auto:false,skip:false,vet:false};G.units.push(u);return u}
 function killUnit(u){const i=G.units.indexOf(u);if(i>=0)G.units.splice(i,1);if(UI.sel===u)UI.sel=null}
 
 function foundCity(u){
@@ -377,7 +398,7 @@ function updateVis(){
  for(const u of G.units)if(u.owner!==ME&&VIS[I(u.x,u.y)])meet(u.owner);
  for(const c of G.cities)if(c.owner!==ME&&VIS[I(c.x,c.y)])meet(c.owner);
 }
-function meet(p){if(!G.met[p]){G.met[p]=1;note(`${P(p).n} 사람들을 만났습니다.`);}}
+function meet(p){if(!G.met[p]){G.met[p]=1;note(`${P(p).ld?P(p).ld+'의 ':''}${josa(P(p).n,'을','를')} 만났습니다.`);}}
 
 /* ---------- 길찾기 ---------- */
 function moveCost(u,i){const t=G.tiles[i];if(u.owner===ME&&!G.seen[i])return 1;return TER[t.t].mv||1}
@@ -399,7 +420,7 @@ function findPath(u,tx,ty,attack){
  if(from[goal]<0)return null;
  const path=[];for(let k=goal;k!==s;k=from[k])path.push([k%W,(k/W)|0]);return path.reverse();
 }
-function turnsFor(u,path){let mp=u.mp,t=0,out=[];for(const[x,y]of path){if(mp<=0){t++;mp=UNITS[u.type].mv}mp-=moveCost(u,I(x,y));out.push(t)}return out}
+function turnsFor(u,path){let mp=u.mp,t=0,out=[];for(const[x,y]of path){if(mp<=0){t++;mp=maxMv(u)}mp-=moveCost(u,I(x,y));out.push(t)}return out}
 
 /* ---------- 이동과 전투 ---------- */
 function foreignAt(p,x,y){return G.units.filter(u=>u.x===x&&u.y===y&&u.owner!==p)}
@@ -506,7 +527,7 @@ function closeness(a,b){let m=99;for(const c of myCities(a))for(const d of myCit
 function aiAcceptsPeace(ai,other){return warTurns(ai,other)>=8&&(power(ai)<power(other)*1.25||rnd()<.25)}
 
 /* ---------- 차례 처리 ---------- */
-function startTurnAll(){for(const u of G.units){u.mp=UNITS[u.type].mv;u.acted=false}for(const c of G.cities){c.shot=false;c.hit=false}}
+function startTurnAll(){for(const u of G.units){u.mp=maxMv(u);u.acted=false}for(const c of G.cities){c.shot=false;c.hit=false}}
 function endOfTurnFor(p){
  const pl=P(p);if(!pl.alive)return;
  for(const c of myCities(p))cityShoot(c);
@@ -521,7 +542,7 @@ function endOfTurnFor(p){
   c.food+=st.net;
   if(c.food>=growNeed(c)){c.food-=growNeed(c);c.pop++;if(c.blds.includes('granary'))c.food+=Math.floor(growNeed(c)*.2);if(p===ME&&c.pop%3===0)note(`${c.name}의 인구가 ${c.pop}이(가) 되었습니다.`)}
   else if(c.food<0){if(c.pop>1){c.pop--;c.food=0;if(p===ME)note(`${c.name}에 굶주림이 들어 인구가 줄었습니다.`,'war')}else c.food=0}
-  c.prod+=st.p;
+  c.prod+=st.p+(pl.tr==='wonder'&&c.build&&BLD[c.build.k]?.won?Math.round(st.p*.3):0);
   if(c.build){const cost=itemCost(c.build);
    if(c.build.t==='u'&&c.build.k==='settler'&&c.pop<2){}
    else if(c.prod>=cost){
@@ -784,6 +805,9 @@ function draw(now){
    const[a,b]=UI.path[UI.path.length-1];const[px,py]=toS(hx(a,b),hy(a,b));ctx.fillStyle=UI.atk?'#e5533d':'#ffe08a';ctx.beginPath();ctx.arc(px,py,s*.28,0,7);ctx.fill();
    ctx.fillStyle='#111';ctx.font=`700 ${s*.32}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(UI.atk?'⚔':String(tt[tt.length-1]+1),px,py+1)}
  }
+ // 추천 자리
+ if(UI.sel&&UI.sel.owner===ME&&UI.sel.type==='settler'){for(const[a,b]of topSites(UI.sel)){const[px,py]=toS(hx(a,b),hy(a,b));
+  ctx.fillStyle=`rgba(232,185,49,${.55+.25*Math.sin(now/250)})`;hexPath(ctx,px,py,s*.55);ctx.fill();ctx.fillStyle='#111';ctx.font=`700 ${s*.42}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('★',px,py+1)}}
  // 도시
  for(const c of G.cities){const i=I(c.x,c.y);if(!G.seen[i])continue;const[sx,sy]=toS(hx(c.x,c.y),hy(c.x,c.y));if(sx<-80||sx>CW+80||sy<-60||sy>CH+60)continue;drawCity(c,sx,sy,s)}
  // 유닛
@@ -850,6 +874,11 @@ addEventListener('keydown',e=>{
  else if(k==='t')techPanel();else if(k==='+'||k==='=')cam.z=Math.min(2.4,cam.z*1.2);else if(k==='-')cam.z=Math.max(.35,cam.z/1.2);
 });
 
+function topSites(u){const k=u.id+':'+u.x+','+u.y+':'+G.cities.length;if(UI.sk===k)return UI.sites;const out=[];
+ for(const[a,b]of around(u.x,u.y,7)){const i=I(a,b);if(!G.seen[i]||!canFound(ME,a,b)||G.cities.some(c=>dist(c.x,c.y,a,b)<4))continue;out.push([a,b,siteValue(a,b)-dist(u.x,u.y,a,b)*1.3])}
+ out.sort((p,q)=>q[2]-p[2]);const res=[];for(const o of out){if(res.every(r=>dist(r[0],r[1],o[0],o[1])>=3))res.push(o);if(res.length>=3)break}
+ UI.sk=k;UI.sites=res;return res}
+function foundWhy(x,y){const t=G.tiles[I(x,y)];if(!walk(t))return'물이나 산 위에는 세울 수 없습니다.';if(t.owner>=0&&t.owner!==ME)return'다른 나라 땅입니다.';if(G.cities.some(c=>dist(c.x,c.y,x,y)<3))return'다른 도시와 너무 가깝습니다. 세 칸은 떨어져야 합니다.';return''}
 function previewPath(x,y,set){
  const u=UI.sel;if(!u||u.owner!==ME){UI.path=null;return}
  if(u.x===x&&u.y===y){UI.path=null;return}
@@ -876,6 +905,7 @@ function tap(x,y,right){
  UI.sel=null;UI.tgt=[x,y];UI.path=null;UI.city=null;refresh();
 }
 function order(u,x,y){
+ G.tutMoved=true;
  const own=targetOwner(ME,x,y);
  if(own>=0&&own!==ME&&!atWar(ME,own)&&isMil(u)&&(cityAt(x,y)?.owner===own||foreignAt(ME,x,y).length)){
   if(peaceRecent(ME,own)){note('얼마 전 화친했습니다. 10턴이 지나야 다시 싸울 수 있습니다.');return}
@@ -900,7 +930,7 @@ function act(a){
  if(a==='fort'){u.fort=!u.fort;u.go=null;u.auto=false}
  else if(a==='skip'){u.skip=true}
  else if(a==='found'){if(u.type==='settler'&&u.mp>0){if(!foundCity(u)){note('이곳에는 도시를 세울 수 없습니다. 다른 도시와 세 칸은 떨어져야 합니다.');return}UI.sel=null;nextUnit(true);refresh();return}}
- else if(a==='auto'){u.auto=!u.auto;u.go=null;if(u.auto&&u.mp>0){u.type==='worker'?autoWork(u):explore(u);updateVis()}}
+ else if(a==='auto'){G.tutMoved=true;u.auto=!u.auto;u.go=null;if(u.auto&&u.mp>0){u.type==='worker'?autoWork(u):explore(u);updateVis()}}
  else if(a==='disband'){confirmBox(`${UNITS[u.type].n}을(를) 흩을까요?`,'유닛이 사라집니다.','흩기',()=>{killUnit(u);nextUnit(true);refresh()});return}
  else if(a==='wake'){u.fort=false;u.go=null;u.auto=false;u.skip=false;u.work=null}
  else if(IMP[a]){u.work={k:a,left:5};u.mp=0;u.auto=false}
@@ -927,15 +957,18 @@ function refresh(){
  else if(!pl.res&&availTechs(ME).length){b.textContent='연구 고르기';b.onclick=techPanel}
  else{b.textContent='턴 끝내기';b.onclick=endTurn}
  $('#bSkip').hidden=b.onclick===endTurn||!!G.over;
- info();
+ const td=[];if(!G.over){if(l)td.push(['u',`명령 기다리는 유닛 ${l}`]);const np=myCities(ME).filter(c=>!c.build).length;if(np)td.push(['c',`생산 안 고른 도시 ${np}`]);if(!pl.res&&availTechs(ME).length)td.push(['t','연구할 기술 고르기'])}
+ $('#todo').innerHTML=td.length>1?td.map(([k,t])=>`<button data-td="${k}">${t}</button>`).join(''):'';
+ $('#todo').querySelectorAll('[data-td]').forEach(x=>x.onclick=()=>{const k=x.dataset.td;if(k==='u')nextUnit();else if(k==='c')openCity(myCities(ME).find(c=>!c.build));else techPanel()});
+ info();coach();
 }
 function empireNet(){let g=0,s=0,up=0;for(const c of myCities(ME)){const st=cityStats(c);g+=st.g;s+=st.s;for(const b of c.blds)up+=BLD[b].up||0}
  const units=G.units.filter(u=>u.owner===ME).length;up+=Math.max(0,units-(2+myCities(ME).length*2));return{g:g-up,s}}
 function info(){
  const el=$('#info'),u=UI.sel;let h='';
  if(u){const U=UNITS[u.type],mine=u.owner===ME;
-  h=`<h3>${esc(U.n)} <small>${mine?'':esc(P(u.owner).n)}</small></h3>
-  <p>${U.str?`힘 ${U.str}${U.rng?` · 원거리 ${U.rng} (사거리 ${U.range})`:''} · `:''}이동 ${u.mp}/${U.mv} · 체력 ${u.hp}${u.vet?' · 숙련':''}${u.work?` · ${IMP[u.work.k].n} 짓는 중 (${u.work.left}턴)`:''}</p>`;
+  h=`<h3>${esc(U.n)} <small>${mine?'우리 유닛':esc(P(u.owner).n)+(atWar(ME,u.owner)?' · 전쟁 중':' · 평화')}</small></h3><p class="hint">${esc(UDESC[u.type]||'')}</p>
+  <p>${U.str?`힘 ${U.str}${U.rng?` · 원거리 ${U.rng} (사거리 ${U.range})`:''} · `:''}이동 ${u.mp}/${maxMv(u)} · 체력 ${u.hp}${u.vet?' · 숙련':''}${u.work?` · ${IMP[u.work.k].n} 짓는 중 (${u.work.left}턴)`:''}</p>`;
   if(mine){const t=G.tiles[I(u.x,u.y)],a=[];
    if(UI.tgt){const[x,y]=UI.tgt;a.push(`<button class="pri" data-a="go">${UI.atk?'공격':'여기로 이동'}</button>`);
     const c=cityAt(x,y);if(c&&c.owner===ME)a.push(`<button data-a="opencity">${esc(c.name)} 열기</button>`);
@@ -943,6 +976,7 @@ function info(){
     if(UI.atk)h+=`<p>${atkPreview(u,x,y)}</p>`;
     else if(UI.path)h+=`<p>${turnsFor(u,UI.path).pop()+1}턴 걸립니다. 한 번 더 누르면 갑니다.</p>`;else h+='<p>그곳으로 가는 길이 없습니다.</p>';
    }
+   if(u.type==='settler'&&!UI.tgt){const w=foundWhy(u.x,u.y);h+=`<p>${w?'⚠ '+w+' ':'이 자리에 바로 세울 수 있습니다. '}${myCities(ME).length?'지도의 노란 ★은 근처의 좋은 자리입니다.':''}</p>`}
    if(u.type==='settler')a.push(`<button class="${UI.tgt?'':'pri'}" data-a="found" ${canFound(ME,u.x,u.y)&&u.mp>0?'':'disabled'}>도시 세우기</button>`);
    if(u.type==='worker'){for(const[k,m]of Object.entries(IMP))if(m.on.includes(t.t)&&t.owner===ME&&!cityAt(u.x,u.y))a.push(`<button data-a="${k}" ${has(ME,m.req)&&t.imp!==k&&u.mp>0?'':'disabled'} title="${has(ME,m.req)?'':TECH[m.req].n+' 필요'}">${m.n}${has(ME,m.req)?'':' 🔒'}</button>`);
     a.push(`<button data-a="auto">${u.auto?'자동 끄기':'자동 일하기'}</button>`)}
@@ -953,10 +987,12 @@ function info(){
    h+=`<p>${esc(TER[t.t].n)}${t.res?' · '+RES[t.res].n:''}${t.imp?' · '+IMP[t.imp].n:''}</p><div class="acts">${a.join('')}</div>`;
   }
  }else if(UI.tgt&&G.seen[I(...UI.tgt)]){const[x,y]=UI.tgt,t=G.tiles[I(x,y)],c=cityAt(x,y);
-  h=`<h3>${esc(TER[t.t].n)} <small>${t.owner>=0?esc(P(t.owner).n)+' 땅':'주인 없는 땅'}</small></h3>${yl(tileYield(I(x,y)))}<p>${t.res?RES[t.res].n+' 있음 · ':''}${t.imp?IMP[t.imp].n+' · ':''}${TER[t.t].mv?'이동 '+TER[t.t].mv:'지나갈 수 없음'}${TER[t.t].d?' · 방어 +25%':''}</p>`;
+  h=`<h3>${esc(TER[t.t].n)} <small>${t.owner>=0?esc(P(t.owner).n)+' 땅':'주인 없는 땅'}</small></h3><p class="hint">도시가 이 칸을 일구면 매 턴 얻는 것:</p>${yl(tileYield(I(x,y)))}<p>${t.res?RES[t.res].n+' 있음 · ':''}${t.imp?IMP[t.imp].n+' · ':''}${TER[t.t].mv?'이동 '+TER[t.t].mv:'지나갈 수 없음'}${TER[t.t].d?' · 방어 +25%':''}</p>`;
   if(c)h+=`<p><b style="color:${P(c.owner).col}">${esc(c.name)}</b> · 인구 ${c.pop} · 방어 ${Math.round(cityStr(c))} · 성 체력 ${c.hp}</p>`;
   const vs=G.units.filter(v=>v.x===x&&v.y===y&&VIS[I(x,y)]);if(vs.length)h+=`<p>${vs.map(v=>esc(P(v.owner).n)+' '+UNITS[v.type].n+' ('+v.hp+')').join(', ')}</p>`;
  }
+ if(!h){const cs=myCities(ME).length,us=G.units.filter(v=>v.owner===ME).length;
+  h=`<p class="hint">유닛이나 도시를 누르면 여기에 할 수 있는 일이 나옵니다. 땅을 누르면 그 칸의 산출을 봅니다.</p><p class="hint">도시 ${cs} · 유닛 ${us} · 점수 ${score(ME)}</p>`}
  el.innerHTML=h;
  el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
   if(a==='go'){order(UI.sel,...UI.tgt)}else if(a==='opencity'){openCity(cityAt(...UI.tgt))}
@@ -969,7 +1005,7 @@ function atkPreview(u,x,y){
  return`예상: 적 ${UNITS[d.type].n}에게 약 ${Math.round(expDmg(a,ds))} 피해${U.rng?'':`, 우리가 약 ${Math.round(expDmg(ds,a))} 받음`} (적 체력 ${d.hp})`;
 }
 let modalLocked=false;
-function modal(html,small,locked){$('#mb').innerHTML=html;$('#modal .box').classList.toggle('sm',!!small);$('#modal').hidden=false;modalLocked=!!locked;$('#mx').hidden=!!locked}
+function modal(html,small,locked){$('#coach').hidden=true;$('#mb').innerHTML=html;$('#modal .box').classList.toggle('sm',!!small);$('#modal').hidden=false;modalLocked=!!locked;$('#mx').hidden=!!locked}
 function closeModal(){$('#modal').hidden=true;UI.city=null;modalLocked=false;refresh()}
 $('#mx').onclick=closeModal;$('#modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal'&&!modalLocked)closeModal()});
 function confirmBox(title,body,yes,fn){modal(`<h2>${esc(title)}</h2><p>${esc(body)}</p><div class="acts"><button class="pri" id="cy">${esc(yes)}</button><button id="cn">그만두기</button></div>`,true);
@@ -984,19 +1020,22 @@ function openCity(c){
  const opts=[];
  for(const k in UNITS)if(canBuild(c,k,'u'))opts.push({t:'u',k});
  for(const k in BLD)if(canBuild(c,k,'b'))opts.push({t:'b',k});
+ const rec=aiChoose(c,ME);
  const btn=it=>{const cost=itemCost(it),turns=Math.max(1,Math.ceil((cost-(c.build&&c.build.k===it.k?c.prod:0))/Math.max(1,st.p)));const U=it.t==='u'?UNITS[it.k]:null,B=it.t==='b'?BLD[it.k]:null;
-  const desc=U?(U.civ?(it.k==='settler'?'새 도시를 세움 · 인구 1 소모':'땅을 일굼'):`힘 ${U.str}${U.rng?' · 원거리 '+U.rng:''} · 이동 ${U.mv}`):B.d;
+  const desc=U?(U.civ?UDESC[it.k]:`힘 ${U.str}${U.rng?' · 원거리 '+U.rng+' (사거리 '+U.range+')':''} · 이동 ${U.mv} · ${UDESC[it.k]}`):B.d+(B.up?` · 유지비 금 ${B.up}`:'');
+  const isRec=rec&&rec.k===it.k;
   const dis=it.k==='settler'&&c.pop<2;
-  return`<button class="opt ${c.build&&c.build.k===it.k?'cur':''}" data-b="${it.t}:${it.k}" ${dis?'disabled':''}><b>${esc(itemName(it))}</b><small>${esc(desc)} · ${turns}턴${dis?' · 인구 2 필요':''}</small></button>`};
+  return`<button class="opt ${c.build&&c.build.k===it.k?'cur':''} ${isRec?'recd':''}" data-b="${it.t}:${it.k}" ${dis?'disabled':''}><b>${esc(itemName(it))}${isRec?'<span class="rec">★ 추천</span>':''}</b><small>${esc(desc)} · ${turns}턴${dis?' · 인구 2 필요':''}</small></button>`};
  const html=`<h2>${c.capital?'★ ':''}${esc(c.name)}</h2>
  ${yl({f:st.f,p:st.p,g:st.g,s:st.s,cu:st.cu})}
+ <p class="hint">식량은 인구를, 생산은 아래 고른 것을, 금과 과학은 나라 전체를, 문화는 국경을 키웁니다. 지도에서 밝게 표시된 칸이 지금 일구는 곳입니다.</p>
  <p class="lab">인구 ${c.pop} · 식량 ${c.food}/${need} ${st.net>0?`(${growT}턴 뒤 성장)`:st.net<0?'(굶주림)':'(멈춤)'} · 성 체력 ${c.hp}/${cityMaxHp(c)} · 방어 ${Math.round(cityStr(c))}</p>
  <div class="bar"><i style="width:${Math.min(100,c.food/need*100)}%;background:#8fd16a"></i></div>
  <p>짓는 중: <b>${esc(cur)}</b></p>${c.build?`<div class="bar"><i style="width:${Math.min(100,c.prod/itemCost(c.build)*100)}%;background:#e6a35c"></i></div>`:''}
  <div class="acts">${c.build&&!BLD[c.build.k]?.proj&&!BLD[c.build.k]?.won?`<button id="buy" ${pl.gold>=buyCost?'':'disabled'}>금 ${buyCost}으로 사기</button>`:''}${c.build&&c.build.t==='u'?`<label class="lab" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="rep" ${c.build.rep?'checked':''} style="width:20px;height:20px">계속 만들기</label>`:''}</div>
  <p class="lab">세운 것: ${c.blds.length?c.blds.map(b=>esc(BLD[b].n)).join(', '):'없음'}</p>
- <h3 style="margin:14px 0 8px">무엇을 지을까</h3>
- <div class="grid">${opts.map(btn).join('')}</div>`;
+ <h3 style="margin:14px 0 4px">무엇을 지을까</h3><p class="hint">★ 추천은 지금 도시 형편에 맞춰 고른 것입니다. 생산이 남으면 다음 것으로 넘어갑니다.</p>
+ ${[['유닛',o=>o.t==='u'],['건물',o=>o.t==='b'&&!BLD[o.k].won&&!BLD[o.k].proj],['불가사의 · 계획 (세상에 하나뿐)',o=>o.t==='b'&&(BLD[o.k].won||BLD[o.k].proj)]].map(([n,f])=>{const l=opts.filter(f);return l.length?`<h4 class="sec">${n}</h4><div class="grid">${l.map(btn).join('')}</div>`:''}).join('')}`;
  modal(html);
  $('#mb').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const[t,k]=b.dataset.b.split(':');if(!c.build||c.build.k!==k){c.build={t,k}}openCity(c)});
  const bb=$('#buy');if(bb)bb.onclick=()=>{pl.gold-=buyCost;c.prod=itemCost(c.build);note(`${c.name}: ${itemName(c.build)}을(를) 샀습니다. 다음 턴에 나옵니다.`,'good');openCity(c)};
@@ -1032,12 +1071,14 @@ function showPending(){
  $('#py').onclick=()=>{closeModal();makePeace(ME,o.from);showPending()};$('#pn').onclick=()=>{closeModal();showPending()};
 }
 function menuPanel(){
- modal(`<h2>메뉴</h2><div class="acts" style="flex-direction:column;align-items:stretch"><button id="m1">저장하기</button><button id="m2">마지막 저장 불러오기</button><button id="m3">하는 법</button><button id="m4">제목 화면으로</button></div><p class="lab">턴이 끝날 때마다 이 브라우저에 저절로 저장됩니다.</p>`,true);
+ modal(`<h2>메뉴</h2><div class="acts" style="flex-direction:column;align-items:stretch"><button id="m1">저장하기</button><button id="m2">마지막 저장 불러오기</button><button id="m3">하는 법</button><button id="m5">${G&&G.tut&&G.tut.on?'튜토리얼 끄기':'튜토리얼 처음부터 보기'}</button><button id="m4">제목 화면으로</button></div><p class="lab">턴이 끝날 때마다 이 브라우저에 저절로 저장됩니다.</p>`,true);
  $('#m1').onclick=()=>{save();closeModal()};$('#m2').onclick=()=>{if(load()){closeModal();note('불러왔습니다.','good')}else note('저장된 판이 없습니다.')};
- $('#m3').onclick=helpPanel;$('#m4').onclick=()=>{save(true);closeModal();showTitle()};
+ $('#m3').onclick=helpPanel;$('#m5').onclick=()=>{if(G.tut&&G.tut.on){G.tut.on=false}else{G.tut={on:true,step:0,seen:{}}}closeModal()};$('#m4').onclick=()=>{save(true);closeModal();showTitle()};
 }
 function helpPanel(){
  modal(`<h2>하는 법</h2>
+ <p><b>튜토리얼</b> · 새 게임을 시작할 때 켜 두면 한 단계씩 알려 줍니다. 메뉴에서 다시 볼 수 있습니다.</p>
+ <p><b>나라</b> · ${CIVS.map(c=>esc(c.n)+'('+esc(c.td.split(' · ')[1])+')').join(', ')}</p>
  <p><b>움직이기</b> · 유닛을 누르고 갈 곳을 누르면 길과 걸리는 턴이 보입니다. 같은 곳을 한 번 더 누르면 갑니다. 마우스는 오른쪽 단추로 바로 보낼 수 있습니다. 먼 곳은 여러 턴에 걸쳐 저절로 갑니다.</p>
  <p><b>싸우기</b> · 전쟁 중인 나라의 유닛이나 도시를 고르면 예상 피해가 나옵니다. 숲과 언덕은 방어에 유리하고, 경계 중인 유닛은 더 단단합니다. 창병은 말 탄 적에게 강하고, 투석기와 대포는 성을 잘 부숩니다. 성 체력을 0으로 만든 뒤 근접 유닛이 들어가면 도시를 차지합니다.</p>
  <p><b>도시</b> · 개척자로 세웁니다. 다른 도시와 세 칸은 떨어져야 합니다. 도시는 인구만큼 주변 칸을 일구고, 문화가 쌓이면 국경이 넓어집니다. 도시를 눌러 무엇을 지을지 고르세요. 개척자를 만들면 인구가 하나 줄어듭니다.</p>
@@ -1046,10 +1087,54 @@ function helpPanel(){
  <p><b>이기는 길</b> · 다른 나라의 옛 수도를 모두 차지하면 정복 승리, 로켓공학을 깨치고 별의 방주를 지으면 과학 승리, ${MAXTURN}턴이 지나면 점수 승부입니다.</p>
  <p><b>글쇠</b> · <kbd>Enter</kbd> 다음 유닛 또는 턴 끝 · <kbd>Shift+Enter</kbd> 바로 턴 끝 · <kbd>N</kbd> 다음 유닛 · <kbd>F</kbd> 경계 · <kbd>B</kbd> 도시 세우기 · <kbd>X</kbd> 쉬기 · <kbd>T</kbd> 기술 · 방향키/WASD 지도 옮기기 · 휠/<kbd>+</kbd><kbd>-</kbd> 확대</p>`);
 }
+$('#bHome').onclick=()=>{const c=myCities(ME).find(c=>c.capital)||G.units.find(u=>u.owner===ME);if(c)centerOn(c.x,c.y)};
 $('#bTech').onclick=techPanel;$('#bDip').onclick=dipPanel;$('#bMenu').onclick=menuPanel;$('#bSkip').onclick=endTurn;
 
+/* ---------- 튜토리얼 ---------- */
+const TUT=[
+ {t:'천년의 터에 오신 것을 환영합니다',b:()=>`여러분은 ${P(ME).ld}의 ${josa(P(ME).n,'을','를')} 이끕니다. 도시를 세워 키우고, 기술을 연구하고, 이웃과 싸우거나 화친하며 천 년을 버티는 게임입니다. 다른 나라의 옛 수도를 모두 차지하거나, 별의 방주를 먼저 띄우면 이깁니다.`},
+ {t:'지도 보기',b:()=>'지도를 끌어서 옮기고, 마우스 휠이나 두 손가락으로 확대합니다. 어두운 곳은 아직 못 가 본 땅입니다. 길을 잃으면 위쪽 [수도] 단추를 누르세요.',hl:'#bHome'},
+ {t:'첫 도시 세우기',b:()=>'왼쪽 아래 창에 개척자가 골라져 있습니다. 첫 도시는 지금 자리에 바로 세우는 것이 가장 좋습니다. [도시 세우기]를 누르세요.',hl:'[data-a=found]',done:()=>myCities(ME).length>0,pre:()=>{const u=G.units.find(u=>u.owner===ME&&u.type==='settler');if(u&&UI.sel!==u&&$('#modal').hidden)select(u)}},
+ {t:'무엇을 만들까',b:()=>'도시는 매 턴 생산력을 모아 유닛이나 건물을 만듭니다. 아래 [도시 열기]를 누르거나 지도에서 도시를 누르세요. 노란 ★ 추천을 따라가도 됩니다.',act:['도시 열기',()=>openCity(myCities(ME).find(c=>!c.build))],done:()=>myCities(ME).every(c=>c.build)},
+ {t:'연구 고르기',b:()=>'과학이 쌓이면 기술을 깨칩니다. 기술마다 새 유닛, 건물, 일꾼 작업이 열립니다. 위쪽 [기술]이나 아래 [기술 창 열기]를 눌러 밝은 칸 하나를 고르세요. 도기(곡창)나 채광(광산)이 무난합니다.',hl:'#bTech',act:['기술 창 열기',()=>techPanel()],done:()=>!!P(ME).res||P(ME).techs.length>0},
+ {t:'유닛 움직이기',b:()=>'유닛을 누르고 갈 곳을 누르면 노란 길과 걸리는 턴 수가 나옵니다. 같은 곳을 한 번 더 누르거나 [여기로 이동]을 누르면 출발합니다. 정찰병은 [자동 탐험]을 켜 두면 알아서 돌아다닙니다.',done:()=>G.tutMoved,pre:()=>{if(!UI.sel&&$('#modal').hidden){const u=G.units.find(u=>u.owner===ME&&u.type==='scout')||idle()[0];if(u)select(u)}}},
+ {t:'턴 끝내기',b:()=>'오른쪽 아래 큰 단추는 지금 할 일을 알려 줍니다. "다음 유닛"이면 명령을 기다리는 유닛이 있다는 뜻이고, 할 일이 없으면 "턴 끝내기"가 됩니다. 그냥 넘기려면 [남은 유닛 두고 끝내기]를 누르세요.',hl:'#endw',done:()=>G.turn>=2},
+ {t:'다섯 가지 산출',b:()=>'식량은 인구를, 생산은 유닛과 건물을, 금은 유지비와 구매를, 과학은 기술을, 문화는 국경을 키웁니다. 땅을 누르면 그 칸에서 나오는 양을 볼 수 있습니다. 도시를 늘리고 키우는 것이 모든 것의 바탕입니다.'},
+ {t:'이제 직접 해 보세요',b:()=>'처음 보는 일이 생기면 이 창이 짧게 알려 줍니다. 다음 목표는 개척자를 만들어 두 번째 도시를 세우는 것입니다. 하는 법은 [메뉴]에도 있습니다.'},
+];
+const TIPS=[
+ {id:'settler',when:()=>G.units.some(u=>u.owner===ME&&u.type==='settler')&&myCities(ME).length>0,t:'두 번째 도시',b:'개척자를 고르면 지도에 노란 ★로 근처의 좋은 자리가 표시됩니다. 다른 도시와 세 칸 이상 떨어져야 하고, 초원과 물가, 자원 근처가 좋습니다.'},
+ {id:'worker',when:()=>G.units.some(u=>u.owner===ME&&u.type==='worker'),t:'일꾼',b:'일꾼은 우리 땅에서 농장(식량 +1), 광산(언덕 생산 +1), 벌목소(숲 생산 +1)를 5턴에 짓습니다. [자동 일하기]를 켜면 알아서 다닙니다.'},
+ {id:'meet',when:()=>Object.keys(G.met).length>0,t:'이웃을 만났습니다',b:'[외교]에서 이웃 나라의 형편을 봅니다. 평화로울 때는 남의 국경 안에 들어갈 수 없습니다. 우리 군대가 약해 보이면 컴퓨터가 전쟁을 걸어 오니, 도시마다 군사 유닛 하나는 두세요.',hl:'#bDip'},
+ {id:'war',when:()=>G.players.some(q=>atWar(ME,q.id)),t:'전쟁 중',b:'적을 고르면 예상 피해가 나옵니다. 숲과 언덕에서 [경계]하면 단단해집니다. 도시는 원거리·공성 유닛으로 성 체력을 깎고 근접 유닛으로 들어가 차지합니다. 오래 싸우면 [외교]에서 화친을 청할 수 있습니다.'},
+ {id:'grow',when:()=>myCities(ME).some(c=>c.pop>=3),t:'도시가 자랐습니다',b:'인구가 늘면 도시가 일구는 칸도 늘어납니다. 곡창은 식량을, 서원은 과학을, 장터는 금을 늘립니다.'},
+ {id:'hurt',when:()=>G.units.some(u=>u.owner===ME&&u.hp<60),t:'다친 유닛',b:'움직이지 않고 쉰 유닛은 체력이 찹니다. 도시 안에서 가장 빨리 낫습니다.'},
+ {id:'wonder',when:()=>myCities(ME).some(c=>Object.keys(BLD).some(k=>BLD[k].won&&canBuild(c,k,'b'))),t:'불가사의',b:'불가사의는 세상에 하나만 지을 수 있는 큰 건물입니다. 다른 나라가 먼저 지으면 쌓은 생산은 남아 있으니 다른 것으로 돌리면 됩니다.'},
+ {id:'gold',when:()=>empireNet().g<0,t:'금이 줄고 있습니다',b:'유닛과 건물에는 유지비가 듭니다. 금이 바닥나면 군대가 흩어집니다. 쓸모없어진 유닛을 흩거나 장터를 지으세요.'},
+ {id:'ark',when:()=>has(ME,'rocketry'),t:'별의 방주',b:'로켓공학을 깨쳤습니다. 생산력이 가장 높은 도시에서 별의 방주를 지으면 과학 승리입니다.'},
+];
+let coachHl=null;
+function coach(){
+ const box=$('#coach');if(coachHl){coachHl.classList.remove('hl');coachHl=null}
+ const T=G&&G.tut;if(!T||!T.on||G.over||!$('#title').hidden||!$('#modal').hidden){box.hidden=true;document.body.classList.remove('coaching');return}
+ let st=null,tip=null;
+ while(T.step<TUT.length&&TUT[T.step].done&&TUT[T.step].done())T.step++;
+ if(T.step<TUT.length){st=TUT[T.step];if(st.pre&&!coach.busy){coach.busy=1;st.pre();coach.busy=0}}
+ else tip=TIPS.find(x=>!T.seen[x.id]&&x.when());
+ if(!st&&!tip){box.hidden=true;document.body.classList.remove('coaching');return}
+ box.hidden=false;document.body.classList.add('coaching');
+ $('#coT').textContent=st?st.t:tip.t;$('#coB').textContent=st?st.b():tip.b;
+ $('#coN').textContent=st?`${T.step+1} / ${TUT.length}`:'도움말';
+ $('#coNext').textContent=st?(st.done?'건너뛰기':T.step===TUT.length-1?'시작하기':'다음'):'알겠어요';
+ const ac=st&&st.act;$('#coAct').hidden=!ac;$('#coNext').classList.toggle('pri',!ac);if(ac){$('#coAct').textContent=ac[0];$('#coAct').onclick=ac[1]}
+ const hl=(st||tip).hl;if(hl){const el=$(hl);if(el){el.classList.add('hl');coachHl=el}}
+ $('#coNext').onclick=()=>{if(st)T.step++;else T.seen[tip.id]=1;refresh()};
+ $('#coOff').onclick=()=>{T.on=false;try{localStorage.setItem(SAVEKEY+'-tut','off')}catch(e){}note('튜토리얼을 껐습니다. 메뉴에서 다시 켤 수 있습니다.');refresh()};
+}
+
 /* ---------- 제목 화면 ---------- */
-const opt={civ:0,ai:3,size:1,diff:1};
+let tutPref=true;try{tutPref=localStorage.getItem(SAVEKEY+'-tut')!=='off'}catch(e){}
+const opt={civ:0,ai:3,size:1,diff:1,tut:tutPref};
 function drawTitleMap(){
  const t=$('#tcanvas'),c=t.getContext('2d');c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(0,0,CW,CH);
  const save=G;G={W:40,H:24};G.tiles=genMap(40,24);const s=Math.max(CW/(40*SQ3),CH/(24*1.5))*1.05;
@@ -1058,19 +1143,21 @@ function drawTitleMap(){
 }
 function showTitle(){
  G=null;$('#title').hidden=false;$('#top').hidden=true;$('#endw').hidden=true;$('#info').innerHTML='';
- $('#civPick').innerHTML=CIVS.map((c,i)=>`<button data-i="${i}" class="${i===opt.civ?'on':''}"><b><i style="background:${c.col}"></i>${c.n}</b><small>${c.td}</small></button>`).join('');
+ $('#civPick').innerHTML=CIVS.map((c,i)=>`<button data-i="${i}" class="${i===opt.civ?'on':''}"><b><i style="background:${c.col}"></i>${c.n}</b><span class="ld">${c.ld}</span><small>${c.td}</small></button>`).join('');
  $('#optAi').innerHTML=[1,2,3,4,5].map(n=>`<button data-n="${n}" class="${n===opt.ai?'on':''}">${n}</button>`).join('');
  $('#optSize').innerHTML=SIZES.map((s,i)=>`<button data-n="${i}" class="${i===opt.size?'on':''}">${s.n}</button>`).join('');
  $('#optDiff').innerHTML=DIFF.map((s,i)=>`<button data-n="${i}" class="${i===opt.diff?'on':''}">${s.n}</button>`).join('');
  $('#civPick').querySelectorAll('button').forEach(b=>b.onclick=()=>{opt.civ=+b.dataset.i;showTitle()});
  $('#optAi').querySelectorAll('button').forEach(b=>b.onclick=()=>{opt.ai=+b.dataset.n;showTitle()});
  $('#optSize').querySelectorAll('button').forEach(b=>b.onclick=()=>{opt.size=+b.dataset.n;showTitle()});
+ $('#optTut').innerHTML=[[true,'켜기'],[false,'끄기']].map(([v,n])=>`<button data-v="${v}" class="${v===opt.tut?'on':''}">${n}</button>`).join('');
+ $('#optTut').querySelectorAll('button').forEach(b=>b.onclick=()=>{opt.tut=b.dataset.v==='true';showTitle()});
  $('#optDiff').querySelectorAll('button').forEach(b=>b.onclick=()=>{opt.diff=+b.dataset.n;showTitle()});
  $('#bCont').hidden=!hasSave();
  drawTitleMap();
 }
 function enterGame(){$('#title').hidden=true;$('#top').hidden=false;$('#endw').hidden=false;refresh()}
-$('#bStart').onclick=()=>{newGame(opt.civ,opt.ai,opt.size,opt.diff);enterGame();cam.z=Math.min(1.3,Math.max(.8,CW/900))};
+$('#bStart').onclick=()=>{newGame(opt.civ,opt.ai,opt.size,opt.diff);G.tut={on:opt.tut,step:0,seen:{}};enterGame();cam.z=Math.min(1.3,Math.max(.8,CW/900))};
 $('#bCont').onclick=()=>{if(load()){enterGame();cam.z=1}};
 $('#bHelp').onclick=helpPanel;
 
