@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>천년의 터</title>
+<meta name="claude:search" content="천년의 터는 브라우저에서 하는 턴제 문명 전략 게임입니다. 육각형 지도에서 개척자로 도시를 세우고, 기술을 연구하고, 일꾼으로 땅을 일구고, 군대를 길러 이웃 나라와 전쟁하거나 화친합니다. 단청 빛깔의 어두운 틀 안에 손으로 그린 듯한 지형 지도가 펼쳐집니다. 4X, 문명 쌓기, 땅따먹기 전략 게임입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14171d;--panel:#1d212a;--line:#343a47;--ink:#f1ece2;--dim:#a6a9b2;--red:#e5533d;--jade:#3aa58a;--gold:#e8b931;--blue:#4b8fd6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:15px/1.45 'Gowun Dodum',system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:#2a303c;border:1px solid #444c5c;border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{background:#343b4a}button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--red);border-color:#ff7a62;color:#fff;font-weight:700}
+button.pri:hover{background:#f0634c}
+h1,h2,h3{font-family:'Gowun Batang',serif;margin:0;line-height:1.1}
+#map{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:none}
+#top{position:fixed;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));padding-top:max(8px,env(safe-area-inset-top));background:linear-gradient(#14171df2,#14171dc8);border-bottom:2px solid var(--red)}
+#top .civ{font-family:'Gowun Batang',serif;font-size:19px;display:flex;align-items:center;gap:8px}
+#top .civ i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.st{white-space:nowrap;font-size:14px;color:var(--dim)}.st b{color:var(--ink);font-weight:400}
+#top .sp{flex:1}
+#top button{min-height:36px;padding:5px 11px}
+#info{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 20px));background:#1d212af2;border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-height:46vh;overflow:auto}
+#info:empty{display:none}
+#info h3{font-size:19px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+#info h3 small{font:13px 'Gowun Dodum',sans-serif;color:var(--dim)}
+#info p{margin:6px 0;color:var(--dim);font-size:14px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.acts button{min-height:38px;padding:6px 10px;font-size:14px}
+.bar{height:6px;background:#333a46;border-radius:3px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%}
+#endw{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#bEnd{min-width:150px;min-height:54px;font-size:17px}
+#bSkip{font-size:13px;min-height:34px;padding:4px 10px;background:#1d212ae0}
+#toasts{position:fixed;top:calc(70px + env(safe-area-inset-top));right:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none;max-width:min(380px,80vw)}
+.toast{background:#1d212af0;border-left:4px solid var(--gold);padding:8px 12px;border-radius:6px;font-size:14px;animation:tin .25s}
+.toast.war{border-color:var(--red)}.toast.good{border-color:var(--jade)}
+@keyframes tin{from{opacity:0;transform:translateX(20px)}}
+#modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px}
+#modal[hidden]{display:none}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--red);border-radius:12px;width:min(960px,100%);max-height:calc(100% - 20px);overflow:auto;padding:18px 20px;position:relative}
+#modal .box.sm{width:min(460px,100%)}
+#modal .x{position:absolute;right:12px;top:12px}
+#modal h2{font-size:28px;margin:0 70px 12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.opt{text-align:left;display:block;width:100%;padding:9px 11px}
+.opt b{display:block}.opt small{color:var(--dim);display:block;font-size:13px}
+.opt.cur{border-color:var(--gold);background:#3b3420}
+.opt.done{border-color:var(--jade);background:#1f3a33}
+.cols{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px}
+.col{flex:0 0 200px;display:flex;flex-direction:column;gap:8px}
+.col h4{margin:0;color:var(--dim);font-weight:400;font-size:13px}
+.yl{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin:6px 0}
+.yl span b{font-weight:700}
+.f{color:#8fd16a}.pr{color:#e6a35c}.g{color:var(--gold)}.s{color:#6fb7ff}.c{color:#d68ee8}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+#title{position:fixed;inset:0;overflow:auto;background:radial-gradient(ellipse at 70% 30%,#24324480,transparent 60%),var(--bg);display:flex;flex-direction:column}
+#title[hidden]{display:none}
+#tcanvas{position:absolute;inset:0;width:100%;height:100%;opacity:.55}
+.tin{position:relative;margin:auto;width:min(860px,100%);padding:28px 18px}
+#title h1{font-size:clamp(44px,9vw,84px);letter-spacing:-.01em}
+#title h1 span{color:var(--red)}
+#title .lead{font-size:17px;color:#d8d3c8;max-width:560px;margin:10px 0 22px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 16px}
+.row button{flex:0 1 auto}
+.row button.on{border-color:var(--gold);background:#3b3420}
+.civs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0 16px}
+.civs button{text-align:left;padding:10px}
+.civs button i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.civs button.on{border-color:var(--gold);background:#3b3420}
+.civs small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+.lab{color:var(--dim);font-size:14px}
+kbd{background:#2a303c;border:1px solid #444c5c;border-radius:4px;padding:0 5px;font:13px system-ui}
+@media (max-width:640px){#top .st.opt2{display:none}#bEnd{min-width:120px;font-size:15px}#info{max-height:38vh;width:calc(100vw - 150px)}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<header id="top" hidden>
+  <span class="civ"><i id="tCol"></i><span id="tName"></span></span>
+  <span class="st">턴 <b id="tTurn"></b></span>
+  <span class="st opt2"><b id="tEra"></b></span>
+  <span class="st">금 <b id="tGold" class="g"></b></span>
+  <span class="st">과학 <b id="tSci" class="s"></b></span>
+  <span class="sp"></span>
+  <button id="bTech">기술</button><button id="bDip">외교</button><button id="bMenu">메뉴</button>
+</header>
+<section id="info"></section>
+<div id="endw" hidden><button id="bSkip">남은 유닛 두고 끝내기</button><button id="bEnd" class="pri">턴 끝내기</button></div>
+<div id="toasts"></div>
+<div id="modal" hidden><div class="box"><button class="x" id="mx">닫기</button><div id="mb"></div></div></div>
+<div id="title">
+  <canvas id="tcanvas"></canvas>
+  <div class="tin">
+    <h1>천년의 <span>터</span></h1>
+    <p class="lead">개척자 한 무리와 전사 하나로 시작합니다. 강가에 첫 도시를 세우고, 글을 만들고, 성을 쌓고, 언젠가 별로 떠날 방주를 짓거나 다른 나라의 수도를 모두 차지하세요.</p>
+    <div class="lab">나라 고르기</div>
+    <div class="civs" id="civPick"></div>
+    <div class="lab">이웃 나라 수</div>
+    <div class="row" id="optAi"></div>
+    <div class="lab">땅 크기</div>
+    <div class="row" id="optSize"></div>
+    <div class="lab">난이도</div>
+    <div class="row" id="optDiff"></div>
+    <div class="row"><button class="pri" id="bStart" style="min-width:160px;min-height:50px;font-size:18px">새 게임 시작</button><button id="bCont" hidden style="min-height:50px">이어하기</button><button id="bHelp" style="min-height:50px">하는 법</button></div>
+  </div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const rnd=Math.random, ri=n=>Math.floor(rnd()*n), pick=a=>a[ri(a.length)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ME=0, S0=30, SQ3=Math.sqrt(3), MAXTURN=300, SAVEKEY='cheonnyeon-teo-v1';
+
+/* ---------- 자료 ---------- */
+const TER={
+ ocean:{n:'바다',f:1,p:0,g:0,w:1,c:'#1b4566'},
+ coast:{n:'연안',f:1,p:0,g:1,w:1,c:'#2b6c8f'},
+ grass:{n:'초원',f:2,p:0,g:0,mv:1,c:'#5c9241'},
+ plains:{n:'평원',f:1,p:1,g:0,mv:1,c:'#a39b4b'},
+ desert:{n:'사막',f:0,p:0,g:0,mv:1,c:'#d8c27f'},
+ tundra:{n:'툰드라',f:1,p:0,g:0,mv:1,c:'#8b988a'},
+ forest:{n:'숲',f:1,p:2,g:0,mv:2,d:.25,c:'#467a37'},
+ hills:{n:'언덕',f:0,p:2,g:0,mv:2,d:.25,c:'#948c55'},
+ mount:{n:'산',f:0,p:0,g:0,x:1,c:'#7a716a'},
+};
+const RES={
+ wheat:{n:'밀',f:1,on:['grass','plains'],c:'#f2d55c'},
+ fish:{n:'물고기',f:2,on:['coast'],c:'#a5dbee'},
+ gold:{n:'금',g:3,on:['hills','desert','plains'],c:'#ffcf26'},
+ iron:{n:'철',p:2,on:['hills','plains'],c:'#c3cad2'},
+ horse:{n:'말',f:1,p:1,on:['grass','plains'],c:'#b9844f'},
+ silk:{n:'비단',g:2,on:['forest','grass'],c:'#ef90cc'},
+};
+const IMP={
+ farm:{n:'농장',f:1,on:['grass','plains','desert','tundra'],req:null},
+ mine:{n:'광산',p:1,on:['hills'],req:'mining'},
+ lumber:{n:'벌목소',p:1,on:['forest'],req:'bronze'},
+};
+const TECH={
+ pottery:{n:'도기',c:25,r:[]},
+ mining:{n:'채광',c:25,r:[]},
+ archery:{n:'궁술',c:30,r:[]},
+ writing:{n:'문자',c:50,r:['pottery']},
+ masonry:{n:'석공',c:45,r:['mining']},
+ bronze:{n:'청동기',c:55,r:['mining']},
+ riding:{n:'기마술',c:60,r:['archery']},
+ mysticism:{n:'신비주의',c:60,r:['pottery']},
+ currency:{n:'화폐',c:100,r:['bronze','writing']},
+ math:{n:'수학',c:110,r:['writing','masonry']},
+ iron:{n:'철기',c:110,r:['bronze']},
+ philosophy:{n:'철학',c:150,r:['mysticism','writing']},
+ astronomy:{n:'천문학',c:220,r:['math','philosophy']},
+ chivalry:{n:'기사도',c:230,r:['riding','iron','currency']},
+ education:{n:'교육',c:260,r:['philosophy']},
+ banking:{n:'금융',c:340,r:['currency','education']},
+ gunpowder:{n:'화약',c:380,r:['iron','education']},
+ metallurgy:{n:'야금술',c:460,r:['gunpowder']},
+ rifling:{n:'강선',c:560,r:['metallurgy']},
+ industry:{n:'산업화',c:650,r:['banking','metallurgy']},
+ electricity:{n:'전기',c:760,r:['industry']},
+ combustion:{n:'내연기관',c:800,r:['industry']},
+ rocketry:{n:'로켓공학',c:1000,r:['electricity','combustion']},
+};
+const UNITS={
+ settler:{n:'개척자',g:'개',cost:40,str:0,mv:2,civ:1},
+ worker:{n:'일꾼',g:'일',cost:25,str:0,mv:2,civ:1},
+ scout:{n:'정찰병',g:'정',cost:15,str:4,mv:3,sight:3},
+ warrior:{n:'전사',g:'전',cost:20,str:7,mv:2,obs:'iron'},
+ archer:{n:'궁수',g:'궁',cost:30,str:5,rng:8,range:2,mv:2,req:'archery',obs:'gunpowder'},
+ spear:{n:'창병',g:'창',cost:35,str:11,mv:2,req:'bronze',anti:1,obs:'gunpowder'},
+ horse:{n:'기마병',g:'마',cost:45,str:12,mv:4,req:'riding',mounted:1,obs:'chivalry'},
+ sword:{n:'검사',g:'검',cost:55,str:17,mv:2,req:'iron',obs:'gunpowder'},
+ catapult:{n:'투석기',g:'투',cost:60,str:6,rng:15,range:2,mv:2,siege:1,req:'math',obs:'metallurgy'},
+ knight:{n:'기사',g:'기',cost:80,str:24,mv:4,mounted:1,req:'chivalry',obs:'combustion'},
+ musket:{n:'화승총병',g:'총',cost:100,str:32,mv:2,req:'gunpowder',obs:'rifling'},
+ cannon:{n:'대포',g:'포',cost:120,str:12,rng:32,range:2,mv:2,siege:1,req:'metallurgy',obs:'industry'},
+ rifle:{n:'소총병',g:'소',cost:150,str:46,mv:2,req:'rifling'},
+ artillery:{n:'곡사포',g:'곡',cost:200,str:18,rng:52,range:3,mv:2,siege:1,req:'industry'},
+ tank:{n:'전차',g:'차',cost:240,str:70,mv:5,req:'combustion'},
+};
+const BLD={
+ monument:{n:'기념비',cost:30,c:2,d:'문화 +2'},
+ granary:{n:'곡창',cost:45,req:'pottery',f:2,up:1,d:'식량 +2'},
+ walls:{n:'성벽',cost:50,req:'masonry',def:1,up:1,d:'도시 방어력과 체력 증가'},
+ barracks:{n:'병영',cost:45,req:'bronze',vet:1,up:1,d:'새 군사 유닛 힘 +20%'},
+ library:{n:'서원',cost:60,req:'writing',s:3,up:1,d:'과학 +3'},
+ temple:{n:'신전',cost:60,req:'mysticism',c:3,up:1,d:'문화 +3'},
+ market:{n:'장터',cost:70,req:'currency',g:2,gm:.25,d:'금 +2, 금 +25%'},
+ forge:{n:'대장간',cost:80,req:'iron',p:2,pm:.15,up:1,d:'생산 +2, 생산 +15%'},
+ observatory:{n:'관측소',cost:140,req:'astronomy',s:2,sm:.25,up:1,d:'과학 +2, 과학 +25%'},
+ university:{n:'대학',cost:130,req:'education',s:3,sm:.5,up:2,d:'과학 +3, 과학 +50%'},
+ bank:{n:'은행',cost:150,req:'banking',g:3,gm:.3,d:'금 +3, 금 +30%'},
+ factory:{n:'공장',cost:220,req:'industry',p:4,pm:.4,up:3,d:'생산 +4, 생산 +40%'},
+ power:{n:'발전소',cost:260,req:'electricity',pm:.3,sm:.2,up:3,d:'생산 +30%, 과학 +20%'},
+ w_garden:{n:'하늘정원',cost:150,req:'mysticism',f:3,c:4,won:1,d:'불가사의 · 식량 +3, 문화 +4'},
+ w_tower:{n:'별바라기 탑',cost:220,req:'astronomy',s:8,sm:.3,won:1,d:'불가사의 · 과학 +8, 과학 +30%'},
+ w_forge:{n:'천 개의 화덕',cost:260,req:'metallurgy',p:6,pm:.25,won:1,d:'불가사의 · 생산 +6, 생산 +25%'},
+ w_hall:{n:'만민 회관',cost:300,req:'banking',g:10,c:5,won:1,d:'불가사의 · 금 +10, 문화 +5'},
+ ark:{n:'별의 방주',cost:900,req:'rocketry',proj:1,d:'완성하면 과학 승리'},
+};
+const CIVS=[
+ {n:'한빛',col:'#e5533d',tr:'sci',td:'학문 · 과학 +20%',cities:['한빛','새벽골','별내','너른들','은가람','푸른재','솔내','해오름','다래골','노을터','맑은샘','꽃뫼','물안개','하늘재']},
+ {n:'가온',col:'#3f84dd',tr:'prod',td:'장인 · 생산 +15%',cities:['가온','쇠내','돌모루','불뫼','검은여울','큰고개','너덜','숯골','망치들','구름재','바위섬','단단골','쇠북','붉은들']},
+ {n:'누리',col:'#2fae8a',tr:'food',td:'풍요 · 인구가 더 빨리 늘어남',cities:['누리','보리울','밀밭골','젖샘','들꽃','이삭내','풀빛','논뫼','물레','곡식골','봄내','단비','너울','푸서리']},
+ {n:'아라',col:'#9a5ac0',tr:'war',td:'무예 · 군사 유닛 힘 +15%',cities:['아라','칼바위','범골','매봉','활터','방패섬','성마루','북소리','깃발들','창내','말발굽','용바위','불티','굳센골']},
+ {n:'다솜',col:'#e2a321',tr:'gold',td:'교역 · 도시마다 금 +2, 구매 20% 싸게',cities:['다솜','나루','장마당','은전골','배다리','소금내','저잣골','비단길','엽전들','물목','돛대섬','포구','어음골','등짐']},
+ {n:'미르',col:'#e6e2d8',tr:'cult',td:'풍류 · 문화 +50%, 국경이 빨리 넓어짐',cities:['미르','가락','춤사위','거문골','노래내','붓골','먹뫼','시름섬','달맞이','탈골','장단','흥겨울','풀피리','소리재']},
+];
+const DIFF=[{n:'쉬움',m:.8},{n:'보통',m:1},{n:'어려움',m:1.25}];
+const SIZES=[{n:'작게',w:34,h:22},{n:'보통',w:46,h:30},{n:'크게',w:60,h:38}];
+
+for(const k in TECH)TECH[k].c=Math.round(TECH[k].c*1.4/5)*5;
+/* 기술 깊이 = 시대 */
+const TDEPTH={};
+function tdepth(k){if(TDEPTH[k]!=null)return TDEPTH[k];const r=TECH[k].r;return TDEPTH[k]=r.length?1+Math.max(...r.map(tdepth)):0}
+Object.keys(TECH).forEach(tdepth);
+const ERAS=['고대','고대','고전','중세','중세','근세','근세','산업','산업','현대','현대'];
+const UNLOCK={};
+for(const[k,v]of Object.entries(UNITS))if(v.req)(UNLOCK[v.req]=UNLOCK[v.req]||[]).push(v.n);
+for(const[k,v]of Object.entries(BLD))if(v.req)(UNLOCK[v.req]=UNLOCK[v.req]||[]).push(v.n);
+for(const[k,v]of Object.entries(IMP))if(v.req)(UNLOCK[v.req]=UNLOCK[v.req]||[]).push(v.n);
+
+/* ---------- 육각 격자 ---------- */
+const DIRS=[[[1,0],[0,-1],[-1,-1],[-1,0],[-1,1],[0,1]],[[1,0],[1,-1],[0,-1],[-1,0],[0,1],[1,1]]];
+const EDGE=[[0,1],[5,0],[4,5],[3,4],[2,3],[1,2]];
+let G=null, VIS=null;
+const I=(x,y)=>y*G.W+x;
+const inb=(x,y)=>x>=0&&y>=0&&x<G.W&&y<G.H;
+function nb(x,y){const o=[];for(const[dx,dy]of DIRS[y&1]){const a=x+dx,b=y+dy;if(inb(a,b))o.push([a,b])}return o}
+function dist(x1,y1,x2,y2){const q1=x1-(y1-(y1&1))/2,q2=x2-(y2-(y2&1))/2,dq=q1-q2,dr=y1-y2;return(Math.abs(dq)+Math.abs(dr)+Math.abs(dq+dr))/2}
+function around(x,y,r){const o=[];for(let b=y-r;b<=y+r;b++)for(let a=x-r-1;a<=x+r+1;a++)if(inb(a,b)&&dist(x,y,a,b)<=r)o.push([a,b]);return o}
+const hx=(x,y)=>S0*SQ3*(x+.5*(y&1)), hy=(x,y)=>S0*1.5*y;
+
+/* ---------- 지도 만들기 ---------- */
+function noise(){const p=new Float32Array(65536).map(()=>rnd());const v=(x,y)=>p[((y&255)<<8)|(x&255)],sm=t=>t*t*(3-2*t);
+ return(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=sm(x-xi),yf=sm(y-yi),a=v(xi,yi),b=v(xi+1,yi),c=v(xi,yi+1),d=v(xi+1,yi+1);return a+(b-a)*xf+(c-a)*yf+(a-b-c+d)*xf*yf}}
+function fbm(n,x,y){let s=0,a=1,f=1,t=0;for(let i=0;i<5;i++){s+=n(x*f+i*31,y*f+i*17)*a;t+=a;a*=.5;f*=2}return s/t}
+function genMap(W,H){
+ const nh=noise(),nm=noise(),el=[],mo=[];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const px=x+.5*(y&1),py=y*.866,nx=(px/W-.5)*2,ny=(py/(H*.866)-.5)*2;
+  const d=Math.sqrt(nx*nx*.85+ny*ny*1.15);
+  el.push(fbm(nh,px*.11,py*.11)*1.1-d*.62+(rnd()-.5)*.04);mo.push(fbm(nm,px*.09,py*.09));
+ }
+ const sorted=[...el].sort((a,b)=>a-b),sea=sorted[Math.floor(el.length*.56)],land=sorted.filter(v=>v>sea);
+ const mtn=land[Math.floor(land.length*.93)],hil=land[Math.floor(land.length*.78)];
+ const tiles=[];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const i=y*W+x,e=el[i],m=mo[i],lat=Math.abs(y/(H-1)-.5)*2;let t;
+  if(e<=sea)t='ocean';else if(e>=mtn)t='mount';else if(e>=hil)t='hills';
+  else if(lat>.86)t='tundra';
+  else if(m>.58)t='forest';else if(m>.47)t='grass';else if(m>.37)t=lat<.35&&m<.4?'desert':'plains';else t=lat<.5?'desert':'plains';
+  tiles.push({t,res:null,imp:null,owner:-1,cid:-1});
+ }
+ const g={W,H,tiles};
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=tiles[y*W+x];if(t.t==='ocean'){for(const[a,b]of nbRaw(g,x,y))if(!TER[tiles[b*W+a].t].w){t.t='coast';break}}}
+ for(const t of tiles){if(rnd()<.1){const ok=Object.entries(RES).filter(([k,r])=>r.on.includes(t.t));if(ok.length)t.res=pick(ok)[0]}}
+ return tiles;
+}
+function nbRaw(g,x,y){const o=[];for(const[dx,dy]of DIRS[y&1]){const a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<g.W&&b<g.H)o.push([a,b])}return o}
+const walk=t=>{const T=TER[t.t];return!T.w&&!T.x};
+function biggestLand(){
+ const comp=new Int32Array(G.W*G.H).fill(-1);let best=-1,bestN=0,id=0;
+ for(let i=0;i<comp.length;i++){if(comp[i]>=0||!walk(G.tiles[i]))continue;let n=0;const st=[i];comp[i]=id;
+  while(st.length){const j=st.pop();n++;const x=j%G.W,y=(j/G.W)|0;for(const[a,b]of nb(x,y)){const k=I(a,b);if(comp[k]<0&&walk(G.tiles[k])){comp[k]=id;st.push(k)}}}
+  if(n>bestN){bestN=n;best=id}id++}
+ return{comp,best,n:bestN};
+}
+function startSpots(n){
+ const{comp,best}=biggestLand(),cand=[];
+ for(let y=2;y<G.H-2;y++)for(let x=2;x<G.W-2;x++){const i=I(x,y),t=G.tiles[i];if(comp[i]!==best||!['grass','plains','hills'].includes(t.t))continue;
+  const v=siteValue(x,y);if(v>14)cand.push([x,y,v])}
+ if(cand.length<n)for(let i=0;i<comp.length;i++)if(comp[i]===best&&TER[G.tiles[i].t].mv===1)cand.push([i%G.W,(i/G.W)|0,1]);
+ cand.sort((a,b)=>b[2]-a[2]);
+ const out=[cand[ri(Math.min(8,cand.length))]];
+ while(out.length<n){let bx=null,bs=-1;for(const c of cand){const md=Math.min(...out.map(o=>dist(o[0],o[1],c[0],c[1])));const s=md*4+c[2]*.4;if(md>=5&&s>bs){bs=s;bx=c}}if(!bx)break;out.push(bx)}
+ return out;
+}
+
+/* ---------- 산출 ---------- */
+function tileYield(i){const t=G.tiles[i],T=TER[t.t];let f=T.f,p=T.p,g=T.g;
+ if(t.res){const r=RES[t.res];f+=r.f||0;p+=r.p||0;g+=r.g||0}
+ if(t.imp){const m=IMP[t.imp];f+=m.f||0;p+=m.p||0;g+=m.g||0}
+ return{f,p,g}}
+function siteValue(x,y){let v=0;for(const[a,b]of around(x,y,2)){const y2=tileYield(I(a,b)),t=G.tiles[I(a,b)];v+=y2.f*1.2+y2.p+y2.g*.6+(t.res?1.5:0)}
+ if(G.tiles[I(x,y)].t==='hills')v+=2;return v}
+const has=(p,t)=>!t||G.players[p].techs.includes(t);
+const atWar=(a,b)=>a!==b&&a>=0&&b>=0&&G.war[wk(a,b)]!=null;
+const wk=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+const cityAt=(x,y)=>G.cities.find(c=>c.x===x&&c.y===y);
+const unitsAt=(x,y)=>G.units.filter(u=>u.x===x&&u.y===y);
+const myCities=p=>G.cities.filter(c=>c.owner===p);
+const isMil=u=>!UNITS[u.type].civ;
+const P=p=>G.players[p];
+
+function cityStats(c){
+ const pl=P(c.owner),ci=I(c.x,c.y),cy=tileYield(ci);
+ let f=Math.max(2,cy.f),p=Math.max(1,cy.p),g=cy.g+1,s=c.pop,cu=1,pm=0,sm=0,gm=0;
+ const cand=[];
+ for(let i=0;i<G.tiles.length;i++){if(G.tiles[i].cid===c.id&&i!==ci){const y=tileYield(i);cand.push([i,y,y.f*2.1+y.p*1.6+y.g*1.1])}}
+ cand.sort((a,b)=>b[2]-a[2]);const worked=cand.slice(0,c.pop);
+ for(const[i,y]of worked){f+=y.f;p+=y.p;g+=y.g}
+ if(c.capital){s+=3;g+=3;p+=2;cu+=1}
+ for(const b of c.blds){const B=BLD[b];f+=B.f||0;p+=B.p||0;g+=B.g||0;s+=B.s||0;cu+=B.c||0;pm+=B.pm||0;sm+=B.sm||0;gm+=B.gm||0}
+ if(pl.tr==='sci')sm+=.2;if(pl.tr==='prod')pm+=.15;if(pl.tr==='gold')g+=2;if(pl.tr==='cult')cu*=1.5;
+ const am=pl.ai?DIFF[G.diff].m:1;
+ p=Math.round(p*(1+pm)*am);s=Math.round(s*(1+sm)*am);g=Math.round(g*(1+gm)*am);
+ const eat=c.pop*2;
+ return{f,p,g,s,cu:Math.round(cu),eat,net:f-eat,worked:worked.map(w=>w[0])};
+}
+const growNeed=c=>Math.floor((15+(c.pop-1)*8+Math.pow(c.pop-1,1.5))*(P(c.owner).tr==='food'?.75:1));
+const cityMaxHp=c=>200+(c.blds.includes('walls')?100:0);
+function bestStr(p){let m=7;for(const k in UNITS){const U=UNITS[k];if(!U.rng&&U.str&&has(p,U.req))m=Math.max(m,U.str)}return m}
+function cityStr(c){let s=8+c.pop*1.2+bestStr(c.owner)*.55;if(c.blds.includes('walls'))s+=5+bestStr(c.owner)*.35;
+ const gar=G.units.filter(u=>u.x===c.x&&u.y===c.y&&u.owner===c.owner&&isMil(u)&&!UNITS[u.type].rng);
+ if(gar.length)s+=Math.max(...gar.map(u=>UNITS[u.type].str))*.4;return s}
+function canBuild(c,k,kind){
+ const p=c.owner;
+ if(kind==='u'){const U=UNITS[k];if(!has(p,U.req))return false;if(U.obs&&has(p,U.obs))return false;return true}
+ const B=BLD[k];if(!has(p,B.req))return false;if(c.blds.includes(k))return false;
+ if(B.won&&(G.wonders[k]!=null))return false;
+ if(B.won||B.proj){if(G.cities.some(o=>o!==c&&o.owner===p&&o.build&&o.build.k===k))return false}
+ return true;
+}
+const itemCost=(it)=>it.t==='u'?UNITS[it.k].cost:BLD[it.k].cost;
+const itemName=(it)=>it.t==='u'?UNITS[it.k].n:BLD[it.k].n;
+
+/* ---------- 새 게임 ---------- */
+function newGame(civIx,nAi,sz,diff){
+ const S=SIZES[sz];
+ G={W:S.w,H:S.h,turn:1,nid:1,diff,players:[],units:[],cities:[],war:{},peace:{},wonders:{},met:{},log:[],pending:[],over:null,ark:null};
+ for(let tries=0;tries<20;tries++){G.tiles=genMap(G.W,G.H);if(biggestLand().n>G.W*G.H*.28)break}
+ const order=[civIx,...CIVS.map((c,i)=>i).filter(i=>i!==civIx).sort(()=>rnd()-.5)].slice(0,nAi+1);
+ const spots=startSpots(order.length);
+ order.forEach((ci,p)=>{const C=CIVS[ci];G.players.push({id:p,civ:ci,n:C.n,col:C.col,tr:C.tr,ai:p!==ME,gold:p===ME?20:20,techs:[],res:null,rp:0,alive:true,names:0,tgt:null});
+  const[x,y]=spots[p%spots.length];
+  addUnit(p,'settler',x,y);addUnit(p,'warrior',x,y);if(p===ME)addUnit(p,'scout',x,y);else addUnit(p,'warrior',x,y);
+ });
+ G.seen=new Array(G.W*G.H).fill(0);
+ startTurnAll();
+ updateVis();
+ centerOn(G.units[0].x,G.units[0].y);
+ select(G.units[0]);
+ note('첫 개척자가 섰습니다. 자리가 좋으면 [도시 세우기]를 누르세요.','good');
+}
+function addUnit(p,type,x,y){const U=UNITS[type];const u={id:G.nid++,type,owner:p,x,y,hp:100,mp:U.mv,acted:false,fort:false,go:null,work:null,auto:false,skip:false,vet:false};G.units.push(u);return u}
+function killUnit(u){const i=G.units.indexOf(u);if(i>=0)G.units.splice(i,1);if(UI.sel===u)UI.sel=null}
+
+function foundCity(u){
+ const p=u.owner,x=u.x,y=u.y;if(!canFound(p,x,y))return false;
+ const pl=P(p),C=CIVS[pl.civ];const name=C.cities[pl.names]||(C.n+' '+(pl.names+1)+'번 마을');pl.names++;
+ const first=!G.cities.some(c=>c.orig===p);
+ const c={id:G.nid++,name,owner:p,orig:p,x,y,pop:1,food:0,prod:0,build:null,blds:[],hp:200,cul:0,culN:10,capital:!myCities(p).some(o=>o.capital),ocap:first,hit:false};
+ G.cities.push(c);
+ for(const[a,b]of around(x,y,1)){const t=G.tiles[I(a,b)];if(t.owner<0||(a===x&&b===y)){t.owner=p;t.cid=c.id}}
+ killUnit(u);
+ if(p===ME){note(`${name}을(를) 세웠습니다.`,'good');updateVis();}
+ return c;
+}
+function canFound(p,x,y){const t=G.tiles[I(x,y)];if(!walk(t))return false;if(t.owner>=0&&t.owner!==p)return false;
+ return!G.cities.some(c=>dist(c.x,c.y,x,y)<3)}
+
+/* ---------- 시야 ---------- */
+function updateVis(){
+ VIS=new Uint8Array(G.W*G.H);
+ const see=(x,y,r)=>{for(const[a,b]of around(x,y,r)){const i=I(a,b);VIS[i]=1;G.seen[i]=1}};
+ for(const u of G.units)if(u.owner===ME)see(u.x,u.y,(UNITS[u.type].sight||2)+(G.tiles[I(u.x,u.y)].t==='hills'?1:0));
+ for(const c of G.cities)if(c.owner===ME)see(c.x,c.y,2);
+ for(let i=0;i<G.tiles.length;i++)if(G.tiles[i].owner===ME){VIS[i]=1;G.seen[i]=1}
+ for(const u of G.units)if(u.owner!==ME&&VIS[I(u.x,u.y)])meet(u.owner);
+ for(const c of G.cities)if(c.owner!==ME&&VIS[I(c.x,c.y)])meet(c.owner);
+}
+function meet(p){if(!G.met[p]){G.met[p]=1;note(`${P(p).n} 사람들을 만났습니다.`);}}
+
+/* ---------- 길찾기 ---------- */
+function moveCost(u,i){const t=G.tiles[i];if(u.owner===ME&&!G.seen[i])return 1;return TER[t.t].mv||1}
+function enterable(p,i,civ){const t=G.tiles[i];if(p===ME&&!G.seen[i])return true;if(!walk(t))return false;
+ if(t.owner>=0&&t.owner!==p&&!atWar(p,t.owner))return false;return true}
+function findPath(u,tx,ty,attack){
+ const W=G.W,N=W*G.H,s=I(u.x,u.y),goal=I(tx,ty);if(s===goal)return[];
+ const occ=new Set();for(const v of G.units)if(v.owner!==u.owner)occ.add(I(v.x,v.y));for(const c of G.cities)if(c.owner!==u.owner)occ.add(I(c.x,c.y));
+ const ok=i=>{if(i===goal&&attack)return true;if(occ.has(i)&&(u.owner!==ME||VIS[i]))return false;return enterable(u.owner,i)};
+ if(!ok(goal))return null;
+ const gs=new Float32Array(N).fill(1e9),from=new Int32Array(N).fill(-1),closed=new Uint8Array(N);gs[s]=0;
+ const heap=[[dist(u.x,u.y,tx,ty),s]];let it=0;
+ while(heap.length&&it++<6000){
+  let bi=0;for(let k=1;k<heap.length;k++)if(heap[k][0]<heap[bi][0])bi=k;const[,cur]=heap[bi];heap[bi]=heap[heap.length-1];heap.pop();
+  if(cur===goal)break;if(closed[cur])continue;closed[cur]=1;
+  const cx=cur%W,cy=(cur/W)|0;
+  for(const[a,b]of nb(cx,cy)){const j=I(a,b);if(closed[j]||!ok(j))continue;const g=gs[cur]+moveCost(u,j);if(g<gs[j]){gs[j]=g;from[j]=cur;heap.push([g+dist(a,b,tx,ty),j])}}
+ }
+ if(from[goal]<0)return null;
+ const path=[];for(let k=goal;k!==s;k=from[k])path.push([k%W,(k/W)|0]);return path.reverse();
+}
+function turnsFor(u,path){let mp=u.mp,t=0,out=[];for(const[x,y]of path){if(mp<=0){t++;mp=UNITS[u.type].mv}mp-=moveCost(u,I(x,y));out.push(t)}return out}
+
+/* ---------- 이동과 전투 ---------- */
+function foreignAt(p,x,y){return G.units.filter(u=>u.x===x&&u.y===y&&u.owner!==p)}
+function enter(u,x,y){
+ const i=I(x,y);u.mp=Math.max(0,u.mp-moveCost(u,i));u.x=x;u.y=y;u.fort=false;u.acted=true;
+ if(isMil(u))for(const v of foreignAt(u.owner,x,y))if(UNITS[v.type].civ&&atWar(u.owner,v.owner)){
+  if(v.type==='settler'){v.type='worker'}v.owner=u.owner;v.mp=0;v.go=null;v.work=null;v.auto=false;
+  if(u.owner===ME)note(`${P(v.owner).n} 손에 일꾼 하나가 들어왔습니다.`,'good');
+ }
+}
+function stepPath(u,path,attackEnd){
+ for(let k=0;k<path.length;k++){
+  if(u.mp<=0)return'wait';
+  const[x,y]=path[k],last=k===path.length-1;
+  const fu=foreignAt(u.owner,x,y),fc=cityAt(x,y),enemyCity=fc&&fc.owner!==u.owner;
+  const hostile=enemyCity||fu.some(v=>isMil(v)||!atWar(u.owner,v.owner));
+  if(hostile){if(last&&attackEnd&&canAttack(u,x,y)){attack(u,x,y);return'done'}return'blocked'}
+  if(fu.length&&!isMil(u))return'blocked';
+  if(!enterable(u.owner,I(x,y))||(u.owner===ME&&!walk(G.tiles[I(x,y)])))return'blocked';
+  enter(u,x,y);
+  if(u.owner===ME)updateVis();
+ }
+ return'done';
+}
+function uStr(u,defending,vsU,ranged){
+ const U=UNITS[u.type];let s=ranged?U.rng:U.str;if(!s)return 0.01;let m=1;
+ if(P(u.owner).tr==='war')m+=.15;if(u.vet)m+=.2;
+ if(defending){const T=TER[G.tiles[I(u.x,u.y)].t];m+=T.d||0;if(u.fort)m+=.25;const c=cityAt(u.x,u.y);if(c&&c.owner===u.owner)m+=.2}
+ if(vsU&&U.anti&&UNITS[vsU.type].mounted)m+=1;
+ return s*m*(.5+.5*u.hp/100);
+}
+const dmg=(a,d)=>Math.min(150,Math.max(1,Math.round(28*Math.pow(a/d,1.1)*(.8+rnd()*.4))));
+const expDmg=(a,d)=>28*Math.pow(a/d,1.1);
+function defenderAt(p,x,y){const vs=foreignAt(p,x,y).filter(isMil);if(!vs.length)return null;return vs.sort((a,b)=>uStr(b,true)-uStr(a,true))[0]}
+function canAttack(u,x,y){
+ const U=UNITS[u.type];if(!U.str||u.mp<=0)return false;
+ const c=cityAt(x,y),d=defenderAt(u.owner,x,y);const tgtOwner=c&&c.owner!==u.owner?c.owner:d?d.owner:-1;
+ if(tgtOwner<0||!atWar(u.owner,tgtOwner))return false;
+ const r=dist(u.x,u.y,x,y);return U.rng?r<=U.range:r===1;
+}
+function targetOwner(p,x,y){const c=cityAt(x,y);if(c&&c.owner!==p)return c.owner;const v=foreignAt(p,x,y)[0];return v?v.owner:-1}
+function attack(u,x,y){
+ const U=UNITS[u.type],c=cityAt(x,y),ranged=!!U.rng;u.mp=0;u.acted=true;u.fort=false;
+ const sx=hx(x,y),sy=hy(x,y);
+ if(c&&c.owner!==u.owner){
+  let a=uStr(u,false,null,ranged);if(U.siege)a*=2;const cs=cityStr(c);
+  const d1=dmg(a,cs);c.hp-=d1;c.hit=true;fx(x,y,'-'+d1,'#ff8a70');
+  if(!ranged){const d2=dmg(cs,a);u.hp-=d2;fx(u.x,u.y,'-'+d2,'#ffd0a0')}
+  if(u.hp<=0){logWar(u.owner,c.owner,`${UNITS[u.type].n}이(가) ${c.name} 앞에서 쓰러졌습니다.`);killUnit(u);return}
+  if(c.hp<=0){if(ranged){c.hp=1}else captureCity(u,c)}
+  return;
+ }
+ const d=defenderAt(u.owner,x,y);if(!d)return;
+ const a=uStr(u,false,d,ranged),ds=uStr(d,true,u,false);
+ const d1=dmg(a,ds);d.hp-=d1;fx(x,y,'-'+d1,'#ff8a70');
+ if(!ranged){const d2=dmg(ds,a);u.hp-=d2;fx(u.x,u.y,'-'+d2,'#ffd0a0')}
+ if(d.hp<=0){logWar(u.owner,d.owner,`${P(d.owner).n}의 ${UNITS[d.type].n}이(가) 쓰러졌습니다.`);killUnit(d)}
+ if(u.hp<=0){logWar(u.owner,d.owner,`${P(u.owner).n}의 ${UNITS[u.type].n}이(가) 쓰러졌습니다.`);killUnit(u);return}
+ if(!ranged&&d.hp<=0&&!defenderAt(u.owner,x,y)&&!cityAt(x,y)){u.mp=1;enter(u,x,y);u.mp=0}
+ if(u.owner===ME||d.owner===ME)updateVis();
+}
+function logWar(a,b,msg){if(a===ME||b===ME)note(msg,'war')}
+function captureCity(u,c){
+ const old=c.owner;
+ for(const v of G.units.filter(v=>v.x===c.x&&v.y===c.y&&v.owner!==u.owner))killUnit(v);
+ u.mp=1;enter(u,c.x,c.y);u.mp=0;
+ c.owner=u.owner;c.hp=60;c.pop=Math.max(1,c.pop-1);c.build=null;c.prod=0;c.food=0;
+ c.blds=c.blds.filter(b=>!BLD[b].won||true).filter(b=>b!=='barracks');
+ const wasCap=c.capital;c.capital=!myCities(u.owner).some(o=>o!==c&&o.capital);
+ for(const t of G.tiles)if(t.cid===c.id)t.owner=u.owner;
+ if(wasCap){const nx=myCities(old)[0];if(nx)nx.capital=true}
+ const msg=`${P(u.owner).n}이(가) ${c.name}을(를) 차지했습니다.`;
+ if(u.owner===ME||old===ME)note(msg,u.owner===ME?'good':'war');else if(G.met[old]||G.met[u.owner])note(msg);
+ checkDead(old);if(u.owner===ME)updateVis();
+}
+function checkDead(p){
+ const pl=P(p);if(!pl.alive)return;
+ if(myCities(p).length===0&&!G.units.some(u=>u.owner===p&&u.type==='settler')){
+  pl.alive=false;for(const u of G.units.filter(u=>u.owner===p))killUnit(u);
+  for(const k in G.war)if(k.split('_').includes(String(p)))delete G.war[k];
+  if(p!==ME)note(`${pl.n} 나라가 무너졌습니다.`,'war');
+ }
+}
+function cityShoot(c){
+ if(c.shot)return;let best=null;
+ for(const v of G.units){if(v.owner===c.owner||!atWar(c.owner,v.owner))continue;if(dist(c.x,c.y,v.x,v.y)<=2&&(!best||v.hp<best.hp))best=v}
+ if(!best)return;const d=dmg(cityStr(c)*.8,uStr(best,true));best.hp-=d;fx(best.x,best.y,'-'+d,'#ff8a70');
+ if(best.hp<=0){logWar(c.owner,best.owner,`${c.name}의 성에서 쏜 화살에 ${UNITS[best.type].n}이(가) 쓰러졌습니다.`);killUnit(best)}
+}
+
+/* ---------- 외교 ---------- */
+function declareWar(a,b){if(atWar(a,b))return;G.war[wk(a,b)]=G.turn;
+ if(b===ME)modal(`<h2>${esc(P(a).n)}의 선전포고</h2><p>${esc(P(a).n)}이(가) 우리에게 전쟁을 선포했습니다. 성을 지키세요.</p>`,true);
+ else if(a!==ME&&(G.met[a]||G.met[b]))note(`${P(a).n}이(가) ${P(b).n}에게 전쟁을 선포했습니다.`,'war');}
+function makePeace(a,b){delete G.war[wk(a,b)];G.peace[wk(a,b)]=G.turn;
+ for(const u of G.units){const o=G.tiles[I(u.x,u.y)].owner;if((u.owner===a&&o===b)||(u.owner===b&&o===a)){const home=nearestCity(u.owner,u.x,u.y);if(home){u.x=home.x;u.y=home.y}else killUnit(u)}}
+ if(a===ME||b===ME)note(`${P(a===ME?b:a).n}와(과) 화친했습니다.`,'good');else if(G.met[a]||G.met[b])note(`${P(a).n}와(과) ${P(b).n}이(가) 화친했습니다.`);
+ if(a===ME||b===ME)updateVis();}
+function nearestCity(p,x,y){let b=null,bd=1e9;for(const c of myCities(p)){const d=dist(x,y,c.x,c.y);if(d<bd){bd=d;b=c}}return b}
+function power(p){let s=0;for(const u of G.units)if(u.owner===p&&isMil(u))s+=(UNITS[u.type].str+(UNITS[u.type].rng||0)*.6)*u.hp/100;return s+myCities(p).length*4}
+function warTurns(a,b){const w=G.war[wk(a,b)];return w==null?0:G.turn-w}
+function peaceRecent(a,b){const t=G.peace[wk(a,b)];return t!=null&&G.turn-t<10}
+function closeness(a,b){let m=99;for(const c of myCities(a))for(const d of myCities(b))m=Math.min(m,dist(c.x,c.y,d.x,d.y));return m}
+function aiAcceptsPeace(ai,other){return warTurns(ai,other)>=8&&(power(ai)<power(other)*1.25||rnd()<.25)}
+
+/* ---------- 차례 처리 ---------- */
+function startTurnAll(){for(const u of G.units){u.mp=UNITS[u.type].mv;u.acted=false}for(const c of G.cities){c.shot=false;c.hit=false}}
+function endOfTurnFor(p){
+ const pl=P(p);if(!pl.alive)return;
+ for(const c of myCities(p))cityShoot(c);
+ for(const u of G.units.filter(u=>u.owner===p)){
+  if(u.work&&u.work.left>0){u.work.left--;if(u.work.left<=0){const t=G.tiles[I(u.x,u.y)];t.imp=u.work.k;u.work=null;if(p===ME)note(`${IMP[t.imp].n}을(를) 다 지었습니다.`)}}
+  if(!u.acted&&u.hp<100){const t=G.tiles[I(u.x,u.y)],c=cityAt(u.x,u.y);u.hp=Math.min(100,u.hp+(c&&c.owner===p?25:t.owner===p?15:10))}
+ }
+ let sci=0,gold=0,up=0;
+ for(const c of myCities(p)){
+  const st=cityStats(c);sci+=st.s;gold+=st.g;
+  for(const b of c.blds)up+=BLD[b].up||0;
+  c.food+=st.net;
+  if(c.food>=growNeed(c)){c.food-=growNeed(c);c.pop++;if(c.blds.includes('granary'))c.food+=Math.floor(growNeed(c)*.2);if(p===ME&&c.pop%3===0)note(`${c.name}의 인구가 ${c.pop}이(가) 되었습니다.`)}
+  else if(c.food<0){if(c.pop>1){c.pop--;c.food=0;if(p===ME)note(`${c.name}에 굶주림이 들어 인구가 줄었습니다.`,'war')}else c.food=0}
+  c.prod+=st.p;
+  if(c.build){const cost=itemCost(c.build);
+   if(c.build.t==='u'&&c.build.k==='settler'&&c.pop<2){}
+   else if(c.prod>=cost){
+    if(!canBuild(c,c.build.k,c.build.t)){if(p===ME)note(`${c.name}: ${itemName(c.build)}은(는) 더 지을 수 없습니다.`);c.build=null}
+    else{c.prod-=cost;finishItem(c,c.build);
+     if(c.build.t==='b'||!keepBuilding(c))c.build=null}
+   }}
+  else if(p===ME){}
+  if(!c.hit)c.hp=Math.min(cityMaxHp(c),c.hp+20);
+  c.cul+=st.cu;while(c.cul>=c.culN){c.cul-=c.culN;c.culN=Math.floor(c.culN*1.3+6);growBorder(c)}
+ }
+ const units=G.units.filter(u=>u.owner===p).length,free=2+myCities(p).length*2;up+=Math.max(0,units-free);
+ pl.gold+=gold-up;pl.lastNet=gold-up;pl.lastSci=sci;
+ if(pl.gold<0){const mil=G.units.filter(u=>u.owner===p&&isMil(u));if(mil.length){const v=pick(mil);if(p===ME)note(`금이 모자라 ${UNITS[v.type].n} 하나가 흩어졌습니다.`,'war');killUnit(v)}pl.gold=0}
+ if(!pl.res&&pl.ai)pl.res=aiPickTech(p);
+ if(pl.res){pl.rp+=sci;const T=TECH[pl.res];if(pl.rp>=T.c){pl.rp-=T.c;pl.techs.push(pl.res);if(p===ME){note(`${T.n}을(를) 깨쳤습니다. ${UNLOCK[pl.res]?'새로 열림: '+UNLOCK[pl.res].join(', '):''}`,'good')}pl.res=null}}
+ else pl.rp+=sci;
+}
+const keepBuilding=c=>c.build&&c.build.t==='u'&&c.build.rep;
+function finishItem(c,it){
+ const p=c.owner;
+ if(it.t==='u'){const u=addUnit(p,it.k,c.x,c.y);u.mp=0;if(c.blds.includes('barracks')&&isMil(u))u.vet=true;if(it.k==='settler')c.pop--;
+  if(p===ME)note(`${c.name}에서 ${UNITS[it.k].n}을(를) 길러냈습니다.`)}
+ else{const B=BLD[it.k];
+  if(B.proj){G.ark=p;return}
+  c.blds.push(it.k);if(B.won){G.wonders[it.k]=p;note(`${P(p).n}이(가) 불가사의 ${B.n}을(를) 세웠습니다.`,p===ME?'good':'')}
+  else if(p===ME)note(`${c.name}에 ${B.n}이(가) 섰습니다.`);
+  if(it.k==='walls')c.hp+=100;
+  for(const o of G.cities)if(o!==c&&o.build&&o.build.k===it.k&&B.won){o.build=null;if(o.owner===ME)note(`${o.name}: ${B.n}은(는) 다른 곳에서 먼저 세웠습니다.`,'war')}
+ }
+}
+function growBorder(c){
+ let best=null,bs=-1;
+ for(const[a,b]of around(c.x,c.y,3)){const i=I(a,b),t=G.tiles[i];if(t.owner>=0)continue;
+  if(!nb(a,b).some(([x2,y2])=>G.tiles[I(x2,y2)].cid===c.id))continue;
+  const y=tileYield(i);const s=y.f*2+y.p*1.5+y.g+(t.res?3:0)-dist(c.x,c.y,a,b)+rnd();if(s>bs){bs=s;best=i}}
+ if(best!=null){G.tiles[best].owner=c.owner;G.tiles[best].cid=c.id}
+}
+function score(p){const cs=myCities(p);return cs.reduce((s,c)=>s+c.pop*4+8,0)+P(p).techs.length*5+Object.values(G.wonders).filter(o=>o===p).length*20}
+
+/* ---------- 인공지능 ---------- */
+function aiPickTech(p){const pl=P(p);const av=Object.keys(TECH).filter(k=>!pl.techs.includes(k)&&TECH[k].r.every(r=>pl.techs.includes(r)));if(!av.length)return null;
+ av.sort((a,b)=>TECH[a].c*(1+rnd()*.6)-TECH[b].c*(1+rnd()*.6));return av[0]}
+function bestMil(c,ranged){let b=null;for(const k in UNITS){const U=UNITS[k];if(U.civ||k==='scout'||!canBuild(c,k,'u'))continue;if(!!U.rng!==!!ranged)continue;if(!b||U.str+(U.rng||0)>UNITS[b].str+(UNITS[b].rng||0))b=k}return b}
+function aiChoose(c,p){
+ const cs=myCities(p),mil=G.units.filter(u=>u.owner===p&&isMil(u)&&u.type!=='scout').length;
+ const settlers=G.units.filter(u=>u.owner===p&&u.type==='settler').length+cs.filter(o=>o.build&&o.build.k==='settler').length;
+ const workers=G.units.filter(u=>u.owner===p&&u.type==='worker').length+cs.filter(o=>o.build&&o.build.k==='worker').length;
+ const war=G.players.some(q=>q.alive&&atWar(p,q.id));
+ const maxC=Math.round(G.W*G.H/150)+2;
+ const U=k=>({t:'u',k});
+ if(mil<cs.length+1)return U(bestMil(c,rnd()<.25)||bestMil(c,false));
+ if(war&&mil<cs.length*3&&rnd()<.6)return U(bestMil(c,rnd()<.3)||bestMil(c,false));
+ if(cs.length<maxC&&settlers===0&&c.pop>=2&&G.turn>3&&hasSite(p))return U('settler');
+ if(workers<Math.ceil(cs.length*.7))return U('worker');
+ if(canBuild(c,'ark','b'))return{t:'b',k:'ark'};
+ const order=['monument','granary','library','walls','market','temple','barracks','forge','university','observatory','bank','factory','power'];
+ const wonders=['w_garden','w_tower','w_forge','w_hall'].filter(k=>canBuild(c,k,'b'));
+ if(wonders.length&&c.capital&&rnd()<.35)return{t:'b',k:wonders[0]};
+ for(const k of order)if(canBuild(c,k,'b')&&(k!=='walls'||war||c.capital))return{t:'b',k};
+ if(mil<cs.length*2+2)return U(bestMil(c,rnd()<.3)||bestMil(c,false));
+ return wonders.length?{t:'b',k:wonders[0]}:U(bestMil(c,false));
+}
+function hasSite(p){const c=myCities(p)[0];if(!c)return true;return!!findSite(p,c.x,c.y,12)}
+function findSite(p,x,y,R){let best=null,bs=0;
+ for(const[a,b]of around(x,y,R)){if(!canFound(p,a,b))continue;if(G.cities.some(c=>dist(c.x,c.y,a,b)<4))continue;const t=G.tiles[I(a,b)];if(t.owner>=0&&t.owner!==p)continue;
+  const s=siteValue(a,b)-dist(x,y,a,b)*1.6;if(s>bs){bs=s;best=[a,b]}}return best}
+function aiTurn(p){
+ const pl=P(p);if(!pl.alive)return;
+ for(const q of G.players){if(!q.alive||q.id===p)continue;
+  if(!atWar(p,q.id)){if(G.turn>25&&!peaceRecent(p,q.id)&&closeness(p,q.id)<14&&power(p)>power(q.id)*1.35+6&&rnd()<.05)declareWar(p,q.id)}
+  else if(warTurns(p,q.id)>12&&(power(p)<power(q.id)*.9||rnd()<.04)){
+   if(q.id===ME){if(!G.pending.some(o=>o.from===p))G.pending.push({from:p})}
+   else if(aiAcceptsPeace(q.id,p))makePeace(p,q.id)}
+ }
+ if(!pl.res)pl.res=aiPickTech(p);
+ for(const c of myCities(p))if(!c.build)c.build=aiChoose(c,p);
+ if(pl.gold>140){const cs=myCities(p).filter(c=>c.build&&!BLD[c.build.k]?.won&&!BLD[c.build.k]?.proj&&!(c.build.k==='settler'&&c.pop<2));const c=cs.sort((a,b)=>(a.build.t==='u'?0:1)-(b.build.t==='u'?0:1))[0];
+  if(c){const cost=Math.ceil(Math.max(0,itemCost(c.build)-c.prod)*2.2*(pl.tr==='gold'?.8:1)+10);if(pl.gold-cost>60){pl.gold-=cost;c.prod=itemCost(c.build)}}}
+ // 지킴이 정하기
+ const mine=G.units.filter(u=>u.owner===p);
+ for(const c of myCities(p)){
+  if(mine.some(u=>u.gc===c.id&&G.units.includes(u)))continue;
+  let b=null,bd=99;for(const u of mine)if(isMil(u)&&u.type!=='scout'&&!u.gc&&!UNITS[u.type].rng){const d=dist(u.x,u.y,c.x,c.y);if(d<bd){bd=d;b=u}}
+  if(b&&bd<10)b.gc=c.id;
+ }
+ // 목표 도시
+ let tgt=G.cities.find(c=>c.id===pl.tgt&&atWar(p,c.owner));
+ if(!tgt){const home=myCities(p).find(c=>c.capital)||myCities(p)[0];let bd=99;tgt=null;
+  if(home)for(const c of G.cities)if(atWar(p,c.owner)){const d=dist(home.x,home.y,c.x,c.y);if(d<bd){bd=d;tgt=c}}
+  pl.tgt=tgt?tgt.id:null}
+ for(const u of mine){if(!G.units.includes(u))continue;
+  try{const U=UNITS[u.type];if(u.type==='settler')aiSettler(u);else if(u.type==='worker')autoWork(u);else aiMil(u,tgt)}catch(e){console.error(e)}}
+}
+function aiSettler(u){
+ const p=u.owner;
+ if(!myCities(p).length&&canFound(p,u.x,u.y)){foundCity(u);return}
+ for(let pass=0;pass<2&&G.units.includes(u)&&u.mp>0;pass++){
+  if(!u.tg||!canFound(p,u.tg[0],u.tg[1])){u.tg=findSite(p,u.x,u.y,10);if(!u.tg){if(canFound(p,u.x,u.y)&&G.turn-0>0&&rnd()<.3)foundCity(u);return}}
+  if(u.x===u.tg[0]&&u.y===u.tg[1]){foundCity(u);return}
+  const path=findPath(u,u.tg[0],u.tg[1]);if(!path){u.tg=null;continue}
+  stepPath(u,path);if(u.x===u.tg[0]&&u.y===u.tg[1]&&u.mp>0){foundCity(u);return}break;
+ }
+}
+function impFor(p,i){const t=G.tiles[i];if(t.imp||!walk(t))return null;for(const[k,m]of Object.entries(IMP))if(m.on.includes(t.t)&&has(p,m.req))return k;return null}
+function autoWork(u){
+ if(u.work)return;const p=u.owner,here=I(u.x,u.y);
+ const claimed=new Set(G.units.filter(v=>v!==u&&v.type==='worker'&&v.owner===p).map(v=>v.wt??I(v.x,v.y)));
+ if(G.tiles[here].owner===p&&impFor(p,here)&&!claimed.has(here)&&!cityAt(u.x,u.y)){u.work={k:impFor(p,here),left:5};u.wt=here;u.mp=0;return}
+ let best=null,bs=-1e9;
+ for(let i=0;i<G.tiles.length;i++){const t=G.tiles[i];if(t.owner!==p||claimed.has(i)||!impFor(p,i))continue;const x=i%G.W,y=(i/G.W)|0;if(cityAt(x,y))continue;
+  const s=(t.res?4:0)+(t.t==='hills'?2:0)+(t.t==='grass'?1:0)-dist(u.x,u.y,x,y);if(s>bs){bs=s;best=[x,y]}}
+ if(!best){const c=nearestCity(p,u.x,u.y);if(c&&dist(u.x,u.y,c.x,c.y)>0){const pa=findPath(u,c.x,c.y);if(pa)stepPath(u,pa)}return}
+ u.wt=I(best[0],best[1]);const pa=findPath(u,best[0],best[1]);if(!pa){u.wt=null;return}stepPath(u,pa);
+ if(I(u.x,u.y)===u.wt&&u.mp>0){u.work={k:impFor(p,u.wt),left:5};u.mp=0}
+}
+function bestTargetNear(u){
+ const U=UNITS[u.type],r=U.rng?U.range:1;let best=null,bs=-1e9;
+ for(const[a,b]of around(u.x,u.y,r)){if(a===u.x&&b===u.y)continue;if(!canAttack(u,a,b))continue;
+  const c=cityAt(a,b);let s;
+  if(c&&c.owner!==u.owner){const at=uStr(u,false,null,!!U.rng)*(U.siege?2:1),cs=cityStr(c);const out=expDmg(at,cs),back=U.rng?0:expDmg(cs,at);
+   if(back>=u.hp-8&&out<c.hp)continue;s=out*2+(out>=c.hp?200:0)-back}
+  else{const d=defenderAt(u.owner,a,b);if(!d)continue;const at=uStr(u,false,d,!!U.rng),ds=uStr(d,true,u);const out=expDmg(at,ds),back=U.rng?0:expDmg(ds,at);
+   if(back>=u.hp)continue;if(!U.rng&&out<back*.8&&out<d.hp)continue;s=out-back+(out>=d.hp?60:0)}
+  if(s>bs){bs=s;best=[a,b]}}
+ return best;
+}
+function aiMil(u,tgt){
+ const p=u.owner,U=UNITS[u.type];
+ const t0=bestTargetNear(u);if(t0){attack(u,t0[0],t0[1]);return}
+ if(u.gc){const c=G.cities.find(c=>c.id===u.gc&&c.owner===p);if(!c){u.gc=null}else{
+  if(u.x!==c.x||u.y!==c.y){const pa=findPath(u,c.x,c.y);if(pa)stepPath(u,pa)}else{u.fort=true}return}}
+ if(u.hp<45){const c=nearestCity(p,u.x,u.y);if(c){if(u.x!==c.x||u.y!==c.y){const pa=findPath(u,c.x,c.y);if(pa)stepPath(u,pa)}return}}
+ if(tgt&&u.type!=='scout'){
+  const d=dist(u.x,u.y,tgt.x,tgt.y);
+  if(U.rng&&d<=U.range){return}
+  const pa=findPath(u,tgt.x,tgt.y,true);
+  if(pa){const cut=U.rng?pa.slice(0,Math.max(0,pa.length-U.range)):pa;stepPath(u,cut,!U.rng);
+   if(u.mp>0&&G.units.includes(u)){const t1=bestTargetNear(u);if(t1)attack(u,t1[0],t1[1])}return}
+ }
+ if(u.type==='scout'||rnd()<.3){const R=u.type==='scout'?8:4;const c=nearestCity(p,u.x,u.y)||u;const opts=around(c.x,c.y,R).filter(([a,b])=>enterable(p,I(a,b))&&walk(G.tiles[I(a,b)]));
+  if(opts.length){const[a,b]=pick(opts);const pa=findPath(u,a,b);if(pa)stepPath(u,pa)}}
+ else u.fort=true;
+}
+
+/* ---------- 사람 쪽 자동 ---------- */
+function explore(u){
+ const W=G.W,N=W*G.H,s=I(u.x,u.y),seenD=new Int32Array(N).fill(-1);seenD[s]=0;const q=[s];let goal=-1;
+ while(q.length){const cur=q.shift(),cx=cur%W,cy=(cur/W)|0;
+  if(cur!==s&&nb(cx,cy).some(([a,b])=>!G.seen[I(a,b)])){goal=cur;break}
+  for(const[a,b]of nb(cx,cy)){const j=I(a,b);if(seenD[j]>=0||!G.seen[j]||!walk(G.tiles[j])||!enterable(ME,j))continue;seenD[j]=seenD[cur]+1;q.push(j)}}
+ if(goal<0){u.auto=false;note('정찰병이 더 갈 곳을 찾지 못했습니다.');return}
+ const pa=findPath(u,goal%W,(goal/W)|0);if(pa)stepPath(u,pa);else u.auto=false;
+}
+function runHumanAuto(){
+ for(const u of G.units.filter(u=>u.owner===ME)){
+  if(!G.units.includes(u))continue;
+  if(u.go){const pa=findPath(u,u.go[0],u.go[1],u.go[2]);if(!pa){u.go=null;continue}const r=stepPath(u,pa,u.go[2]);if(r!=='wait'||(u.x===u.go[0]&&u.y===u.go[1]))u.go=null}
+  else if(u.auto){if(u.type==='worker')autoWork(u);else explore(u)}
+ }
+ updateVis();
+}
+
+/* ---------- 턴 넘기기 ---------- */
+let busy=false;
+function endTurn(){
+ if(busy||!G||G.over)return;busy=true;
+ try{
+  endOfTurnFor(ME);
+  for(const pl of G.players)if(pl.ai&&pl.alive){aiTurn(pl.id);endOfTurnFor(pl.id)}
+  for(const pl of G.players)checkDead(pl.id);
+  G.turn++;startTurnAll();
+  for(const u of G.units)if(u.owner===ME)u.skip=false;
+  runHumanAuto();
+  checkWin();
+  if(!G.over){for(const c of myCities(ME))if(!c.build){note(`${c.name}에서 무엇을 지을지 정하세요.`);break}
+   if(!P(ME).res&&availTechs(ME).length)note('연구할 기술을 고르세요.');
+   showPending()}
+  save(true);
+ }catch(e){console.error(e)}
+ busy=false;
+ if(UI.sel&&!G.units.includes(UI.sel))UI.sel=null;
+ if(!UI.sel)nextUnit(true);
+ refresh();
+}
+function checkWin(){
+ const alive=G.players.filter(p=>p.alive);
+ if(!P(ME).alive)return gameOver(false,'우리 나라의 마지막 도시가 무너졌습니다.');
+ if(G.ark!=null)return gameOver(G.ark===ME,G.ark===ME?'별의 방주가 하늘로 떠났습니다. 과학 승리입니다.':`${P(G.ark).n}의 별의 방주가 먼저 떠났습니다.`);
+ const caps=G.cities.filter(c=>c.ocap);
+ for(const pl of alive){const others=G.players.filter(q=>q.id!==pl.id);const mineAll=others.every(q=>!q.alive||caps.some(c=>c.orig===q.id)&&caps.filter(c=>c.orig===q.id).every(c=>c.owner===pl.id));
+  if(mineAll&&G.turn>2&&others.length)return gameOver(pl.id===ME,pl.id===ME?'모든 나라의 옛 수도가 우리 깃발 아래 있습니다. 정복 승리입니다.':`${pl.n}이(가) 온 땅을 차지했습니다.`)}
+ if(G.turn>MAXTURN){const best=[...alive].sort((a,b)=>score(b.id)-score(a.id))[0];return gameOver(best.id===ME,`${MAXTURN}턴이 지났습니다. 점수가 가장 높은 나라는 ${best.n}입니다.`)}
+}
+function gameOver(win,why){G.over={win,why};save(true);
+ const rows=G.players.map(p=>`<tr><td><i style="display:inline-block;width:10px;height:10px;background:${p.col}"></i> ${esc(p.n)}</td><td>${p.alive?'살아 있음':'무너짐'}</td><td>${score(p.id)}</td></tr>`).join('');
+ modal(`<h2>${win?'이겼습니다':'졌습니다'}</h2><p>${esc(why)}</p><table><tr><th>나라</th><th>형편</th><th>점수</th></tr>${rows}</table><div class="acts"><button class="pri" id="mNew">새 게임</button><button id="mLook">지도 둘러보기</button></div>`,true);
+ $('#mNew').onclick=()=>{closeModal();showTitle()};$('#mLook').onclick=closeModal;
+}
+
+/* ---------- 저장 ---------- */
+function save(quiet){try{localStorage.setItem(SAVEKEY,JSON.stringify(G));if(!quiet)note('저장했습니다.','good')}catch(e){if(!quiet)note('이 브라우저에서는 저장할 수 없습니다.','war')}}
+function load(){try{const s=localStorage.getItem(SAVEKEY);if(!s)return false;G=JSON.parse(s);UI.sel=null;updateVis();const c=myCities(ME)[0]||G.units.find(u=>u.owner===ME);if(c)centerOn(c.x,c.y);return true}catch(e){return false}}
+const hasSave=()=>{try{const s=localStorage.getItem(SAVEKEY);return!!s&&!JSON.parse(s).over}catch(e){return false}};
+
+/* ---------- 화면 ---------- */
+const cv=$('#map'),ctx=cv.getContext('2d');
+let CW=0,CH=0,DPR=1;const cam={x:0,y:0,z:1};
+const UI={sel:null,tgt:null,path:null,hover:null,fx:[]};
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);CW=innerWidth;CH=innerHeight;cv.width=CW*DPR;cv.height=CH*DPR;const t=$('#tcanvas');t.width=CW*DPR;t.height=CH*DPR;if(!$('#title').hidden)drawTitleMap()}
+addEventListener('resize',resize);
+function centerOn(x,y){cam.x=hx(x,y);cam.y=hy(x,y)}
+const toS=(wx,wy)=>[(wx-cam.x)*cam.z+CW/2,(wy-cam.y)*cam.z+CH/2];
+function pickHex(sx,sy){const wx=(sx-CW/2)/cam.z+cam.x,wy=(sy-CH/2)/cam.z+cam.y;
+ let r=wy/(1.5*S0),q=wx/(SQ3*S0)-r/2,s=-q-r;let rq=Math.round(q),rr=Math.round(r),rs=Math.round(s);
+ const dq=Math.abs(rq-q),dr=Math.abs(rr-r),ds=Math.abs(rs-s);if(dq>dr&&dq>ds)rq=-rr-rs;else if(dr>ds)rr=-rq-rs;
+ const y=rr,x=rq+(y-(y&1))/2;return inb(x,y)?[x,y]:null}
+function fx(x,y,t,c){if(!G||!VIS||!VIS[I(x,y)])return;UI.fx.push({x:hx(x,y),y:hy(x,y),t,c,b:performance.now()})}
+function hexPath(c,cx,cy,s){c.beginPath();for(let k=0;k<6;k++){const a=Math.PI/180*(60*k-30);const px=cx+s*Math.cos(a),py=cy+s*Math.sin(a);k?c.lineTo(px,py):c.moveTo(px,py)}c.closePath()}
+function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;r=Math.max(0,Math.min(255,r*k));g=Math.max(0,Math.min(255,g*k));b=Math.max(0,Math.min(255,b*k));return`rgb(${r|0},${g|0},${b|0})`}
+function drawTerrain(c,t,cx,cy,s,x,y){
+ const T=TER[t.t];c.fillStyle=T.c;hexPath(c,cx,cy,s+.6);c.fill();
+ const h=(x*73856093^y*19349663)>>>0,rr=k=>((h>>k)&255)/255;
+ if(s<9)return;
+ if(t.t==='forest'){for(let k=0;k<3;k++){const ox=cx+(k-1)*s*.38+(rr(k*3)-.5)*s*.15,oy=cy+(k===1?-s*.18:s*.12);c.fillStyle=k===1?'#2c5626':'#2f5d2a';c.beginPath();c.moveTo(ox,oy-s*.38);c.lineTo(ox+s*.22,oy+s*.12);c.lineTo(ox-s*.22,oy+s*.12);c.fill();c.fillStyle='#5a3d22';c.fillRect(ox-s*.03,oy+s*.12,s*.06,s*.1)}}
+ else if(t.t==='hills'){c.strokeStyle=shade(T.c,.7);c.lineWidth=Math.max(1,s*.07);for(let k=0;k<2;k++){const ox=cx+(k?s*.25:-s*.22),oy=cy+(k?s*.15:-s*.05);c.beginPath();c.arc(ox,oy+s*.2,s*.3,Math.PI*1.15,Math.PI*1.85);c.stroke()}}
+ else if(t.t==='mount'){c.fillStyle='#5e5650';c.beginPath();c.moveTo(cx-s*.6,cy+s*.35);c.lineTo(cx-s*.1,cy-s*.5);c.lineTo(cx+s*.25,cy+s*.0);c.lineTo(cx+s*.4,cy-s*.25);c.lineTo(cx+s*.7,cy+s*.35);c.fill();c.fillStyle='#ece9e2';c.beginPath();c.moveTo(cx-s*.1,cy-s*.5);c.lineTo(cx-s*.24,cy-s*.28);c.lineTo(cx+s*.02,cy-s*.3);c.fill()}
+ else if(t.t==='grass'||t.t==='plains'){c.strokeStyle=shade(T.c,.82);c.lineWidth=1;for(let k=0;k<3;k++){const ox=cx+(rr(k*5)-.5)*s,oy=cy+(rr(k*5+2)-.5)*s*.8;c.beginPath();c.moveTo(ox,oy);c.lineTo(ox-2,oy-s*.12);c.moveTo(ox+3,oy);c.lineTo(ox+4,oy-s*.12);c.stroke()}}
+ else if(t.t==='desert'){c.strokeStyle=shade(T.c,.85);c.lineWidth=1.2;c.beginPath();c.arc(cx-s*.1,cy+s*.3,s*.35,Math.PI*1.2,Math.PI*1.7);c.stroke()}
+ else if(T.w&&s>14){c.strokeStyle=t.t==='coast'?'#5aa0c2':'#2d5d80';c.lineWidth=1;const ox=cx+(rr(3)-.5)*s*.6,oy=cy+(rr(9)-.5)*s*.6;c.beginPath();c.arc(ox,oy,s*.16,Math.PI*1.1,Math.PI*1.9);c.arc(ox+s*.3,oy,s*.16,Math.PI*1.1,Math.PI*1.9);c.stroke()}
+ if(t.imp==='farm'){c.strokeStyle='#e8d470';c.lineWidth=Math.max(1,s*.05);for(let k=-1;k<=1;k++){c.beginPath();c.moveTo(cx-s*.4,cy+s*.25+k*s*.12);c.lineTo(cx+s*.4,cy+s*.25+k*s*.12);c.stroke()}}
+ if(t.imp==='mine'){c.fillStyle='#2b2622';c.beginPath();c.arc(cx+s*.3,cy+s*.3,s*.14,Math.PI,0);c.fill()}
+ if(t.imp==='lumber'){c.fillStyle='#8a5a30';c.fillRect(cx-s*.35,cy+s*.3,s*.4,s*.1)}
+ if(t.res&&s>12){const R=RES[t.res];const ox=cx-s*.42,oy=cy-s*.32;c.fillStyle='#0008';c.beginPath();c.arc(ox,oy,s*.24,0,7);c.fill();c.fillStyle=R.c;c.beginPath();c.arc(ox,oy,s*.18,0,7);c.fill();
+  if(s>20){c.fillStyle='#111';c.font=`700 ${s*.22}px 'Gowun Dodum',sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(R.n[0],ox,oy+1)}}
+}
+function draw(now){
+ requestAnimationFrame(draw);
+ if(!G||!$('#title').hidden)return;
+ ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#0b0d11';ctx.fillRect(0,0,CW,CH);
+ const s=S0*cam.z;
+ const vis=[];
+ for(let y=0;y<G.H;y++)for(let x=0;x<G.W;x++){const[sx,sy]=toS(hx(x,y),hy(x,y));if(sx<-s*2||sy<-s*2||sx>CW+s*2||sy>CH+s*2)continue;vis.push([x,y,sx,sy])}
+ for(const[x,y,sx,sy]of vis){const i=I(x,y);if(!G.seen[i])continue;drawTerrain(ctx,G.tiles[i],sx,sy,s,x,y)}
+ // 국경
+ for(const[x,y,sx,sy]of vis){const i=I(x,y),t=G.tiles[i];if(!G.seen[i]||t.owner<0)continue;const col=P(t.owner).col;
+  ctx.fillStyle=col+'26';hexPath(ctx,sx,sy,s);ctx.fill();
+  const d=DIRS[y&1];ctx.strokeStyle=col;ctx.lineWidth=Math.max(2,s*.1);ctx.beginPath();
+  for(let k=0;k<6;k++){const a=x+d[k][0],b=y+d[k][1];if(inb(a,b)&&G.tiles[I(a,b)].owner===t.owner)continue;const[c1,c2]=EDGE[k];const a1=Math.PI/180*(60*c1-30),a2=Math.PI/180*(60*c2-30),ss=s*.92;
+   ctx.moveTo(sx+ss*Math.cos(a1),sy+ss*Math.sin(a1));ctx.lineTo(sx+ss*Math.cos(a2),sy+ss*Math.sin(a2))}ctx.stroke()}
+ // 일하는 칸
+ if(UI.city){const st=cityStats(UI.city);ctx.fillStyle='#ffffff22';for(const i of st.worked){const[sx,sy]=toS(hx(i%G.W,(i/G.W)|0),hy(i%G.W,(i/G.W)|0));hexPath(ctx,sx,sy,s*.8);ctx.fill()}}
+ // 안개
+ for(const[x,y,sx,sy]of vis){const i=I(x,y);if(!G.seen[i]){ctx.fillStyle='#0b0d11';hexPath(ctx,sx,sy,s+1);ctx.fill()}else if(!VIS[i]){ctx.fillStyle='#0b0d1188';hexPath(ctx,sx,sy,s+.6);ctx.fill()}}
+ // 갈 수 있는 칸, 길
+ if(UI.sel&&UI.sel.owner===ME){const u=UI.sel;const[sx,sy]=toS(hx(u.x,u.y),hy(u.x,u.y));
+  ctx.strokeStyle=`rgba(255,220,120,${.6+.4*Math.sin(now/200)})`;ctx.lineWidth=3;hexPath(ctx,sx,sy,s*.9);ctx.stroke();
+  if(UI.path&&UI.path.length){const tt=turnsFor(u,UI.path);ctx.strokeStyle='#ffe08a';ctx.lineWidth=Math.max(2,s*.09);ctx.setLineDash([s*.2,s*.15]);ctx.beginPath();ctx.moveTo(sx,sy);
+   for(const[a,b]of UI.path){const[px,py]=toS(hx(a,b),hy(a,b));ctx.lineTo(px,py)}ctx.stroke();ctx.setLineDash([]);
+   const[a,b]=UI.path[UI.path.length-1];const[px,py]=toS(hx(a,b),hy(a,b));ctx.fillStyle=UI.atk?'#e5533d':'#ffe08a';ctx.beginPath();ctx.arc(px,py,s*.28,0,7);ctx.fill();
+   ctx.fillStyle='#111';ctx.font=`700 ${s*.32}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(UI.atk?'⚔':String(tt[tt.length-1]+1),px,py+1)}
+ }
+ // 도시
+ for(const c of G.cities){const i=I(c.x,c.y);if(!G.seen[i])continue;const[sx,sy]=toS(hx(c.x,c.y),hy(c.x,c.y));if(sx<-80||sx>CW+80||sy<-60||sy>CH+60)continue;drawCity(c,sx,sy,s)}
+ // 유닛
+ const stacks=new Map();for(const u of G.units){const i=I(u.x,u.y);if(!VIS[i])continue;if(!stacks.has(i))stacks.set(i,[]);stacks.get(i).push(u)}
+ for(const[i,us]of stacks){const x=i%G.W,y=(i/G.W)|0;const[sx,sy]=toS(hx(x,y),hy(x,y));if(sx<-40||sx>CW+40||sy<-40||sy>CH+40)continue;
+  us.sort((a,b)=>(isMil(b)-isMil(a))||(UNITS[b.type].str-UNITS[a.type].str));const top=us.includes(UI.sel)?UI.sel:us[0];drawUnit(top,sx,sy-(cityAt(x,y)?s*.25:0),s,us.length)}
+ // 떠오르는 숫자
+ UI.fx=UI.fx.filter(f=>now-f.b<1100);for(const f of UI.fx){const k=(now-f.b)/1100;const[sx,sy]=toS(f.x,f.y);ctx.globalAlpha=1-k;ctx.fillStyle=f.c;ctx.font=`700 ${Math.max(14,s*.5)}px sans-serif`;ctx.textAlign='center';ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.strokeText(f.t,sx,sy-s*.5-k*s);ctx.fillText(f.t,sx,sy-s*.5-k*s);ctx.globalAlpha=1}
+}
+function drawCity(c,sx,sy,s){
+ const col=P(c.owner).col;
+ const hs=[[-.38,.1,.32],[0,-.12,.4],[.36,.12,.3],[-.1,.3,.28]];
+ for(const[ox,oy,w]of hs){const x=sx+ox*s,y=sy+oy*s,W=w*s;ctx.fillStyle='#e9dfc9';ctx.fillRect(x-W/2,y-W*.2,W,W*.6);ctx.fillStyle=shade(col,.75);ctx.beginPath();ctx.moveTo(x-W*.65,y-W*.15);ctx.quadraticCurveTo(x,y-W*.95,x+W*.65,y-W*.15);ctx.fill()}
+ if(c.blds.includes('walls')){ctx.strokeStyle='#bcb2a0';ctx.lineWidth=Math.max(2,s*.08);hexPath(ctx,sx,sy,s*.72);ctx.stroke()}
+ const fs=Math.max(11,Math.min(16,s*.42));ctx.font=`700 ${fs}px 'Gowun Dodum',sans-serif`;
+ const label=c.name,w=ctx.measureText(label).width+fs*2.4,y=sy+s*.78;
+ ctx.fillStyle='#14171de6';ctx.beginPath();ctx.roundRect(sx-w/2,y-fs*.75,w,fs*1.5,fs*.4);ctx.fill();
+ ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(sx-w/2,y-fs*.75,fs*1.6,fs*1.5,[fs*.4,0,0,fs*.4]);ctx.fill();
+ ctx.fillStyle=isLight(col)?'#111':'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(c.pop,sx-w/2+fs*.8,y+1);
+ ctx.fillStyle='#f1ece2';ctx.fillText((c.capital?'★':'')+label,sx+fs*.8,y+1);
+ const mh=cityMaxHp(c);if(c.hp<mh){ctx.fillStyle='#000a';ctx.fillRect(sx-w/2,y+fs*.8,w,4);ctx.fillStyle=c.hp/mh>.5?'#6fd36f':'#e5533d';ctx.fillRect(sx-w/2,y+fs*.8,w*c.hp/mh,4)}
+}
+const isLight=h=>{const n=parseInt(h.slice(1),16);return((n>>16)*.3+(n>>8&255)*.59+(n&255)*.11)>170};
+function drawUnit(u,sx,sy,s,n){
+ const col=P(u.owner).col,U=UNITS[u.type],r=s*.4;
+ ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(sx,sy+r*.9,r*.9,r*.3,0,0,7);ctx.fill();
+ ctx.fillStyle=col;ctx.strokeStyle='#14171d';ctx.lineWidth=Math.max(1.5,s*.06);
+ ctx.beginPath();if(U.civ){ctx.arc(sx,sy,r,0,7)}else{ctx.moveTo(sx-r,sy-r*.85);ctx.lineTo(sx+r,sy-r*.85);ctx.lineTo(sx+r,sy+r*.1);ctx.quadraticCurveTo(sx+r*.8,sy+r*.8,sx,sy+r*1.05);ctx.quadraticCurveTo(sx-r*.8,sy+r*.8,sx-r,sy+r*.1);ctx.closePath()}
+ ctx.fill();ctx.stroke();
+ ctx.fillStyle=isLight(col)?'#111':'#fff';ctx.font=`700 ${r*1.05}px 'Gowun Batang',serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(U.g,sx,sy+(U.civ?1:-r*.02));
+ if(u.hp<100){ctx.fillStyle='#000b';ctx.fillRect(sx-r,sy-r*1.25,r*2,4);ctx.fillStyle=u.hp>50?'#6fd36f':u.hp>25?'#e8b931':'#e5533d';ctx.fillRect(sx-r,sy-r*1.25,r*2*u.hp/100,4)}
+ if(n>1){ctx.fillStyle='#f1ece2';ctx.beginPath();ctx.arc(sx+r,sy-r*.8,r*.38,0,7);ctx.fill();ctx.fillStyle='#111';ctx.font=`700 ${r*.5}px sans-serif`;ctx.fillText(n,sx+r,sy-r*.78)}
+ if(u.owner===ME&&(u.fort||u.work||u.auto||u.go)){ctx.fillStyle='#14171d';ctx.font=`700 ${r*.5}px 'Gowun Dodum',sans-serif`;const tg=u.work?'일':u.fort?'경':u.auto?'자':'→';ctx.fillStyle='#f1ece2';ctx.beginPath();ctx.arc(sx-r,sy-r*.8,r*.36,0,7);ctx.fill();ctx.fillStyle='#111';ctx.fillText(tg,sx-r,sy-r*.78)}
+ if(u.owner===ME&&u.mp>0&&!u.fort&&!u.work&&!u.skip&&!u.auto&&!u.go){ctx.fillStyle='#ffe08a';ctx.beginPath();ctx.arc(sx+r*.9,sy+r*.7,r*.18,0,7);ctx.fill()}
+}
+
+/* ---------- 입력 ---------- */
+const ptrs=new Map();let drag=null,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptrs.size===1)drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,btn:e.button};
+ if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:cam.z};drag=null}});
+cv.addEventListener('pointermove',e=>{
+ if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()];cam.z=Math.max(.35,Math.min(2.4,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));return}
+ if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>7)drag.moved=true;if(drag.moved){cam.x=drag.cx-dx/cam.z;cam.y=drag.cy-dy/cam.z}}
+ else if(e.pointerType==='mouse'&&UI.sel&&G){const h=pickHex(e.clientX,e.clientY);if(h&&(!UI.hover||h[0]!==UI.hover[0]||h[1]!==UI.hover[1])){UI.hover=h;if(!UI.tgt)previewPath(h[0],h[1],false)}}
+});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
+ if(drag&&!drag.moved&&ptrs.size===0){const h=pickHex(e.clientX,e.clientY);if(h)tap(h[0],h[1],drag.btn===2)}
+ if(ptrs.size===0)drag=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);drag=null;pinch=null});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{e.preventDefault();const k=Math.exp(-e.deltaY*.0015),z=Math.max(.35,Math.min(2.4,cam.z*k));
+ const wx=(e.clientX-CW/2)/cam.z+cam.x,wy=(e.clientY-CH/2)/cam.z+cam.y;cam.z=z;cam.x=wx-(e.clientX-CW/2)/z;cam.y=wy-(e.clientY-CH/2)/z},{passive:false});
+addEventListener('keydown',e=>{
+ if(!G||!$('#title').hidden)return;
+ if(!$('#modal').hidden){if(e.key==='Escape'&&!modalLocked)closeModal();return}
+ const k=e.key.toLowerCase(),pan=60/cam.z;
+ if(k==='arrowleft'||k==='a')cam.x-=pan;else if(k==='arrowright'||k==='d')cam.x+=pan;else if(k==='arrowup'||k==='w')cam.y-=pan;else if(k==='arrowdown'||k==='s')cam.y+=pan;
+ else if(k==='enter'||k===' '){e.preventDefault();e.shiftKey?endTurn():$('#bEnd').click()}
+ else if(k==='escape'){select(null)}
+ else if(k==='n')nextUnit();
+ else if(k==='f'&&UI.sel)act('fort');else if(k==='b'&&UI.sel)act('found');else if(k==='x'&&UI.sel)act('skip');
+ else if(k==='t')techPanel();else if(k==='+'||k==='=')cam.z=Math.min(2.4,cam.z*1.2);else if(k==='-')cam.z=Math.max(.35,cam.z/1.2);
+});
+
+function previewPath(x,y,set){
+ const u=UI.sel;if(!u||u.owner!==ME){UI.path=null;return}
+ if(u.x===x&&u.y===y){UI.path=null;return}
+ const own=targetOwner(ME,x,y);const enemy=own>=0&&(cityAt(x,y)?.owner===own||foreignAt(ME,x,y).some(isMil)||foreignAt(ME,x,y).length&&atWar(ME,own));
+ UI.atk=enemy&&!UNITS[u.type].civ;
+ if(UI.atk&&UNITS[u.type].rng&&dist(u.x,u.y,x,y)<=UNITS[u.type].range){UI.path=[[x,y]];return}
+ UI.path=findPath(u,x,y,UI.atk);
+}
+function tap(x,y,right){
+ if(!G||G.over&&false)return;
+ const i=I(x,y),c=cityAt(x,y),mine=G.units.filter(u=>u.x===x&&u.y===y&&u.owner===ME);
+ const u=UI.sel&&UI.sel.owner===ME?UI.sel:null;
+ if(u&&!(u.x===x&&u.y===y)){
+  if(right||(UI.tgt&&UI.tgt[0]===x&&UI.tgt[1]===y)){order(u,x,y);return}
+  UI.tgt=[x,y];previewPath(x,y);refresh();return;
+ }
+ if(u&&u.x===x&&u.y===y){
+  if(mine.length>1){const k=mine.indexOf(u);select(mine[(k+1)%mine.length]);return}
+  if(c&&c.owner===ME){openCity(c);return}
+  select(null);return;
+ }
+ if(mine.length){select(mine.find(m=>m.mp>0&&!m.fort)||mine[0]);return}
+ if(c&&c.owner===ME){openCity(c);return}
+ UI.sel=null;UI.tgt=[x,y];UI.path=null;UI.city=null;refresh();
+}
+function order(u,x,y){
+ const own=targetOwner(ME,x,y);
+ if(own>=0&&own!==ME&&!atWar(ME,own)&&isMil(u)&&(cityAt(x,y)?.owner===own||foreignAt(ME,x,y).length)){
+  if(peaceRecent(ME,own)){note('얼마 전 화친했습니다. 10턴이 지나야 다시 싸울 수 있습니다.');return}
+  confirmBox(`${P(own).n}에게 전쟁을 선포할까요?`,'싸우면 그 나라 땅에 들어갈 수 있고, 도시를 칠 수 있습니다.','전쟁 선포',()=>{declareWar(ME,own);order(u,x,y)});return}
+ if(!enterable(ME,I(x,y))&&G.seen[I(x,y)]&&own<0){const o=G.tiles[I(x,y)].owner;if(o>=0&&o!==ME&&!atWar(ME,o)){note(`화친 중에는 ${P(o).n} 땅에 들어갈 수 없습니다.`);return}}
+ const U=UNITS[u.type];
+ if(canAttack(u,x,y)){attack(u,x,y);u.go=null;afterAct();return}
+ const isAtk=own>=0&&own!==ME&&isMil(u)&&atWar(ME,own);
+ const pa=findPath(u,x,y,isAtk);if(!pa){note('그곳으로 가는 길이 없습니다.');UI.tgt=null;UI.path=null;refresh();return}
+ u.fort=false;u.auto=false;u.skip=false;u.work=null;
+ const r=stepPath(u,U.rng&&isAtk?pa.slice(0,Math.max(0,pa.length-U.range)):pa,isAtk);
+ u.go=(r==='wait'&&!(u.x===x&&u.y===y))?[x,y,isAtk]:null;
+ if(u.go&&U.rng&&isAtk&&dist(u.x,u.y,x,y)<=U.range)u.go=null;
+ afterAct();
+}
+function afterAct(){UI.tgt=null;UI.path=null;updateVis();if(UI.sel&&(!G.units.includes(UI.sel)||UI.sel.mp<=0)){UI.sel=null;nextUnit(true)}refresh()}
+function select(u){UI.sel=u;UI.tgt=null;UI.path=null;UI.city=null;if(u&&u.owner===ME){const[sx,sy]=toS(hx(u.x,u.y),hy(u.x,u.y));if(sx<60||sy<80||sx>CW-60||sy>CH-140)centerOn(u.x,u.y)}refresh()}
+const idle=()=>G.units.filter(u=>u.owner===ME&&u.mp>0&&!u.fort&&!u.work&&!u.skip&&!u.auto&&!u.go);
+function nextUnit(quiet){const l=idle();if(!l.length){if(!quiet)select(null);return}const k=l.indexOf(UI.sel);select(l[(k+1)%l.length])}
+function act(a){
+ const u=UI.sel;if(!u||u.owner!==ME)return;
+ if(a==='fort'){u.fort=!u.fort;u.go=null;u.auto=false}
+ else if(a==='skip'){u.skip=true}
+ else if(a==='found'){if(u.type==='settler'&&u.mp>0){if(!foundCity(u)){note('이곳에는 도시를 세울 수 없습니다. 다른 도시와 세 칸은 떨어져야 합니다.');return}UI.sel=null;nextUnit(true);refresh();return}}
+ else if(a==='auto'){u.auto=!u.auto;u.go=null;if(u.auto&&u.mp>0){u.type==='worker'?autoWork(u):explore(u);updateVis()}}
+ else if(a==='disband'){confirmBox(`${UNITS[u.type].n}을(를) 흩을까요?`,'유닛이 사라집니다.','흩기',()=>{killUnit(u);nextUnit(true);refresh()});return}
+ else if(a==='wake'){u.fort=false;u.go=null;u.auto=false;u.skip=false;u.work=null}
+ else if(IMP[a]){u.work={k:a,left:5};u.mp=0;u.auto=false}
+ if(a!=='wake'&&(u.mp<=0||u.fort||u.skip||u.auto||u.work))nextUnit(true);
+ refresh();
+}
+
+/* ---------- 패널 ---------- */
+function note(msg,kind){if(!G)return;G.log.push([G.turn,msg]);if(G.log.length>80)G.log.shift();
+ const d=document.createElement('div');d.className='toast '+(kind||'');d.textContent=msg;$('#toasts').prepend(d);
+ while($('#toasts').children.length>5)$('#toasts').lastChild.remove();setTimeout(()=>d.remove(),5200)}
+function yl(o){return`<div class="yl"><span class="f">식량 <b>${o.f}</b></span><span class="pr">생산 <b>${o.p}</b></span><span class="g">금 <b>${o.g}</b></span>${o.s!=null?`<span class="s">과학 <b>${o.s}</b></span>`:''}${o.cu!=null?`<span class="c">문화 <b>${o.cu}</b></span>`:''}</div>`}
+function refresh(){
+ if(!G||!G.players)return;const pl=P(ME);
+ $('#tCol').style.background=pl.col;$('#tName').textContent=pl.n;$('#tTurn').textContent=G.turn+' / '+MAXTURN;
+ $('#tEra').textContent=ERAS[Math.max(0,...pl.techs.map(k=>TDEPTH[k]+1),0)]+' 시대';
+ const st=empireNet();$('#tGold').textContent=`${pl.gold} (${st.g>=0?'+':''}${st.g})`;
+ $('#tSci').textContent=pl.res?`${TECH[pl.res].n} ${Math.min(99,Math.floor(pl.rp/TECH[pl.res].c*100))}% (+${st.s})`:`고를 것 (+${st.s})`;
+ const l=idle().length,noProd=myCities(ME).find(c=>!c.build);
+ const b=$('#bEnd');
+ if(G.over){b.textContent='끝난 판';b.onclick=()=>gameOver(G.over.win,G.over.why)}
+ else if(l){b.textContent=`다음 유닛 · ${l}`;b.onclick=()=>nextUnit()}
+ else if(noProd){b.textContent='생산 고르기';b.onclick=()=>openCity(noProd)}
+ else if(!pl.res&&availTechs(ME).length){b.textContent='연구 고르기';b.onclick=techPanel}
+ else{b.textContent='턴 끝내기';b.onclick=endTurn}
+ $('#bSkip').hidden=b.onclick===endTurn||!!G.over;
+ info();
+}
+function empireNet(){let g=0,s=0,up=0;for(const c of myCities(ME)){const st=cityStats(c);g+=st.g;s+=st.s;for(const b of c.blds)up+=BLD[b].up||0}
+ const units=G.units.filter(u=>u.owner===ME).length;up+=Math.max(0,units-(2+myCities(ME).length*2));return{g:g-up,s}}
+function info(){
+ const el=$('#info'),u=UI.sel;let h='';
+ if(u){const U=UNITS[u.type],mine=u.owner===ME;
+  h=`<h3>${esc(U.n)} <small>${mine?'':esc(P(u.owner).n)}</small></h3>
+  <p>${U.str?`힘 ${U.str}${U.rng?` · 원거리 ${U.rng} (사거리 ${U.range})`:''} · `:''}이동 ${u.mp}/${U.mv} · 체력 ${u.hp}${u.vet?' · 숙련':''}${u.work?` · ${IMP[u.work.k].n} 짓는 중 (${u.work.left}턴)`:''}</p>`;
+  if(mine){const t=G.tiles[I(u.x,u.y)],a=[];
+   if(UI.tgt){const[x,y]=UI.tgt;a.push(`<button class="pri" data-a="go">${UI.atk?'공격':'여기로 이동'}</button>`);
+    const c=cityAt(x,y);if(c&&c.owner===ME)a.push(`<button data-a="opencity">${esc(c.name)} 열기</button>`);
+    const ms=G.units.filter(v=>v.x===x&&v.y===y&&v.owner===ME);if(ms.length)a.push(`<button data-a="selthere">거기 유닛 고르기</button>`);
+    if(UI.atk)h+=`<p>${atkPreview(u,x,y)}</p>`;
+    else if(UI.path)h+=`<p>${turnsFor(u,UI.path).pop()+1}턴 걸립니다. 한 번 더 누르면 갑니다.</p>`;else h+='<p>그곳으로 가는 길이 없습니다.</p>';
+   }
+   if(u.type==='settler')a.push(`<button class="${UI.tgt?'':'pri'}" data-a="found" ${canFound(ME,u.x,u.y)&&u.mp>0?'':'disabled'}>도시 세우기</button>`);
+   if(u.type==='worker'){for(const[k,m]of Object.entries(IMP))if(m.on.includes(t.t)&&t.owner===ME&&!cityAt(u.x,u.y))a.push(`<button data-a="${k}" ${has(ME,m.req)&&t.imp!==k&&u.mp>0?'':'disabled'} title="${has(ME,m.req)?'':TECH[m.req].n+' 필요'}">${m.n}${has(ME,m.req)?'':' 🔒'}</button>`);
+    a.push(`<button data-a="auto">${u.auto?'자동 끄기':'자동 일하기'}</button>`)}
+   if(u.type==='scout')a.push(`<button data-a="auto">${u.auto?'탐험 그만':'자동 탐험'}</button>`);
+   if(isMil(u))a.push(`<button data-a="fort">${u.fort?'경계 풀기':'경계'}</button>`);
+   if(u.go||u.auto||u.fort||u.work)a.push(`<button data-a="wake">명령 취소</button>`);
+   a.push(`<button data-a="skip">이번 턴 쉬기</button>`,`<button data-a="disband">흩기</button>`);
+   h+=`<p>${esc(TER[t.t].n)}${t.res?' · '+RES[t.res].n:''}${t.imp?' · '+IMP[t.imp].n:''}</p><div class="acts">${a.join('')}</div>`;
+  }
+ }else if(UI.tgt&&G.seen[I(...UI.tgt)]){const[x,y]=UI.tgt,t=G.tiles[I(x,y)],c=cityAt(x,y);
+  h=`<h3>${esc(TER[t.t].n)} <small>${t.owner>=0?esc(P(t.owner).n)+' 땅':'주인 없는 땅'}</small></h3>${yl(tileYield(I(x,y)))}<p>${t.res?RES[t.res].n+' 있음 · ':''}${t.imp?IMP[t.imp].n+' · ':''}${TER[t.t].mv?'이동 '+TER[t.t].mv:'지나갈 수 없음'}${TER[t.t].d?' · 방어 +25%':''}</p>`;
+  if(c)h+=`<p><b style="color:${P(c.owner).col}">${esc(c.name)}</b> · 인구 ${c.pop} · 방어 ${Math.round(cityStr(c))} · 성 체력 ${c.hp}</p>`;
+  const vs=G.units.filter(v=>v.x===x&&v.y===y&&VIS[I(x,y)]);if(vs.length)h+=`<p>${vs.map(v=>esc(P(v.owner).n)+' '+UNITS[v.type].n+' ('+v.hp+')').join(', ')}</p>`;
+ }
+ el.innerHTML=h;
+ el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
+  if(a==='go'){order(UI.sel,...UI.tgt)}else if(a==='opencity'){openCity(cityAt(...UI.tgt))}
+  else if(a==='selthere'){const[x,y]=UI.tgt;select(G.units.find(v=>v.x===x&&v.y===y&&v.owner===ME))}else act(a)});
+}
+function atkPreview(u,x,y){
+ const U=UNITS[u.type],c=cityAt(x,y);if(!canAttack(u,x,y))return'다가간 뒤에 공격합니다. 한 번 더 누르면 갑니다.';
+ if(c&&c.owner!==ME){const a=uStr(u,false,null,!!U.rng)*(U.siege?2:1),cs=cityStr(c);return`예상: 성에 약 ${Math.round(expDmg(a,cs))} 피해${U.rng?'':`, 우리가 약 ${Math.round(expDmg(cs,a))} 받음`} (성 체력 ${c.hp})`}
+ const d=defenderAt(ME,x,y);if(!d)return'';const a=uStr(u,false,d,!!U.rng),ds=uStr(d,true,u);
+ return`예상: 적 ${UNITS[d.type].n}에게 약 ${Math.round(expDmg(a,ds))} 피해${U.rng?'':`, 우리가 약 ${Math.round(expDmg(ds,a))} 받음`} (적 체력 ${d.hp})`;
+}
+let modalLocked=false;
+function modal(html,small,locked){$('#mb').innerHTML=html;$('#modal .box').classList.toggle('sm',!!small);$('#modal').hidden=false;modalLocked=!!locked;$('#mx').hidden=!!locked}
+function closeModal(){$('#modal').hidden=true;UI.city=null;modalLocked=false;refresh()}
+$('#mx').onclick=closeModal;$('#modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal'&&!modalLocked)closeModal()});
+function confirmBox(title,body,yes,fn){modal(`<h2>${esc(title)}</h2><p>${esc(body)}</p><div class="acts"><button class="pri" id="cy">${esc(yes)}</button><button id="cn">그만두기</button></div>`,true);
+ $('#cy').onclick=()=>{closeModal();fn()};$('#cn').onclick=closeModal}
+
+function openCity(c){
+ if(!c)return;UI.city=c;UI.sel=null;UI.tgt=null;UI.path=null;centerOn(c.x,c.y);
+ const st=cityStats(c),need=growNeed(c),pl=P(ME);
+ const growT=st.net>0?Math.ceil((need-c.food)/st.net):null;
+ const cur=c.build?`${itemName(c.build)} · ${Math.min(c.prod,itemCost(c.build))}/${itemCost(c.build)} (${Math.max(1,Math.ceil((itemCost(c.build)-c.prod)/Math.max(1,st.p)))}턴)`:'고른 것 없음';
+ const buyCost=c.build?Math.ceil(Math.max(0,itemCost(c.build)-c.prod)*2.2*(pl.tr==='gold'?.8:1)+10):0;
+ const opts=[];
+ for(const k in UNITS)if(canBuild(c,k,'u'))opts.push({t:'u',k});
+ for(const k in BLD)if(canBuild(c,k,'b'))opts.push({t:'b',k});
+ const btn=it=>{const cost=itemCost(it),turns=Math.max(1,Math.ceil((cost-(c.build&&c.build.k===it.k?c.prod:0))/Math.max(1,st.p)));const U=it.t==='u'?UNITS[it.k]:null,B=it.t==='b'?BLD[it.k]:null;
+  const desc=U?(U.civ?(it.k==='settler'?'새 도시를 세움 · 인구 1 소모':'땅을 일굼'):`힘 ${U.str}${U.rng?' · 원거리 '+U.rng:''} · 이동 ${U.mv}`):B.d;
+  const dis=it.k==='settler'&&c.pop<2;
+  return`<button class="opt ${c.build&&c.build.k===it.k?'cur':''}" data-b="${it.t}:${it.k}" ${dis?'disabled':''}><b>${esc(itemName(it))}</b><small>${esc(desc)} · ${turns}턴${dis?' · 인구 2 필요':''}</small></button>`};
+ const html=`<h2>${c.capital?'★ ':''}${esc(c.name)}</h2>
+ ${yl({f:st.f,p:st.p,g:st.g,s:st.s,cu:st.cu})}
+ <p class="lab">인구 ${c.pop} · 식량 ${c.food}/${need} ${st.net>0?`(${growT}턴 뒤 성장)`:st.net<0?'(굶주림)':'(멈춤)'} · 성 체력 ${c.hp}/${cityMaxHp(c)} · 방어 ${Math.round(cityStr(c))}</p>
+ <div class="bar"><i style="width:${Math.min(100,c.food/need*100)}%;background:#8fd16a"></i></div>
+ <p>짓는 중: <b>${esc(cur)}</b></p>${c.build?`<div class="bar"><i style="width:${Math.min(100,c.prod/itemCost(c.build)*100)}%;background:#e6a35c"></i></div>`:''}
+ <div class="acts">${c.build&&!BLD[c.build.k]?.proj&&!BLD[c.build.k]?.won?`<button id="buy" ${pl.gold>=buyCost?'':'disabled'}>금 ${buyCost}으로 사기</button>`:''}${c.build&&c.build.t==='u'?`<label class="lab" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="rep" ${c.build.rep?'checked':''} style="width:20px;height:20px">계속 만들기</label>`:''}</div>
+ <p class="lab">세운 것: ${c.blds.length?c.blds.map(b=>esc(BLD[b].n)).join(', '):'없음'}</p>
+ <h3 style="margin:14px 0 8px">무엇을 지을까</h3>
+ <div class="grid">${opts.map(btn).join('')}</div>`;
+ modal(html);
+ $('#mb').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const[t,k]=b.dataset.b.split(':');if(!c.build||c.build.k!==k){c.build={t,k}}openCity(c)});
+ const bb=$('#buy');if(bb)bb.onclick=()=>{pl.gold-=buyCost;c.prod=itemCost(c.build);note(`${c.name}: ${itemName(c.build)}을(를) 샀습니다. 다음 턴에 나옵니다.`,'good');openCity(c)};
+ const rp=$('#rep');if(rp)rp.onchange=()=>{c.build.rep=rp.checked};
+}
+const availTechs=p=>Object.keys(TECH).filter(k=>!P(p).techs.includes(k)&&TECH[k].r.every(r=>P(p).techs.includes(r)));
+function techPanel(){
+ const pl=P(ME),sci=empireNet().s,cols=[];
+ for(const k in TECH){const d=TDEPTH[k];(cols[d]=cols[d]||[]).push(k)}
+ const av=availTechs(ME);
+ const card=k=>{const T=TECH[k],done=pl.techs.includes(k),can=av.includes(k),cur=pl.res===k;
+  const left=Math.max(0,T.c-(cur?pl.rp:0)),turns=Math.ceil(left/Math.max(1,sci));
+  return`<button class="opt ${done?'done':cur?'cur':''}" data-t="${k}" ${can?'':'disabled'} style="${!done&&!can?'opacity:.45':done?'opacity:1':''}"><b>${T.n}</b><small>${done?'깨침':cur?`연구 중 · ${turns}턴`:can?`${T.c} · ${turns}턴`:'먼저: '+T.r.map(r=>TECH[r].n).join(', ')}</small><small>${UNLOCK[k]?UNLOCK[k].join(', '):''}</small></button>`};
+ modal(`<h2>기술</h2><p class="lab">과학 +${sci}/턴. 밝은 칸을 누르면 연구합니다. 남은 연구량은 다음 기술로 넘어갑니다.</p><div class="cols">${cols.map((c,i)=>`<div class="col"><h4>${ERAS[i+1]||ERAS[i]}</h4>${c.map(card).join('')}</div>`).join('')}</div>`);
+ $('#mb').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{pl.res=b.dataset.t;techPanel();refresh()});
+}
+function dipPanel(){
+ const rows=G.players.filter(p=>p.id!==ME).map(p=>{
+  if(!G.met[p.id])return`<tr><td>?</td><td colspan="4" class="lab">아직 만나지 못한 나라</td></tr>`;
+  const w=atWar(ME,p.id);
+  const btn=!p.alive?'':w?`<button data-p="${p.id}" data-k="peace">화친 제안</button>`:`<button data-p="${p.id}" data-k="war" ${peaceRecent(ME,p.id)?'disabled':''}>전쟁 선포</button>`;
+  return`<tr><td><i style="display:inline-block;width:10px;height:10px;background:${p.col}"></i> <b>${esc(p.n)}</b><br><small class="lab">${esc(CIVS[p.civ].td)}</small></td><td>${!p.alive?'무너짐':w?'<span style="color:var(--red)">전쟁 중</span>':'평화'}</td><td>${myCities(p.id).length}</td><td>${score(p.id)}</td><td>${btn}</td></tr>`}).join('');
+ const me=P(ME);
+ modal(`<h2>외교</h2><p class="lab">우리 점수 ${score(ME)} · 군사력 ${Math.round(power(ME))}</p><div class="scroll"><table><tr><th>나라</th><th>관계</th><th>도시</th><th>점수</th><th></th></tr>${rows}</table></div>
+ <h3 style="margin:16px 0 6px">지난 소식</h3><div class="lab" style="max-height:220px;overflow:auto">${G.log.slice(-30).reverse().map(([t,m])=>`<div>턴 ${t} · ${esc(m)}</div>`).join('')}</div>`);
+ $('#mb').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const q=+b.dataset.p;
+  if(b.dataset.k==='war')confirmBox(`${P(q).n}에게 전쟁을 선포할까요?`,'','전쟁 선포',()=>{declareWar(ME,q);dipPanel()});
+  else{if(aiAcceptsPeace(q,ME)){makePeace(ME,q);dipPanel()}else{note(`${P(q).n}이(가) 화친을 거절했습니다.`,'war')}}});
+}
+function showPending(){
+ const o=G.pending.shift();if(!o)return;if(!atWar(ME,o.from)||!P(o.from).alive)return showPending();
+ modal(`<h2>${esc(P(o.from).n)}의 화친 제안</h2><p>${esc(P(o.from).n)}이(가) 싸움을 그만두자고 합니다. 받으면 우리 땅에 있는 그쪽 군대도, 그쪽 땅에 있는 우리 군대도 집으로 돌아갑니다.</p><div class="acts"><button class="pri" id="py">받아들이기</button><button id="pn">거절</button></div>`,true,true);
+ $('#py').onclick=()=>{closeModal();makePeace(ME,o.from);showPending()};$('#pn').onclick=()=>{closeModal();showPending()};
+}
+function menuPanel(){
+ modal(`<h2>메뉴</h2><div class="acts" style="flex-direction:column;align-items:stretch"><button id="m1">저장하기</button><button id="m2">마지막 저장 불러오기</button><button id="m3">하는 법</button><button id="m4">제목 화면으로</button></div><p class="lab">턴이 끝날 때마다 이 브라우저에 저절로 저장됩니다.</p>`,true);
+ $('#m1').onclick=()=>{save();closeModal()};$('#m2').onclick=()=>{if(load()){closeModal();note('불러왔습니다.','good')}else note('저장된 판이 없습니다.')};
+ $('#m3').onclick=helpPanel;$('#m4').onclick=()=>{save(true);closeModal();showTitle()};
+}
+function helpPanel(){
+ modal(`<h2>하는 법</h2>
+ <p><b>움직이기</b> · 유닛을 누르고 갈 곳을 누르면 길과 걸리는 턴이 보입니다. 같은 곳을 한 번 더 누르면 갑니다. 마우스는 오른쪽 단추로 바로 보낼 수 있습니다. 먼 곳은 여러 턴에 걸쳐 저절로 갑니다.</p>
+ <p><b>싸우기</b> · 전쟁 중인 나라의 유닛이나 도시를 고르면 예상 피해가 나옵니다. 숲과 언덕은 방어에 유리하고, 경계 중인 유닛은 더 단단합니다. 창병은 말 탄 적에게 강하고, 투석기와 대포는 성을 잘 부숩니다. 성 체력을 0으로 만든 뒤 근접 유닛이 들어가면 도시를 차지합니다.</p>
+ <p><b>도시</b> · 개척자로 세웁니다. 다른 도시와 세 칸은 떨어져야 합니다. 도시는 인구만큼 주변 칸을 일구고, 문화가 쌓이면 국경이 넓어집니다. 도시를 눌러 무엇을 지을지 고르세요. 개척자를 만들면 인구가 하나 줄어듭니다.</p>
+ <p><b>일꾼</b> · 우리 땅에서 농장(식량), 광산(언덕 생산), 벌목소(숲 생산)를 5턴에 짓습니다. 자동 일하기를 켜면 알아서 다닙니다.</p>
+ <p><b>금</b> · 도시 수의 두 배와 2를 넘는 유닛마다, 그리고 건물마다 유지비가 듭니다. 금이 바닥나면 군대가 흩어집니다.</p>
+ <p><b>이기는 길</b> · 다른 나라의 옛 수도를 모두 차지하면 정복 승리, 로켓공학을 깨치고 별의 방주를 지으면 과학 승리, ${MAXTURN}턴이 지나면 점수 승부입니다.</p>
+ <p><b>글쇠</b> · <kbd>Enter</kbd> 다음 유닛 또는 턴 끝 · <kbd>Shift+Enter</kbd> 바로 턴 끝 · <kbd>N</kbd> 다음 유닛 · <kbd>F</kbd> 경계 · <kbd>B</kbd> 도시 세우기 · <kbd>X</kbd> 쉬기 · <kbd>T</kbd> 기술 · 방향키/WASD 지도 옮기기 · 휠/<kbd>+</kbd><kbd>-</kbd> 확대</p>`);
+}
+$('#bTech').onclick=techPanel;$('#bDip').onclick=dipPanel;$('#bMenu').onclick=menuPanel;$('#bSkip').onclick=endTurn;
+
+/* ---------- 제목 화면 ---------- */
+const opt={civ:0,ai:3,size:1,diff:1};
+function drawTitleMap(){
+ const t=$('#tcanvas'),c=t.getContext('2d');c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(0,0,CW,CH);
+ const save=G;G={W:40,H:24};G.tiles=genMap(40,24);const s=Math.max(CW/(40*SQ3),CH/(24*1.5))*1.05;
+ for(let y=0;y<24;y++)for(let x=0;x<40;x++)drawTerrain(c,G.tiles[y*40+x],SQ3*s*(x+.5*(y&1)),1.5*s*y,s,x,y);
+ G=save;
+}
+function showTitle(){
+ G=null;$('#title').hidden=false;$('#top').hidden=true;$('#endw').hidden=true;$('#info').innerHTML='';
+ $('#civPick').innerHTML=CIVS.map((c,i)=>`<button data-i="${i}" class="${i===opt.civ?'on':''}"><b><i style="background:${c.col}"></i>${c.n}</b><small>${c.td}</small></button>`).join('');
+ $('#optAi').innerHTML=[1,2,3,4,5].map(n=>`<button data-n="${n}" class="${n===opt.ai?'on':''}">${n}</button>`).join('');
+ $('#optSize').innerHTML=SIZES.map((s,i)=>`<button data-n="${i}" class="${i===opt.size?'on':''}">${s.n}</button>`).join('');
+ $('#optDiff').innerHTML=DIFF.map((s,i)=>`<button data-n="${i}" class="${i===opt.diff?'on':''}">${s.n}</button>`).join('');
+ $('#civPick').querySelectorAll('button').forEach(b=>b.onclick=()=>{opt.civ=+b.dataset.i;showTitle()});
+ $('#optAi').querySelectorAll('button').forEach(b=>b.onclick=()=>{opt.ai=+b.dataset.n;showTitle()});
+ $('#optSize').querySelectorAll('button').forEach(b=>b.onclick=()=>{opt.size=+b.dataset.n;showTitle()});
+ $('#optDiff').querySelectorAll('button').forEach(b=>b.onclick=()=>{opt.diff=+b.dataset.n;showTitle()});
+ $('#bCont').hidden=!hasSave();
+ drawTitleMap();
+}
+function enterGame(){$('#title').hidden=true;$('#top').hidden=false;$('#endw').hidden=false;refresh()}
+$('#bStart').onclick=()=>{newGame(opt.civ,opt.ai,opt.size,opt.diff);enterGame();cam.z=Math.min(1.3,Math.max(.8,CW/900))};
+$('#bCont').onclick=()=>{if(load()){enterGame();cam.z=1}};
+$('#bHelp').onclick=helpPanel;
+
+resize();showTitle();requestAnimationFrame(draw);
+window.__civ={get G(){return G},endTurn,newGame,enterGame,score,foundCity,aiTurn};
+}
+</script>
+</body>
+</html>
