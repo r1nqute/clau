@@ -1,0 +1,10 @@
+/* 각성 연대기 — 시작 */
+'use strict';
+
+function boot(data) {
+  loadMeta();
+  if (data && data.S) { S = data.S; UI.scr = data.scr || 'game'; }
+  render();
+}
+window.claude?.hot?.snapshot?.(() => ({ S, scr: UI.scr }));
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
