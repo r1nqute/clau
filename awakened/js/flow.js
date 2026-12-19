@@ -42,18 +42,18 @@ const Flow = (() => {
       { k: 'ev', pool: 't', to: 17 }
     ];
     S.q = life.concat([
-      { k: 'chapter', act: 1 },
+      { k: 'chapter', act: 1 }, { k: 'ev', id: 'i_shard' },
       { k: 'awaken' },
       { k: 'ev', id: 's_aster1' }, { k: 'ev', id: 's_rei2' },
       { k: 'hub', n: 4, age: 19 },
-      { k: 'realm' }, { k: 'chapter', act: 2 },
+      { k: 'realm' }, { k: 'chapter', act: 2 }, { k: 'ev', id: 'i_shard' },
       { k: 'ev', id: 'i_omen' }, { k: 'ev', id: 's_truth' }, { k: 'ev', id: 's_zero' },
       { k: 'hub', n: 4, age: 21 },
-      { k: 'realm' }, { k: 'chapter', act: 3 },
+      { k: 'realm' }, { k: 'chapter', act: 3 }, { k: 'ev', id: 'i_shard' },
       { k: 'ev', id: 's_kidnap' }, { k: 'ev', id: 's_olga_sac' },
       { k: 'hub', n: 4, age: 23 },
       { k: 'ev', id: 's_gather' },
-      { k: 'realm' }, { k: 'chapter', act: 4 },
+      { k: 'realm' }, { k: 'chapter', act: 4 }, { k: 'ev', id: 'i_shard' },
       { k: 'ev', id: 's_rescue' },
       { k: 'ev', id: 'i_converge' },
       { k: 'herald' },
@@ -65,7 +65,13 @@ const Flow = (() => {
     ]);
   }
 
-  function start() { plan(); S.phase = 'life'; S.age = 7; next(); }
+  function start() {
+    plan(); S.phase = 'life';
+    S.shards = { b: 0, a: 0, i: 0 }; S.jr = [];
+    const C = COUNTRIES[S.nat], fam = FAMILIES.find(f => f.id === S.fam);
+    jr(`붉은 혜성이 하늘을 가르던 밤, ${C.city}에서 태어났다. ${fam ? fam.n + '. ' : ''}${S.pw.length ? `타고난 힘은 ${S.pw.map(p => POWERS[p.id].n).join(', ')}.` : '측정기는 아무것도 잡지 못했다.'}`, 'birth');
+    S.age = 7; next();
+  }
 
   function next() {
     const st = S.q.shift();
@@ -87,13 +93,15 @@ const Flow = (() => {
       case 'chapter': {
         S.act = st.act; S.phase = 'act'; S.age = ACT_AGE[st.act]; S.awEligible = true; S.cur = S.st.hp; // 장이 바뀌는 사이 몸을 회복한다
         if (!S.visited.includes(S.realm)) S.visited.push(S.realm);
+        if (st.act === 1) S.lead = fmt(PATH_WHY[S.path] || WHY_DEFAULT);
         S.scr = { k: 'chapter', act: st.act };
+        jr(`제${st.act}장 · ${REALMS[S.realm].u}. 균열을 넘어 ${jo(REALMS[S.realm].n, '으로')} 건너갔다.`, 'ch');
         break;
       }
       case 'awaken': if (S.aw) return next(); enterEvent('i_awaken', 'q'); break;
-      case 'realm': S.scr = { k: 'realm', opts: realmOpts() }; break;
-      case 'herald': S.age = 25; S.phase = 'final'; S.flags.knowent = 1; S.scr = battleScr(COSMIC[S.entity].herald, HERALD_T, 'final'); break;
-      case 'cosmic': S.scr = battleScr(S.entity, COSMIC_T, 'final'); break;
+      case 'realm': { const opts = realmOpts(); S.scr = { k: 'realm', opts, leads: realmLeads(opts) }; break; }
+      case 'herald': S.age = 25; S.phase = 'final'; S.flags.knowent = 1; S.scr = battleScr(COSMIC[S.entity].herald, HERALD_T, 'final', heraldMods()); break;
+      case 'cosmic': S.scr = battleScr(S.entity, COSMIC_T, 'final', cosmicMods()); break;
       case 'ending': finishRun(); break;
       default: next();
     }
@@ -131,7 +139,7 @@ const Flow = (() => {
     S.evN = (S.evN || 0) + 1;
     if (E.age) S.age = Math.max(S.age, E.age);
     const vis = [];
-    E.o.forEach((o, i) => { if (cond(o.q)) vis.push(i); });
+    E.o.forEach((o, i) => { if (cond(o.q) || opOn('all')) vis.push(i); });
     if (!vis.length) vis.push(0);
     S.scr = { k: 'ev', id, ctx, vis };
   }
@@ -139,8 +147,8 @@ const Flow = (() => {
   /* 선택지 미리보기: 판정 난이도(말로), 전투 여부 */
   function choiceInfo(o) {
     if (o.b) { const f = FOES[resolveFoe(o.b)]; return { tag: '전투', sub: f ? f.n : '' }; }
-    if (o.c) { const [k] = o.c.split(':'); return { tag: `${STAT_N[k]} 판정`, sub: oddsWord(chance(o.c)) }; }
-    if (o.rnd) return { tag: '운', sub: luckWord(o.rnd[0]) };
+    if (o.c) { const [k] = o.c.split(':'); return { tag: `${STAT_N[k]} 판정`, sub: opOn('pass') ? '반드시 성공' : oddsWord(chance(o.c)) }; }
+    if (o.rnd) return { tag: '운', sub: opOn('pass') ? '반드시 성공' : luckWord(o.rnd[0]) };
     return null;
   }
   function resolveFoe(b) {
@@ -160,13 +168,14 @@ const Flow = (() => {
     }
     let text = o.x || '', chips = [], ok = true;
     if (o.c) {
-      ok = rnd() < chance(o.c);
+      ok = opOn('pass') || rnd() < chance(o.c);
       if (ok) chips = applyFx(o.e); else { chips = applyFx(o.f); text = o.fx || '실패했다.'; }
     } else if (o.rnd) {
-      ok = rnd() < o.rnd[0];
+      ok = opOn('pass') || rnd() < o.rnd[0];
       chips = applyFx(o.e).concat(applyFx(ok ? o.rnd[1] : o.rnd[3]));
       text = (o.x ? o.x + ' ' : '') + (ok ? o.rnd[2] : o.rnd[4]);
     } else chips = applyFx(o.e);
+    if (jrWorthy(sc.id)) jr(`${E.t} — ${fmt(o.l)}${o.c || o.rnd ? (ok ? '' : ' (뜻대로 되지 않았다)') : ''}`, jrKind(sc.id));
     if (S.ending) { finishRun(); return; }
     S.scr = { k: 'res', id: sc.id, ci: i, text: fmt(text), chips, ok, check: o.c ? o.c.split(':')[0] : null, back: sc.ctx };
   }
@@ -320,7 +329,13 @@ const Flow = (() => {
     switch (node.t) {
       case 'battle': S.scr = battleScr(node.foe, tier, 'node', { kind: 'mob' }); break;
       case 'elite': S.scr = battleScr(node.foe, tier + .2, 'node', { kind: 'elite' }); break;
-      case 'boss': S.scr = battleScr(node.foe, tier, 'node', { kind: 'boss' }); break;
+      case 'boss': {
+        // 마지막 조각을 품은 지배자는 앞의 셋보다 조금 더 단단하다(4장의 긴장감)
+        const last = S.act >= 4, fn = FOES[node.foe].n;
+        S.scr = battleScr(node.foe, tier, 'node', { kind: 'boss', hpMul: last ? 1.1 : 1, atkMul: last ? 1.05 : 1,
+          intro: last ? `마지막 혜성 조각. ${fn}의 몸에서 앞선 지배자들보다 훨씬 짙은 붉은 기운이 흘러넘친다.` : `${fn}의 몸 깊은 곳에서 붉은 혜성 조각이 맥박친다. 저 조각이 이 세계를 무너뜨리고 있다.` });
+        break;
+      }
       case 'event': enterEvent(realmEv(), 'node'); break;
       case 'meet': meetNode(); break;
       case 'shop': S.scr = { k: 'shop', stock: shopStock(), heal: 25 + 15 * S.act, healed: 0 }; break;
@@ -362,7 +377,8 @@ const Flow = (() => {
     if (sc.ctx === 'event') {
       const E = EV[sc.ev], o = E.o[sc.ci];
       let chips, text;
-      if (res === 'win') { chips = applyFx(o.w); text = o.wx || `${foe.n}을(를) 물리쳤다.`; }
+      if (jrWorthy(sc.ev)) jr(`${E.t} — ${fmt(o.l)} (${res === 'win' ? `${jo(foe.n, '을를')} 이겼다` : res === 'flee' ? '물러났다' : '졌다'})`, jrKind(sc.ev));
+      if (res === 'win') { chips = applyFx(o.w); text = o.wx || `${jo(foe.n, '을를')} 물리쳤다.`; }
       else {
         if (res === 'lose') S.cur = Math.max(1, Math.round(S.st.hp * .15));
         chips = applyFx(o.ls);
@@ -376,9 +392,12 @@ const Flow = (() => {
     if (res === 'flee') { nodeDone(); return; }
     // 승리
     if (sc.ctx === 'final') {
+      jr(foe.k === 'cosmic' ? `${jo(foe.n, '을를')} 쓰러뜨렸다. 혜성이 부서져 내렸다.` : `전령 ${jo(foe.n, '을를')} 쓰러뜨렸다.`, 'boss');
       S.st.hp += 30; S.cur = S.st.hp;
       next(); return;
     }
+    if (sc.kind === 'boss') jr(`${REALMS[S.realm].n}의 지배자 ${jo(foe.n, '을를')} 쓰러뜨렸다.`, 'boss');
+    else if (sc.kind === 'elite') jr(`강적 ${jo(foe.n, '을를')} 쓰러뜨렸다.`, 'fight');
     S.scr = { k: 'reward', kind: sc.kind, foe: sc.foe, opts: rewardOpts(sc.kind), auto: rewardAuto(sc.kind) };
   }
 
@@ -412,7 +431,7 @@ const Flow = (() => {
       const boss = FOES[REALMS[S.realm].boss];
       const rare = pick(RARE_ITEMS.filter(i => i !== 'manual'));
       return [
-        { l: `${boss.n}의 힘`, d: S.pw.length >= MAX_POWERS ? '능력 칸이 가득 찼다. 힘은 능력치로 흡수된다.' : `${REALMS[S.realm].u}의 능력 하나를 얻는다 (영웅 등급 이상)`, e: `pw:@w:${realmW}>3`, tag: '능력' },
+        { l: `${boss.n}의 힘`, d: S.pw.length >= maxPw() ? '능력 칸이 가득 찼다. 힘은 능력치로 흡수된다.' : `${REALMS[S.realm].u}의 능력 하나를 얻는다 (영웅 등급 이상)`, e: `pw:@w:${realmW}>3`, tag: '능력' },
         { l: '지배자의 핵', d: `${STAT_N[ms]} +5, 최대 체력 +40`, e: `${ms}+5 hp+40`, tag: '성장' },
         { l: ITEMS[rare].n, d: ITEMS[rare].d, e: `it:${rare}`, tag: '보물' }
       ];
@@ -432,7 +451,7 @@ const Flow = (() => {
     const opts = shuffle(pool).slice(0, 3);
     if (big || rnd() < .14) {
       const spec = big ? `pw:@w:${realmW}>2<5` : `pw:@w:${realmW}<3`;
-      opts[2] = { l: big ? '강적의 잔향' : '이상한 기운', d: S.pw.length >= MAX_POWERS ? '능력 칸이 가득 찼다. 힘은 능력치로 흡수된다.' : `쓰러진 적에게서 ${REALMS[S.realm].u}의 힘이 흘러나온다`, e: spec, tag: '능력' };
+      opts[2] = { l: big ? '강적의 잔향' : '이상한 기운', d: S.pw.length >= maxPw() ? '능력 칸이 가득 찼다. 힘은 능력치로 흡수된다.' : `쓰러진 적에게서 ${REALMS[S.realm].u}의 힘이 흘러나온다`, e: spec, tag: '능력' };
     }
     return opts;
   }
@@ -503,11 +522,13 @@ const Flow = (() => {
   /* ── 세계 고르기 ── */
   function realmOpts() {
     const left = Object.keys(REALMS).filter(r => !S.visited.includes(r));
-    return shuffle(left).slice(0, 3);
+    return opOn('realm') ? left : shuffle(left).slice(0, 3);
   }
   function pickRealm(id) {
     if (!S.scr.opts.includes(id)) return;
     S.realm = id;
+    const L = S.scr.leads && S.scr.leads[id];
+    S.lead = L ? L.t : null;
     next();
   }
 
@@ -520,11 +541,48 @@ const Flow = (() => {
   }
   function finishRun() {
     const e = endingKey();
+    if (S.phase !== 'over') jr(`${ENDINGS[e].n} — ${ENDINGS[e].t}`, 'end');
     META.ends[e] = 1;
     S.ending = e; S.phase = 'over';
     S.scr = { k: 'ending', e };
-    META.best = Math.max(META.best || 0, S.age);
+    if (!S.opUsed) META.best = Math.max(META.best || 0, S.age);
   }
 
-  return { start, next, enterEvent, choose, choiceInfo, resDone, enterChapter, pickNode, nodeDone, battleScr, battleEnd, retry, giveUp, pickReward, buy, shopHeal, restOpts, rest, pickRealm, tierAt, endingKey, finishRun, buildMap, pickHub, npcEv, nextArc };
+  /* ── OP 모드: 원하는 곳으로 건너뛰기 ── */
+  // 'boss': 이번 장 지배자 앞으로 · 'chapter': 다음 장으로 · 'final': 최후의 결전으로
+  function opJumps() {
+    const k = S.scr.k, out = {};
+    if (S.phase === 'over' || k === 'battle' || k === 'birth' || k === 'ending') return out;
+    if (S.map && k === 'map' && S.map.row < S.map.rows.length - 1) out.boss = '이번 장 지배자 앞으로';
+    const nextCh = S.q.find(x => x.k === 'chapter');
+    if (nextCh) out.chapter = S.act ? `제${nextCh.act}장으로 건너뛰기` : `청소년기를 건너뛰고 제1장으로`;
+    if (S.q.some(x => x.k === 'herald')) out.final = '최후의 결전으로';
+    return out;
+  }
+  function opRefresh() {
+    const sc = S.scr;
+    if (sc.k === 'ev' && EV[sc.id]) { const E = EV[sc.id], keep = sc.vis; sc.vis = []; E.o.forEach((o, i) => { if (cond(o.q) || opOn('all')) sc.vis.push(i); }); if (!sc.vis.length) sc.vis = keep.length ? keep : [0]; }
+    if (sc.k === 'realm') {
+      const left = Object.keys(REALMS).filter(r => !S.visited.includes(r));
+      if (opOn('realm')) sc.opts = left.filter(r => sc.opts.includes(r)).concat(left.filter(r => !sc.opts.includes(r)));
+      else if (sc.opts.length > 3) sc.opts = sc.opts.slice(0, 3);
+      sc.leads = realmLeads(sc.opts);
+    }
+  }
+  function opJump(to) {
+    if (!S.op || !opJumps()[to]) return false;
+    if (to === 'boss') { S.map.row = S.map.rows.length - 1; S.scr = { k: 'map' }; return true; }
+    S.map = null; S.hub = null; S.cn = null;
+    const stop = to === 'chapter' ? 'chapter' : 'herald';
+    // 다음 장 앞에서 고를 세계는 남긴다. 4장을 고르는 일, 결전 앞의 이야기는 건너뛴다
+    let i = S.q.findIndex(x => x.k === stop);
+    if (to === 'chapter' && i > 0 && S.q[i - 1].k === 'realm') i--;
+    S.q = S.q.slice(i);
+    if (to === 'final') { S.act = Math.max(S.act, 4); S.age = Math.max(S.age, 24); }
+    else if (!S.act) S.age = Math.max(S.age, 17);
+    next();
+    return true;
+  }
+
+  return { opJumps, opJump, opRefresh, start, next, enterEvent, choose, choiceInfo, resDone, enterChapter, pickNode, nodeDone, battleScr, battleEnd, retry, giveUp, pickReward, buy, shopHeal, restOpts, rest, pickRealm, tierAt, endingKey, finishRun, buildMap, pickHub, npcEv, nextArc };
 })();

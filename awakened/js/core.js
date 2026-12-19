@@ -6,7 +6,11 @@ const STAT_K = ['str', 'psy', 'int', 'def', 'spd', 'wil'];
 const EL_N = { phys: '물리', fire: '불', ice: '얼음', thunder: '번개', water: '물', wind: '바람', earth: '대지', nature: '자연', light: '빛', dark: '어둠', mind: '정신', space: '시공', cosmic: '우주', tech: '기술' };
 const TYPE_N = { str: '힘 계열', psy: '초능력 계열', int: '지능 계열', mix: '복합 계열', best: '최고 능력치' };
 const SAVE_KEY = 'awakened.save.v1', META_KEY = 'awakened.meta.v1';
-const MAX_POWERS = 8;
+const MAX_POWERS = 8, OP_MAX_POWERS = 12;
+// OP 모드: 능력·능력치·진행을 마음대로 고르는 자유 모드. 규칙(S.opf)은 OP 모드가 켜져 있을 때만 적용된다
+const OP_FLAGS = { god: 0, ohko: 0, en: 0, pass: 0, all: 0, realm: 0 };
+function opOn(k) { return !!(S && S.op && (!k || (S.opf && S.opf[k]))); }
+function maxPw() { return S && S.op ? OP_MAX_POWERS : MAX_POWERS; }
 
 const rnd = () => Math.random();
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -29,7 +33,7 @@ function jo(w, pair) {
 }
 
 let S = null;      // 지금 판
-let META = { pw: {}, foes: {}, ends: {}, cast: {}, runs: 0, best: 0, set: { snd: 1, vib: 1, fast: 0 } };
+let META = { pw: {}, foes: {}, ends: {}, cast: {}, runs: 0, best: 0, set: { snd: 1, vib: 1, fast: 0, diff: 1, motion: 1 } };
 
 /* ── 저장 ── */
 function save() { try { if (S) localStorage.setItem(SAVE_KEY, JSON.stringify(S)); localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) { /* 저장 불가 환경 */ } }
@@ -45,8 +49,9 @@ function newRun(o) {
     pw: [], st: { hp: 150, str: 6, psy: 6, int: 6, def: 6, spd: 6, wil: 6 }, cur: 150,
     gold: 30, kar: 0, fame: 0, items: { potion: 2 }, allies: [], flags: {}, path: null, aw: false, awEligible: false,
     phase: 'birth', q: [], age: 0, act: 0, realm: C.home, visited: [], map: null, entity: pick(Object.keys(COSMIC)),
-    evUsed: [], retries: 3, rr: 3, kills: 0, humanMas: 0, log: [], rel: {}, cn: null, hubN: 0
+    evUsed: [], retries: 3, rrN: 0, kills: 0, humanMas: 0, log: [], rel: {}, cn: null, hubN: 0
   };
+  if (o.op) { S.op = 1; S.opUsed = 1; S.opf = Object.assign({}, OP_FLAGS); }
   registerRun();
   META.runs++;
   return S;
@@ -104,7 +109,7 @@ function addPower(id, how) {
   const P = POWERS[id];
   if (!P) return null;
   if (hasPw(id)) { const p = S.pw.find(p => p.id === id); p.mas = Math.min(5, (p.mas || 1) + 1); return { mas: P.n }; }
-  if (S.pw.length >= MAX_POWERS) { applyFx(P.st, { quiet: 1 }); return { overflow: P.n }; }
+  if (S.pw.length >= maxPw()) { applyFx(P.st, { quiet: 1 }); return { overflow: P.n }; }
   S.pw.push({ id, mas: 1, how: how || 'inn' });
   applyFx(P.st, { quiet: 1, noBonus: 1 });
   META.pw[id] = 1;
@@ -171,13 +176,13 @@ function applyFx(str, o = {}) {
       }
       const how = /^@(\w+)/.test(m[1]) ? m[1].match(/^@(\w+)/)[1] : (POWERS[id] ? POWERS[id].src[0] : 'inn');
       const r = addPower(id, how === 'w' || how === 'el' ? (POWERS[id] ? POWERS[id].src[0] : 'inn') : how);
-      if (r && r.got) chips.push({ t: `능력 획득: ${r.got.n}`, c: 'power', r: r.got.r, id });
+      if (r && r.got) { chips.push({ t: `능력 획득: ${r.got.n}`, c: 'power', r: r.got.r, id }); if (S.phase !== 'birth') jr(`새 능력 ${jo(r.got.n, '을를')} 얻었다.`, 'pw'); }
       else if (r && r.mas) chips.push({ t: `${r.mas} 숙련 +1`, c: 'up' });
       else if (r && r.overflow) chips.push({ t: `${r.overflow}의 힘이 능력치로 흡수되었다`, c: 'up' });
       continue;
     }
     if ((m = tok.match(/^it:(\w+)$/))) { const it = ITEMS[m[1]]; if (!it) continue; if (it.p) { applyFx(it.fx, { quiet: 1 }); chips.push({ t: `${it.n} 섭취: ${it.d}`, c: 'up' }); } else { S.items[m[1]] = (S.items[m[1]] || 0) + 1; chips.push({ t: `획득: ${it.n}`, c: 'item' }); } continue; }
-    if ((m = tok.match(/^ally:(\w+)$/))) { if (!S.allies.includes(m[1]) && ALLIES[m[1]] && !(S.rel && S.rel[m[1]] && S.rel[m[1]].dead)) { S.allies.push(m[1]); relOf(m[1]).s = Math.max(relOf(m[1]).s, 1); applyFx(ALLIES[m[1]].pa, { quiet: 1, noBonus: 1 }); chips.push({ t: `동료 합류: ${ALLIES[m[1]].n}`, c: 'ally' }); } continue; }
+    if ((m = tok.match(/^ally:(\w+)$/))) { if (!S.allies.includes(m[1]) && ALLIES[m[1]] && !(S.rel && S.rel[m[1]] && S.rel[m[1]].dead)) { S.allies.push(m[1]); relOf(m[1]).s = Math.max(relOf(m[1]).s, 1); applyFx(ALLIES[m[1]].pa, { quiet: 1, noBonus: 1 }); chips.push({ t: `동료 합류: ${ALLIES[m[1]].n}`, c: 'ally' }); jr(`${ALLIES[m[1]].n}, 동료가 되었다.`, 'ally'); } continue; }
     if ((m = tok.match(/^mas:(\w+)\+(\d+)$/))) {
       const p = S.pw.find(p => p.id === m[1]);
       if (p) { p.mas = Math.min(5, (p.mas || 1) + +m[2]); chips.push({ t: `${POWERS[p.id].n} 숙련 +${m[2]}`, c: 'up' }); }
@@ -206,6 +211,7 @@ function applyFx(str, o = {}) {
     if (tok === 'npcfree') { const x = S.cn && npcOf(S.cn); if (x && x.cult) { x.cult = 0; x.freed = 1; chips.push({ t: `${x.n}: 혜성교에서 벗어났다`, c: 'good' }); } continue; }
     if (tok === 'gather') { chips.push(...gather()); continue; }
     if (tok === 'aw') { if (!S.aw) { S.aw = true; chips.push({ t: '각성! 궁극기 해방', c: 'power' }); } continue; }
+    if ((m = tok.match(/^shard:([bai])$/))) { S.shards = S.shards || { b: 0, a: 0, i: 0 }; S.shards[m[1]] = (S.shards[m[1]] || 0) + 1; chips.push({ t: { b: '혜성 조각을 부쉈다', a: '혜성 조각을 흡수했다', i: '혜성 조각을 관리국에 넘겼다' }[m[1]], c: m[1] === 'b' ? 'good' : m[1] === 'a' ? 'power' : 'item' }); jr({ b: '혜성 조각을 부쉈다.', a: '혜성 조각을 몸에 받아들였다.', i: '혜성 조각을 관리국에 넘겼다.' }[m[1]], 'shard'); continue; }
     if ((m = tok.match(/^flag:(\w+)$/))) { S.flags[m[1]] = 1; continue; }
     if ((m = tok.match(/^path:(\w+)$/))) { S.path = m[1]; continue; }
     if ((m = tok.match(/^en\+(\d+)$/))) { S.flags.starten = 1; continue; }
@@ -313,6 +319,8 @@ function fmt(s) {
       case 'npcnat': return x ? COUNTRIES[x.nat].n : '';
       case 'npccity': return x ? COUNTRIES[x.nat].city : '';
       case 'age': return S.age;
+      case 'boss': return REALMS[S.realm] ? FOES[REALMS[S.realm].boss].n : '지배자';
+      case 'shardn': return ['첫 번째', '두 번째', '세 번째', '마지막'][clamp(S.act - 1, 0, 3)];
     }
     return null;
   };

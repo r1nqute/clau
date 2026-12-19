@@ -3,6 +3,7 @@
 
 function boot(data) {
   loadMeta();
+  document.body.classList.toggle('nomo', !META.set.motion);
   if (data && data.S) { S = data.S; registerRun(); UI.scr = data.scr || 'game'; }
   render();
 }

@@ -2,7 +2,7 @@
 'use strict';
 
 const BUI = (() => {
-  let B = null, busy = false, lines = [];
+  let B = null, busy = false, lines = [], affNow = 1;
   const KN = { ev: '사건', mob: '졸개', elite: '강적', boss: '지배자', herald: '전령', cosmic: '우주적 존재' };
   const SKIP_T = { stun: '기절해', freeze: '얼어붙어', fear: '공포에 질려', tstop: '멈춘 시간 속에 갇혀' };
   const MISS_T = { clone: '분신', invuln: '무적' };
@@ -14,7 +14,7 @@ const BUI = (() => {
     return `<div class="bt k-${F.k}">
       <div class="bt-foe" id="btFoe">
         <div class="scene bt-scene" id="btScene">${foeScene(sc.foe, bgk)}</div>
-        <div class="bt-ftop"><span class="bt-kind">${KN[F.k]}</span><b>${F.n}</b><small>${F.t}</small></div>
+        <div class="bt-ftop"><span class="bt-kind">${KN[F.k]}</span><b>${F.n}</b><small>${F.t} · <span class="el-t" style="--ec:${Art.ec(F.e)}">${EL_N[F.e]}</span></small></div>
         <div class="bt-intent" id="btIntent"></div>
         <div class="bt-fbot"><div class="tags" id="eSt"></div><div id="eHp"></div></div>
         <div class="bt-mech" id="btMech"></div>
@@ -33,13 +33,13 @@ const BUI = (() => {
 
   async function start() {
     const sc = S.scr;
-    B = Battle.newBattle(S, sc.foe, sc.tier);
+    B = Battle.newBattle(S, sc.foe, sc.tier, { hpMul: sc.hpMul, atkMul: sc.atkMul });
     lines = []; UI.tab = 0;
     busy = true;
     drawAll(); lock();
     const F = FOES[sc.foe];
     await banner(F.k === 'cosmic' ? '최후의 결투' : 'VS', F.n, F.d || F.t);
-    if (sc.intro) log(fmt(sc.intro), 'sys');
+    if (sc.intro) { log(fmt(sc.intro), 'sys'); if (sc.ctx === 'final' || sc.kind === 'boss') mech(fmt(sc.intro)); }
     if (F.k === 'cosmic') log(`${COSMIC[sc.foe].d}`, 'm');
     await turnStart();
     busy = false;
@@ -67,6 +67,14 @@ const BUI = (() => {
     if (!B.over) { await sleep(260); await play(Battle.enemyTurn(B)); }
     if (!B.over) await play(Battle.endRound(B));
     if (!B.over) await turnStart();
+    busy = false;
+    if (B.over) return finish();
+    drawAll();
+  }
+  async function doOpWin() {
+    if (busy || !B || B.over || !S.op) return;
+    busy = true; lock();
+    await play(Battle.opWin(B));
     busy = false;
     if (B.over) return finish();
     drawAll();
@@ -105,13 +113,16 @@ const BUI = (() => {
         if (e.who === 'p') {
           if (e.ult) { drawBars(); await cutin(e.n, '궁극기', heroPic(S.hero)); log(`궁극기 · ${e.n}!`, 'p big'); }
           else if (e.item) { log(`${jo(e.n, '을를')} 사용했다`, 'p'); await sleep(200); }
-          else { log(`▶ ${e.n}`, 'p'); await sleep(170); }
-        } else { log(`${F.n} · ${e.n}`, e.kind === 'c' ? 'e big' : 'e'); pulse('#btScene'); await sleep(260); }
+          else { log(`▶ ${e.n}${e.aff > 1 ? ' · 약점을 찔렀다' : e.aff < 1 ? ' · 잘 듣지 않는다' : ''}`, 'p'); burst(e.e, e.aff > 1); await sleep(170); }
+          affNow = e.aff || 1;
+        } else { log(`${F.n} · ${e.n}`, e.kind === 'c' ? 'e big' : 'e'); fxClass('#btScene', 'lunge'); await sleep(260); }
         return;
       case 'dmg': {
         const big = e.who === 'p' && e.v >= B.p.maxhp * .2;
-        float(e.who, (e.echo ? '메아리 ' : e.crit ? '치명 ' : '') + e.v + (e.hits > 1 ? ` ×${e.hits}` : ''), 'dmg' + (e.crit ? ' crit' : '') + (big ? ' huge' : ''));
-        if (e.who === 'e') { shake('#btScene'); Snd.play(e.crit ? 'crit' : 'hit'); }
+        const tag = e.grav ? '중력 ' : e.echo ? '메아리 ' : e.crit ? '치명 ' : e.who === 'e' && affNow > 1 ? '약점! ' : '';
+        float(e.who, tag + e.v + (e.hits > 1 ? ` ×${e.hits}` : ''), 'dmg' + (e.crit ? ' crit' : '') + (big ? ' huge' : '') + (e.who === 'e' && affNow > 1 && !e.grav ? ' weakpt' : '') + (e.who === 'e' && affNow < 1 ? ' resist' : ''));
+        if (!e.grav && !e.echo) affNow = 1;
+        if (e.who === 'e') { shake('#btScene'); fxClass('#btScene', e.crit ? 'hit crit' : 'hit'); Snd.play(e.crit ? 'crit' : 'hit'); }
         else { shake('#btMe'); flash(); Snd.play(e.crit || big ? 'crit' : 'hit'); vib(big ? [60, 30, 60] : 25); }
         drawBars(); await sleep(e.crit ? 460 : 360); return;
       }
@@ -123,7 +134,7 @@ const BUI = (() => {
       case 'status': float(e.who, Battle.ST_NAME[e.k], 'st st-' + e.k); log(`${jo(name(e.who), '이가')} ${Battle.ST_NAME[e.k]} 상태가 되었다`, 'sys'); drawBars(); await sleep(220); return;
       case 'resist': float(e.who, '저항', 'miss'); await sleep(200); return;
       case 'heal': float(e.who, `+${e.v}`, 'heal'); if (e.k === 'rewind') log('시간이 거꾸로 흐른다. 상처가 없던 일이 되었다', 'p'); Snd.play('heal'); drawBars(); await sleep(280); return;
-      case 'buff': float(e.who, Battle.ST_NAME[e.k] || '강화', 'buff'); Snd.play('buff'); drawBars(); await sleep(220); return;
+      case 'buff': if (e.quiet) { drawBars(); await sleep(90); return; } float(e.who, Battle.ST_NAME[e.k] || '강화', 'buff'); Snd.play('buff'); drawBars(); await sleep(220); return;
       case 'cleanse': float(e.who, '정화', 'heal'); drawBars(); await sleep(200); return;
       case 'sac': float(e.who, `-${e.v}`, 'sac'); drawBars(); await sleep(200); return;
       case 'en': float('p', `에너지 +${e.v}`, 'en'); drawBars(); await sleep(160); return;
@@ -141,6 +152,7 @@ const BUI = (() => {
       case 'revive': float('e', '부활', 'heal'); log(`${jo(F.n, '이가')} 되살아났다! 그의 죽음은 다른 곳에 숨겨져 있다`, 'm'); drawBars(); await sleep(700); return;
       case 'awaken': drawBars(); Snd.play('aw'); await cutin('각성', '한계가 부서졌다', heroPic(S.hero), 'aw'); log('[각성] 모든 능력치 상승, 궁극기 해방!', 'p big'); drawAll(); return;
       case 'grit': float('p', '근성', 'heal'); log(e.born0 ? '"아직이야…!" 능력 없는 몸의 근성으로 버텼다' : '쓰러지기 직전, 이를 악물고 버텼다!', 'p big'); drawBars(); await sleep(600); return;
+      case 'trait': float(e.who, e.n, 'trait'); if (e.text) log(`${e.n} · ${e.text}`, e.big ? 'p big' : 'sys'); drawBars(); await sleep(e.big ? 600 : 300); return;
       case 'phoenix': float('p', '불사조', 'heal'); log('불사조의 깃털이 타오른다! 다시 일어섰다', 'p big'); Snd.play('heal'); drawBars(); await sleep(600); return;
       default: return;
     }
@@ -163,7 +175,7 @@ const BUI = (() => {
     if (!B) return;
     const e = B.e, p = B.p, M = B.mech;
     const eHp = $('#eHp'); if (!eHp) return;
-    eHp.innerHTML = bar('hp foe', e.hp, e.maxhp);
+    setBar(eHp, 'hp foe', e.hp, e.maxhp);
     let mt = '';
     if (e.k === 'cosmic') mt += `<span class="tag mech">형태 ${e.phase}/3</span>`;
     if (M.type === 'doom') mt += `<span class="tag mech">깨어나기까지 ${M.doom}</span>`;
@@ -172,7 +184,12 @@ const BUI = (() => {
     if (M.type === 'phase') mt += `<span class="tag mech">${M.phaseEl === 'fire' ? '불의 시간' : '얼음의 시간'}</span>`;
     if (M.charging) mt += '<span class="tag mech">포식 준비</span>';
     $('#eSt').innerHTML = mt + stTags(e);
-    $('#pBars').innerHTML = `<div class="pb-top"><b>${esc(S.name)}</b><span class="tags">${stTags(p)}</span></div>${bar('hp', p.hp, p.maxhp)}<div class="pb-two">${bar('en', p.en, 100, `에너지 ${Math.round(p.en)}`)}${bar('lim' + (p.lim >= 100 ? ' full' : ''), p.lim, 100, p.lim >= 100 ? (S.aw || hasUlt() ? '리미트 해방!' : '리미트 최대') : `리미트 ${Math.round(p.lim)}`)}</div>`;
+    const pb = $('#pBars');
+    if (!pb.querySelector('.pb-top')) pb.innerHTML = `<div class="pb-top"><b>${esc(S.name)}</b><span class="tags" id="pSt"></span></div><div id="pHp"></div><div class="pb-two"><div id="pEn"></div><div id="pLim"></div></div>`;
+    $('#pSt').innerHTML = stTags(p);
+    setBar($('#pHp'), 'hp', p.hp, p.maxhp);
+    setBar($('#pEn'), 'en', p.en, 100, `에너지 ${Math.round(p.en)}`);
+    setBar($('#pLim'), 'lim' + (p.lim >= 100 ? ' full' : ''), p.lim, 100, p.lim >= 100 ? (S.aw || hasUlt() ? '리미트 해방!' : '리미트 최대') : `리미트 ${Math.round(p.lim)}`);
     const it = $('#btIntent');
     if (B.over) it.innerHTML = '';
     else { const I = Battle.intentInfo(B); it.innerHTML = I.text ? `<div class="intent i-${I.kind}${I.lv >= 4 ? ' danger' : ''}"><b>다음 행동</b>${I.text}</div>` : ''; }
@@ -188,10 +205,11 @@ const BUI = (() => {
       tabs = `<div class="ptabs">${S.pw.map((x, i) => `<button class="ptab ${i === UI.tab ? 'on' : ''}" data-a="ptab" data-i="${i}" style="--rc:${RARITY[POWERS[x.id].r].c}">${POWERS[x.id].n}</button>`).join('')}</div>`;
       shown = list.filter(sk => sk.basic || sk.pw === cur || sk.id === 'h:u');
     }
-    const btn = sk => {
+    const btn = (sk, n) => {
       const i = list.indexOf(sk), ok = canUse(sk);
       const cost = sk.ult ? (p.lim >= 100 ? '궁극기' : `리미트 ${Math.round(p.lim)}/100`) : sk.basic ? '에너지 +15' : `에너지 ${sk.c}`;
-      return `<button class="sk ${sk.ult ? 'ult' : ''} ${sk.basic ? 'basic' : ''} ${sk.ult && ok ? 'ready' : ''}" data-a="sk" data-i="${i}" ${ok ? '' : 'disabled'} style="--ec:${Art.ec(sk.e || 'phys')}"><b>${sk.n}</b><small>${cost}${sk.m > 0 ? ` · 위력 ${powWord(sk.m)}` : ''}</small>${sk.fx ? `<i>${fxText(sk.fx)}</i>` : ''}</button>`;
+      const af = sk.m > 0 ? Battle.affinity(sk, B.e) : 1;
+      return `<button class="sk ${sk.ult ? 'ult' : ''} ${sk.basic ? 'basic' : ''} ${sk.ult && ok ? 'ready' : ''}" data-a="sk" data-i="${i}" ${ok ? '' : 'disabled'} style="--ec:${Art.ec(sk.e || 'phys')}">${af > 1 ? '<span class="af up">유리</span>' : af < 1 ? '<span class="af dn">불리</span>' : ''}${kb(n)}<b>${sk.n}</b><small>${cost}${sk.m > 0 ? ` · 위력 ${powWord(sk.m)}` : ''}</small>${sk.fx ? `<i>${fxText(sk.fx)}</i>` : ''}</button>`;
     };
     const nIt = Object.keys(S.items).filter(k => ITEMS[k] && ITEMS[k].b && S.items[k] > 0).reduce((a, k) => a + S.items[k], 0);
     const nAl = battleParty().filter(a => !B.assistUsed[a]).length;
@@ -199,11 +217,12 @@ const BUI = (() => {
     el.className = 'bt-acts' + (busy ? ' locked' : '');
     el.innerHTML = `${tabs}<div class="sks">${shown.map(btn).join('')}</div>`;
     const row = $('#btRow');
-    row.className = 'acts-row' + (busy ? ' locked' : '');
-    row.innerHTML = `<button class="btn sm" data-a="def">방어</button>
-        <button class="btn sm" data-a="items" ${nIt ? '' : 'disabled'}>물건 ${nIt}</button>
-        <button class="btn sm" data-a="allies" ${nAl && !B.assistTurn ? '' : 'disabled'}>동료 ${nAl}</button>
-        <button class="btn sm" data-a="flee" ${canFlee ? '' : 'disabled'}>도망</button>`;
+    row.className = 'acts-row' + (S.op ? ' op' : '') + (busy ? ' locked' : '');
+    const k = c => `<kbd class="kb">${c}</kbd>`;
+    row.innerHTML = `<button class="btn sm" data-a="def">방어${k('D')}</button>
+        <button class="btn sm" data-a="items" ${nIt ? '' : 'disabled'}>물건 ${nIt}${k('I')}</button>
+        <button class="btn sm" data-a="allies" ${nAl && !B.assistTurn ? '' : 'disabled'}>동료 ${nAl}${k('A')}</button>
+        <button class="btn sm" data-a="flee" ${canFlee ? '' : 'disabled'}>도망${k('F')}</button>${S.op ? `<button class="btn sm op-win" data-a="opwin">OP 승리${k('W')}</button>` : ''}`;
   }
   function canUse(sk) {
     const p = B.p;
@@ -215,7 +234,7 @@ const BUI = (() => {
 
   function log(t, cls = '') {
     lines.push({ t, cls });
-    if (lines.length > 3) lines.shift();
+    if (lines.length > 8) lines.shift();
     const el = $('#btLog'); if (!el) return;
     el.innerHTML = lines.map((l, i) => `<div class="ln ${l.cls} ${i === lines.length - 1 ? 'new' : ''}">${l.t}</div>`).join('');
   }
@@ -230,6 +249,23 @@ const BUI = (() => {
   function shake(sel) { const el = $(sel); if (!el || RM()) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
   function pulse(sel) { const el = $(sel); if (!el || RM()) return; el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
   function flash() { const f = $('#hurt'); if (!f) return; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+  // 잠깐 붙였다 떼는 연출용 클래스
+  function fxClass(sel, cls) {
+    const el = $(sel); if (!el || RM()) return;
+    const cs = cls.split(' ');
+    el.classList.remove('hit', 'crit', 'lunge'); void el.offsetWidth; el.classList.add(...cs);
+    clearTimeout(el._fxT); el._fxT = setTimeout(() => el.classList.remove(...cs), 420);
+  }
+  // 기술의 원소 색으로 번지는 빛
+  function burst(el, weak) {
+    const L = $('#eFl'); if (!L || RM()) return;
+    const b = document.createElement('span');
+    b.className = 'burst' + (weak ? ' weak' : '');
+    b.style.setProperty('--ec', Art.ec(el || 'phys'));
+    b.style.left = (38 + Math.random() * 24) + '%'; b.style.top = (34 + Math.random() * 18) + '%';
+    L.appendChild(b);
+    setTimeout(() => b.remove(), 600);
+  }
   function mech(text) { const m = $('#btMech'); if (!m) return; m.textContent = text; m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); }
 
   async function cutin(title, sub, picHtml, cls = '') {
@@ -274,6 +310,7 @@ const BUI = (() => {
     else if (a === 'allies') { if (!busy) openSheet('allies'); }
     else if (a === 'assist') { closeSheet(); if (battleParty().includes(d.id)) doAssist(d.id); }
     else if (a === 'ptab') { UI.tab = +d.i; drawActs(); }
+    else if (a === 'opwin') doOpWin();
   }
 
   return { html, start, input, busy: () => busy, itemsHtml, alliesHtml, get B() { return B; } };

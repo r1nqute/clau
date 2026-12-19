@@ -5,9 +5,12 @@ const IMGS = new Set(typeof IMG_KEYS !== 'undefined' ? IMG_KEYS : ['h_m1', 'h_m2
 const $ = s => document.querySelector(s);
 const UI = { scr: 'title', create: { hero: 'm1', nat: 'kr', name: '', auto: '' }, tab: 0, sheet: null, sheetTab: 'st', resetArm: 0 };
 const sleep = ms => new Promise(r => setTimeout(r, ms * (META.set.fast ? .5 : 1) * (window.__spd ?? 1)));
-const RM = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const RM = () => META.set.motion === 0 || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 const hseed = s => Art.hash(String(s)) % 100000;
+// PC에서 보이는 단축키 표시
+const kb = n => n != null && n < 9 ? `<kbd class="kb">${n + 1}</kbd>` : '';
+const kbE = () => '<kbd class="kb kb-e">Enter</kbd>';
 
 /* ── 그림 ── */
 // 세로 초상(인물) 그림은 얼굴이 잘리지 않게 위쪽을 기준으로 맞춘다
@@ -74,9 +77,21 @@ function foeScene(id, bgKey) {
 const NODE_ICON = { battle: ['sword', '#c8ccd4'], elite: ['helmet', '#e5322d'], event: ['scroll', '#e2c98a'], meet: ['mask', '#7fd4ff'], shop: ['ring', '#e2b84a'], rest: ['gourd', '#8bd17c'], treasure: ['ark', '#e2b84a'], boss: ['crown', '#e5322d'] };
 
 /* ── 작은 부품 ── */
+// 이미 그려진 막대는 폭만 바꿔서 부드럽게 줄어들게 한다. 줄어든 몫은 잠시 남았다가 따라온다
+function setBar(el, cls, v, max, label) {
+  if (!el) return;
+  const p = max ? clamp(v / max * 100, 0, 100) : 0;
+  let b = el.firstElementChild;
+  if (!b || !b.classList.contains('bar') || b.dataset.c !== cls) { el.innerHTML = bar(cls, v, max, label); el.firstElementChild.dataset.c = cls; return; }
+  const i = b.querySelector('i'), g = b.querySelector('.gh'), sp = b.querySelector('span');
+  const old = parseFloat(i.style.width) || 0;
+  i.style.width = p.toFixed(1) + '%';
+  if (g) { g.style.width = (p < old ? Math.max(old, parseFloat(g.style.width) || 0) : p).toFixed(1) + '%'; if (p < old) { clearTimeout(g._t); g._t = setTimeout(() => { g.style.width = p.toFixed(1) + '%'; }, 380); } }
+  sp.textContent = label ?? `${Math.max(0, Math.round(v))}/${Math.round(max)}`;
+}
 function bar(cls, v, max, label) {
   const p = max ? clamp(v / max * 100, 0, 100) : 0;
-  return `<div class="bar ${cls}"><i style="width:${p.toFixed(1)}%"></i><span>${label ?? `${Math.max(0, Math.round(v))}/${Math.round(max)}`}</span></div>`;
+  return `<div class="bar ${cls}"><b class="gh" style="width:${p.toFixed(1)}%"></b><i style="width:${p.toFixed(1)}%"></i><span>${label ?? `${Math.max(0, Math.round(v))}/${Math.round(max)}`}</span></div>`;
 }
 function chipsHtml(chips) {
   if (!chips || !chips.length) return '';
@@ -143,8 +158,40 @@ function powerCard(id, o = {}) {
       <li><b>${P.s2.n}</b><small>${skLine(P.s2)}</small></li>
       <li class="u"><b>궁극기 · ${P.u.n}</b><small>${skLine(P.u, 'u')}${S && !S.aw ? ' · 각성 후 해방' : ''}</small></li>
     </ul>
+    ${traitHtml(P, own)}
     <div class="pc-src">얻는 길 ${P.src.map(s => ROUTES[s]).join(', ')} · ${WORLDS[P.w]}${own && own.how ? ` · 내 경로: ${ROUTES[own.how] || own.how}` : ''}</div>
   </div>`;
+}
+// 능력의 특색: 원소 특성, 얻은 길의 특성, 상성
+function traitHtml(P, own) {
+  const ET = EL_TRAIT[P.e], how = own && own.how, RT = how && ROUTE_TRAIT[how];
+  const good = (AFF[P.e] || []).map(e => EL_N[e]);
+  return `<div class="pc-trs">
+    <div class="pc-tr"><span class="tr-k" style="--ec:${Art.ec(P.e)}">${EL_N[P.e]} · ${ET.n}</span>${ET.d}</div>
+    ${RT ? `<div class="pc-tr"><span class="tr-k rt">${ROUTES[how]} · ${RT.n}</span>${RT.d}</div>` : `<div class="pc-tr dim"><span class="tr-k rt">얻는 길</span>어떤 길로 얻느냐에 따라 특성이 하나 더 붙는다</div>`}
+    ${good.length ? `<div class="pc-tr aff"><span class="tr-k">상성</span>${good.join('·')}에 잘 듣는다</div>` : ''}
+  </div>`;
+}
+function combosHtml() {
+  const on = activeCombos(S.pw);
+  if (S.pw.length < 2 && !on.length) return '';
+  return `<div class="combos panel"><div class="k">원소 공명</div>${on.length ? on.map(c => `<div class="cb"><b>${c.n}</b><small>${c.d}</small></div>`).join('') : '<p class="hint">아직 공명하는 원소가 없다. 어울리는 원소의 능력을 함께 가지면 힘이 서로 울린다.</p>'}</div>`;
+}
+
+function shardsHtml() {
+  const sh = shardsOf(), n = sh.b + sh.a + sh.i;
+  if (!n) return '';
+  const g = (k, v) => v ? `<span class="sd sd-${k}">${'<i></i>'.repeat(v)}${SHARD_N[k]}</span>` : '';
+  return `<div class="shards" aria-label="혜성 조각">${g('b', sh.b)}${g('a', sh.a)}${g('i', sh.i)}</div>`;
+}
+
+/* 한 생의 기록 */
+function journalHtml(lim) {
+  let J = S.jr || [];
+  if (!J.length) return '<p class="empty">아직 기록이 없다.</p>';
+  if (lim) { const key = J.filter(j => ['birth', 'ch', 'boss', 'shard', 'main', 'end'].includes(j.k)); J = key.length > lim ? [key[0]].concat(key.slice(-(lim - 1))) : key; }
+  let last = -1;
+  return `<ol class="jr">${J.map(j => { const age = j.a !== last ? `<span class="jr-a">${j.a}살</span>` : '<span class="jr-a"></span>'; last = j.a; return `<li class="jr-${j.k}">${age}<p>${esc(j.t)}</p></li>`; }).join('')}</ol>`;
 }
 
 /* ── 상단 표시줄 ── */
@@ -154,7 +201,7 @@ function hud() {
   h.hidden = false;
   const where = S.scr.k === 'hub' || (S.hub && S.scr.back === 'hub') ? '막간' : S.act ? `제${S.act}장 · ${REALMS[S.realm].n}` : S.age < 13 ? '유년기' : '청소년기';
   h.innerHTML = `<button class="hud-av" data-a="sheet" aria-label="상태 보기">${heroPic(S.hero)}${S.aw ? '<i class="aw-dot"></i>' : ''}</button>
-    <div class="hud-mid"><div class="hud-l1"><b>${esc(S.name)}</b><span>${S.age}살 · ${where}</span></div>${bar('hp', S.cur, S.st.hp)}</div>
+    <div class="hud-mid"><div class="hud-l1"><b>${esc(S.name)}${S.op ? '<i class="op-b">OP</i>' : ''}</b><span>${S.age}살 · ${where}</span></div>${bar('hp', S.cur, S.st.hp)}</div>
     <div class="hud-r"><span class="hud-g">${S.gold}<small>G</small></span><button class="hud-menu" data-a="sheet" aria-label="메뉴">메뉴</button></div>`;
 }
 
@@ -183,10 +230,41 @@ function render() {
       case 'ending': html = endingHtml(); break;
     }
   }
-  v.className = 'view v-' + (UI.scr === 'game' ? S.scr.k : UI.scr);
+  // 화면이 바뀔 때만 등장 연출을 붙인다 (같은 화면을 다시 그릴 때는 그대로)
+  const key = UI.scr === 'game' ? [S.scr.k, S.scr.id, S.scr.ci, S.scr.act, S.map && S.map.row, S.scr.foe, S.scr.left].join('|') : UI.scr;
+  const fresh = key !== UI.lastKey; UI.lastKey = key;
+  v.className = 'view v-' + (UI.scr === 'game' ? S.scr.k : UI.scr) + (fresh && !RM() ? ' scr-in' : '');
   v.innerHTML = html;
-  v.scrollTop = 0;
+  if (fresh) v.scrollTop = 0;
+  UI.rolled = 0;
+  side();
   if (UI.scr === 'game' && S.scr.k === 'battle') BUI.start();
+}
+
+/* ── PC: 옆 상태판 ── */
+const WIDE = window.matchMedia ? matchMedia('(min-width: 1200px)') : { matches: false };
+function side() {
+  const el = $('#side'); if (!el) return;
+  const show = WIDE.matches && UI.scr === 'game' && S && S.phase !== 'birth' && !['battle', 'birth', 'ending'].includes(S.scr.k);
+  el.hidden = !show;
+  el.innerHTML = show ? sideHtml() : '';
+}
+if (WIDE.addEventListener) WIDE.addEventListener('change', () => side());
+function sideHtml() {
+  const party = battleParty();
+  const fam = FAMILIES.find(f => f.id === S.fam);
+  const J = (S.jr || []).slice(-4).reverse();
+  return `<div class="sd-me"><button class="sd-pic" data-a="sheet" aria-label="상태 보기">${heroPic(S.hero)}</button><div><b>${esc(S.name)}</b><small>${S.age}살 · ${COUNTRIES[S.nat].n}${fam ? ` · ${fam.n}` : ''}</small>
+      <div class="badges">${S.aw ? '<span class="aw">각성</span>' : '<span class="dim">미각성</span>'}${S.born0 ? '<span>무능력 출생</span>' : ''}</div></div></div>
+    ${bar('hp', S.cur, S.st.hp)}
+    ${statGrid()}
+    <div class="sd-k">능력 <small>${S.pw.length}/${maxPw()}</small></div>
+    <div class="sd-pw">${S.pw.length ? S.pw.map(p => { const P = POWERS[p.id]; return `<button class="sd-p" data-a="sidepw" style="--rc:${RARITY[P.r].c};--ec:${Art.ec(P.e)}"><b>${P.n}</b><small>${EL_N[P.e]} · ${'★'.repeat(p.mas || 1)}</small></button>`; }).join('') : '<p class="hint">능력 없음 · 인간의 기술로 싸운다</p>'}</div>
+    ${activeCombos(S.pw).length ? `<div class="sd-cb">${activeCombos(S.pw).map(c => `<span>${c.n}</span>`).join('')}</div>` : ''}
+    ${party.length ? `<div class="sd-k">동료 <small>${S.allies.length}</small></div><div class="sd-al">${party.map(a => `<i title="${esc(ALLIES[a].n)}">${pic(ALLIES[a].img, () => World.face(ALLIES[a].p, a))}</i>`).join('')}</div>` : ''}
+    ${shardsHtml() ? `<div class="sd-k">혜성 조각</div>${shardsHtml()}` : ''}
+    ${J.length ? `<div class="sd-k">최근 이야기</div><ul class="sd-jr">${J.map(j => `<li><span>${j.a}살</span>${esc(j.t)}</li>`).join('')}</ul>` : ''}
+    <div class="sd-keys">단축키 · 숫자 선택 · Enter 계속 · Esc 메뉴</div>`;
 }
 
 function titleHtml() {
@@ -213,14 +291,19 @@ function createHtml() {
   const c = UI.create;
   const C = COUNTRIES[c.nat];
   return `<div class="create">
-    <h2 class="sec-t"><span>1</span>주인공</h2>
+    <div class="cr-l">
+    <h2 class="sec-t s1"><span>1</span>주인공</h2>
     <div class="heroes">${HEROES.map(h => `<button class="hero ${c.hero === h.id ? 'on' : ''}" data-a="hero" data-id="${h.id}" aria-pressed="${c.hero === h.id}"><div class="hpic">${heroPic(h.id)}</div><span>${h.t}</span></button>`).join('')}</div>
-    <h2 class="sec-t"><span>2</span>태어날 나라</h2>
+    <h2 class="sec-t s3"><span>3</span>이름</h2>
+    <div class="namebox"><input id="nm" maxlength="10" value="${esc(c.name)}" placeholder="이름" autocomplete="off" aria-label="이름"><button class="btn" data-a="rname">무작위</button></div>
+    <div class="op-tog panel ${c.op ? 'on' : ''}"><div><b>OP 모드</b><small>능력·능력치·진행을 마음대로 고르는 자유 모드. 무적, 일격, 장 건너뛰기, 모든 선택지까지.</small></div><button class="btn sm tog ${c.op ? 'on' : ''}" data-a="optog" aria-pressed="${!!c.op}">${c.op ? '켜짐' : '꺼짐'}</button></div>
+    <div class="create-go"><button class="btn" data-a="totitle">뒤로</button><button class="btn primary big" data-a="born">태어나기${kbE()}</button></div>
+    </div>
+    <div class="cr-r">
+    <h2 class="sec-t s2"><span>2</span>태어날 나라</h2>
     <div class="nats">${Object.entries(COUNTRIES).map(([k, n]) => `<button class="nat ${c.nat === k ? 'on' : ''}" data-a="nat" data-id="${k}" aria-pressed="${c.nat === k}"><b>${n.n}</b><small>${n.city} · ${REALMS[n.home].u}</small></button>`).join('')}</div>
     <div class="nat-d panel"><div class="scene banner nat-pic">${pic(C.img, () => World.scene({ bg: C.bg, seed: hseed('nat' + c.nat) }))}</div><b>${C.n} · ${C.city}</b><p>${C.d}</p><small>첫 번째 모험: ${REALMS[C.home].n} (${REALMS[C.home].u})</small></div>
-    <h2 class="sec-t"><span>3</span>이름</h2>
-    <div class="namebox"><input id="nm" maxlength="10" value="${esc(c.name)}" placeholder="이름" autocomplete="off" aria-label="이름"><button class="btn" data-a="rname">무작위</button></div>
-    <div class="create-go"><button class="btn" data-a="totitle">뒤로</button><button class="btn primary big" data-a="born">태어나기</button></div>
+    </div>
   </div>`;
 }
 function randomName() {
@@ -235,15 +318,21 @@ function birthHtml() {
   const head = n === 0 ? '무능력' : n === 1 ? '능력자' : `다중 능력자 · ${n}개`;
   const odds = n === 0 ? '흔치 않은 운명' : n === 1 ? '흔한 축복' : n === 2 ? '드문 재능' : n === 3 ? '아주 드문 재능' : '전설적인 탄생';
   return `<div class="birth">
+    <div class="col-l">
     <div class="scene">${pic('b_comet', () => World.scene({ bg: 'comet', seed: hseed(S.name) }))}</div>
     <p class="b-lead">${C.city}, ${C.n}. 붉은 혜성이 하늘을 가르던 밤, ${jo(esc(S.name), '이가')} 태어났다.</p>
     <div class="panel fam"><div class="k">가문</div><b>${fam.n}</b><p>${fam.d}</p></div>
-    <div class="b-roll ${n === 0 ? 'zero' : n > 1 ? 'multi' : ''}"><div class="k">선천 능력 판정</div><div class="b-head">${head}</div><small>${odds}</small></div>
+    <div class="b-roll ${n === 0 ? 'zero' : n > 1 ? 'multi' : ''}${UI.rolled ? ' rolled' : ''}"><div class="k">선천 능력 판정</div><div class="b-head">${head}</div><small>${odds}</small></div>
+    </div>
+    <div class="col-r${UI.rolled ? ' rolled' : ''}">
     ${n === 0 ? `<div class="panel zero-card"><b>측정기가 조용하다.</b><p>측정기는 끝내 아무것도 잡지 못했다. 하지만 이야기는 여기서 끝나지 않는다. 능력은 열매로, 유물로, 계약으로, 수련으로도 얻을 수 있다. 끝까지 맨몸으로 간다면 그것도 전설이다.</p><ul class="perk"><li>모든 능력치 +2, 최대 체력 +20</li><li>성장 보너스: 능력치가 더 크게 오른다</li><li>근성: 전투마다 두 번까지 체력 1로 버틴다</li></ul></div>` : b.pw.map(id => powerCard(id, { open: 1 })).join('')}
     <div class="b-stats">${statGrid()}</div>
     <div class="b-btns">
-      <button class="btn primary big" data-a="live">이 운명으로 산다</button>
-      <button class="btn" data-a="reroll" ${S.rr <= 0 ? 'disabled' : ''}>다시 태어나기 (${S.rr}번 남음)</button>
+      <button class="btn primary big" data-a="live">이 운명으로 산다${kbE()}</button>
+      <button class="btn" data-a="reroll">다시 태어나기<kbd class="kb">R</kbd></button>
+      ${S.op ? '<button class="btn op-pick" data-a="oppw">OP · 능력 직접 고르기</button>' : ''}
+      <small class="rr-n">${S.rrN ? `${S.rrN + 1}번째 탄생 · ` : ''}다시 태어나기는 몇 번이든 할 수 있다</small>
+    </div>
     </div>
   </div>`;
 }
@@ -255,16 +344,19 @@ function evHtml() {
   const sc = S.scr, E = EV[sc.id];
   return `<div class="ev">
     <div class="scene">${evScene(E, sc.id)}${whoOverlay(whoId(E))}</div>
+    <div class="col-r">
     <div class="ev-body">
       <h2 class="ev-t">${E.t}</h2>
       <p class="ev-x">${fmt(E.x)}</p>
     </div>
-    <div class="choices">${sc.vis.map(i => choiceBtn(E.o[i], i)).join('')}</div>
+    <div class="choices">${sc.vis.map((i, n) => choiceBtn(E.o[i], i, n)).join('')}</div>
+    </div>
   </div>`;
 }
-function choiceBtn(o, i) {
+function choiceBtn(o, i, n) {
   const info = Flow.choiceInfo(o);
-  return `<button class="choice" data-a="choose" data-i="${i}"><span>${fmt(o.l)}</span>${info ? `<em class="${info.tag === '전투' ? 'fight' : ''}">${info.tag}${info.sub ? ` · ${info.sub}` : ''}</em>` : ''}</button>`;
+  const opx = S.op && o.q && !cond(o.q); // 원래는 숨은 선택지
+  return `<button class="choice${opx ? ' opx' : ''}" data-a="choose" data-i="${i}">${kb(n)}<span>${opx ? '<i class="op-b">OP</i>' : ''}${fmt(o.l)}</span>${o.d ? `<small class="cd">${fmt(o.d)}</small>` : ''}${info ? `<em class="${info.tag === '전투' ? 'fight' : ''}">${info.tag}${info.sub ? ` · ${info.sub}` : ''}</em>` : ''}</button>`;
 }
 
 function resHtml() {
@@ -276,13 +368,15 @@ function resHtml() {
   else scene = realmScene(S.realm);
   return `<div class="res">
     <div class="scene short">${scene}</div>
+    <div class="col-r">
     <div class="ev-body">
       <h2 class="ev-t">${title}</h2>
       ${sc.check ? `<div class="check ${sc.ok ? 'ok' : 'ng'}">${STAT_N[sc.check]} 판정 ${sc.ok ? '성공' : '실패'}</div>` : ''}
       ${sc.text ? `<p class="ev-x">${sc.text}</p>` : ''}
       ${chipsHtml(sc.chips)}
     </div>
-    <div class="choices"><button class="btn primary big" data-a="resdone">계속</button></div>
+    <div class="choices"><button class="btn primary big" data-a="resdone">계속${kbE()}</button></div>
+    </div>
   </div>`;
 }
 
@@ -290,28 +384,33 @@ function chapterHtml() {
   const act = S.scr.act, R = REALMS[S.realm], E = COSMIC[S.entity];
   return `<div class="chap">
     <div class="scene tall">${realmScene(S.realm)}</div>
+    <div class="col-r">
     <div class="chap-k">제${act}장 · ${S.age}살</div>
     <h1>${R.n}</h1>
     <div class="chap-u">${R.u}</div>
     <p>${R.d}</p>
+    ${S.lead ? `<div class="why"><b>${act === 1 ? '계기' : '단서'}</b><p>${S.lead}</p></div>` : ''}
+    ${act === 1 ? `<div class="omen lore"><b>혜성 조각</b> ${SHARD_LORE}</div>` : ''}
     ${act >= 2 ? `<div class="omen"><b>징조</b> ${E.omen}</div>` : ''}
-    ${act === 4 ? `<div class="omen last"><b>마지막 세계</b> 혜성교의 성전이 이 세계 가장 깊은 곳에 숨어 있다. ${jo(esc(S.fr ? S.fr.n : '소꿉친구'), '이가')} 그곳에 있다.</div>` : ''}
-    <div class="chap-boss">이 세계의 지배자 · <b>${FOES[R.boss].n}</b></div>
-    <button class="btn primary big" data-a="enter">들어간다</button>
+    ${act === 4 ? `<div class="omen last"><b>마지막 세계</b> 혜성교의 성전이 이 세계 가장 깊은 곳에 숨어 있다. ${S.flags.frsaved ? `${jo(esc(S.fr ? S.fr.n : '소꿉친구'), '이가')} 당신 곁에서 주먹을 쥐었다.` : `${jo(esc(S.fr ? S.fr.n : '소꿉친구'), '이가')} 그곳에 있다.`}</div>` : ''}
+    <div class="chap-goal"><span>목표</span><p>이 세계의 지배자 <b>${FOES[R.boss].n}</b>, 그리고 그 몸에 박힌 ${['첫 번째', '두 번째', '세 번째', '마지막'][clamp(act - 1, 0, 3)]} 혜성 조각</p></div>
+    ${shardsHtml()}
+    <button class="btn primary big" data-a="enter">들어간다${kbE()}</button>
+    </div>
   </div>`;
 }
 
 function mapHtml() {
   const M = S.map, R = REALMS[S.realm];
   return `<div class="map">
-    <div class="map-head"><div class="scene banner">${realmScene(S.realm)}</div><div class="map-title"><small>제${S.act}장 · ${R.u}</small><b>${R.n}</b></div></div>
+    <div class="map-head"><div class="scene banner">${realmScene(S.realm)}<div class="map-title"><small>제${S.act}장 · ${R.u}</small><b>${R.n}</b></div></div><div class="map-goal"><span>목표</span>${FOES[R.boss].n}, 그리고 그 몸에 박힌 혜성 조각</div>${S.lead ? `<p class="map-lead">${S.lead}</p>` : ''}</div>
     <ol class="rows">${M.rows.map((row, r) => {
     const state = r < M.row ? 'done' : r === M.row ? 'now' : 'later';
     return `<li class="mrow ${state}"><span class="mr-n">${r === M.rows.length - 1 ? '끝' : r + 1}</span><div class="mr-nodes">${row.map((nd, i) => {
       const chosen = r < M.row && M.path[r] === i;
       const [ik, ic] = NODE_ICON[nd.t];
       const foe = nd.foe ? FOES[nd.foe] : null;
-      if (state === 'now') return `<button class="node n-${nd.t}" data-a="node" data-i="${i}"><div class="ni">${itemSvg(ik, ic)}</div><b>${NODE_N[nd.t]}</b><small>${foe && nd.t !== 'battle' ? foe.n : NODE_D[nd.t]}</small></button>`;
+      if (state === 'now') return `<button class="node n-${nd.t}" data-a="node" data-i="${i}">${kb(i)}<div class="ni">${itemSvg(ik, ic)}</div><b>${NODE_N[nd.t]}</b><small>${foe && nd.t !== 'battle' ? foe.n : NODE_D[nd.t]}</small></button>`;
       return `<span class="pill n-${nd.t} ${chosen ? 'chosen' : ''}">${NODE_N[nd.t]}</span>`;
     }).join('')}</div></li>`;
   }).join('')}</ol>
@@ -324,7 +423,7 @@ function rewardHtml() {
     <div class="rw-head"><div class="k">${sc.kind === 'boss' ? '지배자 격파' : sc.kind === 'elite' ? '강적 격파' : '승리'}</div><h2>${jo(F.n, '을를')} 쓰러뜨렸다</h2></div>
     ${chipsHtml(sc.auto)}
     <p class="rw-q">보상을 하나 고른다</p>
-    <div class="rw-cards">${sc.opts.map((o, i) => `<button class="rw-card t-${o.tag}" data-a="reward" data-i="${i}"><em>${o.tag}</em><b>${o.l}</b><small>${o.d}</small></button>`).join('')}</div>
+    <div class="rw-cards">${sc.opts.map((o, i) => `<button class="rw-card t-${o.tag}" data-a="reward" data-i="${i}">${kb(i)}<em>${o.tag}</em><b>${o.l}</b><small>${o.d}</small></button>`).join('')}</div>
   </div>`;
 }
 
@@ -332,20 +431,24 @@ function shopHtml() {
   const sc = S.scr;
   return `<div class="shop">
     <div class="scene short">${bgScene('market', 'shop' + S.age, { item: ['gem', '#e2b84a'] })}</div>
+    <div class="col-r">
     <div class="ev-body"><h2 class="ev-t">떠돌이 상인</h2><p class="ev-x">세계와 세계 사이를 떠도는 상인이 보따리를 풀었다. "능력자 손님, 오늘은 뭘 드릴까?"</p></div>
     <div class="shop-gold">가진 금화 <b>${S.gold}G</b></div>
     <ul class="shop-list">${sc.stock.map((s, i) => { const it = ITEMS[s.id]; return `<li class="${s.sold ? 'sold' : ''}"><div><b>${it.n}</b><small>${it.d}</small></div><button class="btn sm" data-a="buy" data-i="${i}" ${s.sold || S.gold < s.price ? 'disabled' : ''}>${s.sold ? '판매 완료' : s.price + 'G'}</button></li>`; }).join('')}
       <li><div><b>치료</b><small>체력을 전부 회복한다</small></div><button class="btn sm" data-a="shopheal" ${sc.healed || S.gold < sc.heal || S.cur >= S.st.hp ? 'disabled' : ''}>${sc.healed ? '완료' : sc.heal + 'G'}</button></li>
     </ul>
-    <div class="choices"><button class="btn primary big" data-a="leave">떠난다</button></div>
+    <div class="choices"><button class="btn primary big" data-a="leave">떠난다${kbE()}</button></div>
+    </div>
   </div>`;
 }
 
 function restHtml() {
   return `<div class="rest">
     <div class="scene short">${World.scene({ bg: REALMS[S.realm].bg, fx: 'fire', seed: hseed('rest' + S.age), tint: '#3a1a08' })}</div>
+    <div class="col-r">
     <div class="ev-body"><h2 class="ev-t">모닥불</h2><p class="ev-x">세계의 틈에서 안전한 곳을 찾았다. 불꽃이 탁탁 튄다. 무엇을 할까.</p></div>
-    <div class="choices">${Flow.restOpts().map((o, i) => `<button class="choice" data-a="rest" data-i="${i}"><span>${o.l}</span><em>${o.d}</em></button>`).join('')}</div>
+    <div class="choices">${Flow.restOpts().map((o, i) => `<button class="choice" data-a="rest" data-i="${i}">${kb(i)}<span>${o.l}</span><em>${o.d}</em></button>`).join('')}</div>
+    </div>
   </div>`;
 }
 
@@ -361,25 +464,27 @@ function hubHtml() {
   const lead = HUB_LEAD[Math.min(S.hubN || 1, 3)];
   return `<div class="hub">
     <div class="scene short">${bgScene(S.hubN >= 3 ? 'rooftop' : 'street', 'hub' + S.age)}</div>
+    <div class="col-r">
     <div class="ev-body"><h2 class="ev-t">막간 · ${S.age}살</h2><p class="ev-x">${fmt(lead)}</p>
       <div class="hub-left" aria-label="남은 시간">남은 시간 <b>${'●'.repeat(sc.left)}${'○'.repeat(Math.max(0, sc.n - sc.left))}</b></div></div>
     <div class="hub-list">${sc.opts.map((o, i) => hubCard(o, i)).join('')}</div>
+    </div>
   </div>`;
 }
 function hubCard(o, i) {
   const E = EV[o.ev];
-  if (!o.who) return `<button class="hub-c solo" data-a="hub" data-i="${i}"><div class="hc-pic">${itemSvg('gourd', '#8bd17c')}</div><div class="hc-b"><em>혼자</em><b>혼자만의 시간</b><small>수련하거나 푹 쉰다</small></div></button>`;
+  if (!o.who) return `<button class="hub-c solo" data-a="hub" data-i="${i}">${kb(i)}<div class="hc-pic">${itemSvg('gourd', '#8bd17c')}</div><div class="hc-b"><em>혼자</em><b>혼자만의 시간</b><small>수련하거나 푹 쉰다</small></div></button>`;
   const id = o.who, r = S.rel[id], known = r && r.s;
   const x = npcOf(id);
   const tag = known ? bondWord(r.b) : '새 만남';
   const sub = x ? `${NPC_TR[x.tr].n} ${x.job} · ${POWERS[x.pw].n}` : (id === 'friend' ? '소꿉친구' : CAST[id].t);
-  return `<button class="hub-c ${known ? '' : 'new'}" data-a="hub" data-i="${i}"><div class="hc-pic">${pic(whoImg(id), () => World.face(whoSpec(id), id))}</div><div class="hc-b"><em>${tag}</em><b>${esc(whoName(id))}</b><small>${sub}</small><span class="hc-t">${E.t}</span></div></button>`;
+  return `<button class="hub-c ${known ? '' : 'new'}" data-a="hub" data-i="${i}">${kb(i)}<div class="hc-pic">${pic(whoImg(id), () => World.face(whoSpec(id), id))}</div><div class="hc-b"><em>${tag}</em><b>${esc(whoName(id))}</b><small>${sub}</small><span class="hc-t">${E.t}</span></div></button>`;
 }
 
 function realmHtml() {
   return `<div class="realms">
-    <div class="ev-body"><h2 class="ev-t">다음 세계</h2><p class="ev-x">하늘의 균열 너머로 세 개의 세계가 보인다. 혜성의 힘은 그중 어딘가에서 강해지고 있다.</p></div>
-    ${S.scr.opts.map(id => { const R = REALMS[id]; return `<button class="realm-card" data-a="realm" data-id="${id}"><div class="scene">${realmScene(id)}</div><div class="rc-b"><small>${R.u}</small><b>${R.n}</b><p>${R.d}</p><em>지배자 · ${FOES[R.boss].n}</em></div></button>`; }).join('')}
+    <div class="ev-body"><h2 class="ev-t">다음 조각을 찾아서</h2><p class="ev-x">${S.scr.opts.length > 3 ? '균열 너머로 남은 세계가 모두 보인다.' : '균열 너머로 세 개의 세계가 보인다.'} 어느 곳에나 혜성 조각을 삼킨 지배자가 있다. 남은 조각이 줄어들수록 혜성은 이 땅에 내려오기 어려워진다.</p>${shardsHtml()}</div>
+    ${S.scr.opts.map(id => { const R = REALMS[id], L = (S.scr.leads || {})[id]; return `<button class="realm-card" data-a="realm" data-id="${id}">${kb(S.scr.opts.indexOf(id))}<div class="scene">${realmScene(id)}</div><div class="rc-b"><small>${R.u}</small><b>${R.n}</b><p>${R.d}</p>${L ? `<div class="lead${L.who ? ' lead-cast' : ''}">${L.who ? `<i class="lead-pic">${pic(whoImg(L.who), () => World.face(whoSpec(L.who), L.who))}</i>` : ''}<span>${L.t}</span></div>` : ''}<em>지배자 · ${FOES[R.boss].n}</em></div></button>`; }).join('')}
   </div>`;
 }
 
@@ -387,11 +492,13 @@ function deadHtml() {
   const sc = S.scr, F = FOES[sc.foe];
   return `<div class="dead">
     <div class="scene short">${foeScene(sc.foe)}</div>
+    <div class="col-r">
     <div class="ev-body"><h2 class="ev-t">쓰러졌다</h2><p class="ev-x">${jo(F.n, '의')} 일격에 의식이 멀어진다. 귓가에 누군가의 목소리가 들린다. "아직이야. 아직 끝나지 않았어."</p>
     <p class="ev-x small">다시 일어날 기회 <b>${S.retries}</b>번. 일어서면 체력을 모두 회복하고 같은 싸움을 다시 한다.</p></div>
     <div class="choices">
       ${S.retries > 0 ? `<button class="btn primary big" data-a="retry">다시 일어선다</button>` : ''}
       <button class="btn" data-a="giveup">${S.retries > 0 ? '받아들인다' : '이야기를 끝낸다'}</button>
+    </div>
     </div>
   </div>`;
 }
@@ -401,10 +508,19 @@ function endingHtml() {
   let d = fmt(EN.d);
   if (e === 'ruler') d += S.kar >= 15 ? ' 다행히 당신은 다정한 왕이었다. 별들은 조금 더 따뜻해졌다.' : S.kar <= -10 ? ' 당신은 자비를 잊었다. 별들은 숨을 죽인다.' : ' 당신이 어떤 왕이 될지는, 아직 아무도 모른다.';
   if (e === 'hero' && S.kar >= 20) d += ' 무엇보다 사람들은 당신이 한 번도 약한 사람을 외면하지 않았다는 것을 기억한다.';
+  const sh = shardsOf();
+  if (e !== 'fallen') {
+    if (sh.b >= 3 && e !== 'ruler') d += ' 당신이 부순 혜성 조각들은 밤하늘에 흩어져 새 별자리가 되었다. 사람들은 그것을 당신의 이름으로 부른다.';
+    if (sh.a >= 2 && (e === 'ruler' || e === 'god')) d += ' 당신 안에서 혜성 조각들이 고동친다. 처음부터 이렇게 될 운명이었는지도 모른다.';
+    if (sh.i >= 3) d += ' 관리국은 모은 조각으로 세계 곳곳에 균열 감시망을 세웠다. 그것이 지킴이 될지 감시가 될지는 아직 아무도 모른다.';
+  }
   const fam = FAMILIES.find(f => f.id === S.fam);
   return `<div class="end e-${e}">
+    <div class="col-l">
     <div class="end-pic">${heroPic(S.hero)}<div class="end-k">결말</div></div>
-    <h1>${EN.n}</h1><h3>${EN.t}</h3>
+    <h1>${EN.n}</h1><h3>${EN.t}</h3>${S.opUsed ? '<span class="op-b big">OP 모드로 본 결말</span>' : ''}
+    </div>
+    <div class="col-r">
     <p>${d}</p>
     <div class="end-sum">
       <div><span>나이</span><b>${S.age}살</b></div><div><span>능력</span><b>${S.pw.length}개</b></div>
@@ -412,9 +528,11 @@ function endingHtml() {
       <div><span>선행</span><b>${S.kar}</b></div><div><span>명성</span><b>${S.fame}</b></div>
     </div>
     ${e !== 'fallen' ? epilogueHtml() : ''}
+    ${S.jr && S.jr.length > 2 ? `<details class="jr-end"><summary>이 생의 이야기</summary>${journalHtml(16)}</details>` : ''}
     <div class="end-who">${esc(S.name)} · ${COUNTRIES[S.nat].n} · ${fam ? fam.n : ''}${S.born0 ? ' · 무능력으로 태어남' : ''}${S.aw ? ' · 각성자' : ''}</div>
     <div class="chips">${S.pw.map(p => `<span class="chip c-power" style="--rc:${RARITY[POWERS[p.id].r].c}">${POWERS[p.id].n}</span>`).join('') || '<span class="chip">능력 없음</span>'}</div>
     <div class="choices"><button class="btn primary big" data-a="newlife">새로운 생</button><button class="btn" data-a="totitle">타이틀로</button></div>
+    </div>
   </div>`;
 }
 
@@ -462,12 +580,14 @@ function drawSheet() {
   if (UI.sheet === 'settings') { title = '설정'; body = settingsHtml(); }
   if (UI.sheet === 'items') { title = '물건'; body = BUI.itemsHtml(); }
   if (UI.sheet === 'allies') { title = '동료 지원'; body = BUI.alliesHtml(); }
+  if (UI.sheet === 'op') { if (!S || !S.op) return closeSheet(); title = 'OP 모드'; body = opHtml(); }
   s.hidden = false;
-  s.innerHTML = `<div class="sh-bg" data-a="close"></div><div class="sh-panel" role="dialog" aria-label="${title}"><div class="sh-head"><b>${title}</b><button class="btn sm" data-a="close">닫기</button></div><div class="sh-body">${body}</div></div>`;
+  s.innerHTML = `<div class="sh-bg" data-a="close"></div><div class="sh-panel${UI.sheet === 'op' ? ' sh-op' : ''}" role="dialog" aria-label="${title}"><div class="sh-head"><b>${title}</b><button class="btn sm" data-a="close">닫기</button></div><div class="sh-body">${body}</div></div>`;
+  if (UI.sheet === 'op') opFilter();
 }
 function statusHtml() {
   const relIds = Object.keys(S.rel || {}).filter(id => S.rel[id].s && (CAST[id] || npcOf(id)));
-  const tabs = [['st', '능력치'], ['pw', `능력 ${S.pw.length}`], ['it', '소지품'], ['al', `동료 ${S.allies.length}`], ['rel', '인연']];
+  const tabs = [['st', '능력치'], ['pw', `능력 ${S.pw.length}`], ['it', '소지품'], ['al', `동료 ${S.allies.length}`], ['rel', '인연'], ['jr', '이야기']];
   const fam = FAMILIES.find(f => f.id === S.fam);
   let body = '';
   if (UI.sheetTab === 'st') body = `<div class="me-head"><div class="me-pic">${heroPic(S.hero)}</div><div><b>${esc(S.name)}</b><small>${S.age}살 · ${COUNTRIES[S.nat].n} · ${fam ? fam.n : ''}</small>
@@ -475,7 +595,7 @@ function statusHtml() {
       ${bar('hp', S.cur, S.st.hp)}${statGrid()}
       <div class="kv"><span>금화</span><b>${S.gold}G</b><span>선행</span><b>${S.kar}</b><span>명성</span><b>${S.fame}</b><span>다시 일어설 기회</span><b>${S.retries}</b></div>
       <div class="ent"><b>하늘 너머의 것</b><p>${S.flags.knowent || S.act >= 2 ? `${COSMIC[S.entity].n} · ${COSMIC[S.entity].t}. ${COSMIC[S.entity].d}` : '아직 이름을 모른다. 혜성이 올 때마다 꿈이 무거워진다.'}</p></div>`;
-  if (UI.sheetTab === 'pw') body = S.pw.length ? S.pw.map(p => powerCard(p.id, { open: 1 })).join('') : `<div class="panel zero-card"><b>능력 없음</b><p>인간의 기술: 급소 찌르기, 간파. ${S.aw ? '각성으로 한계 돌파를 쓸 수 있다.' : '각성하면 한계 돌파를 쓸 수 있다.'}</p></div>`;
+  if (UI.sheetTab === 'pw') body = S.pw.length ? combosHtml() + S.pw.map(p => powerCard(p.id, { open: 1 })).join('') : `<div class="panel zero-card"><b>능력 없음</b><p>인간의 기술: 급소 찌르기, 간파. ${S.aw ? '각성으로 한계 돌파를 쓸 수 있다.' : '각성하면 한계 돌파를 쓸 수 있다.'}</p></div>`;
   if (UI.sheetTab === 'it') { const ks = Object.keys(S.items).filter(k => S.items[k] > 0); body = ks.length ? `<ul class="list">${ks.map(k => `<li><b>${ITEMS[k].n} × ${S.items[k]}</b><small>${ITEMS[k].d}</small></li>`).join('')}</ul>` : '<p class="empty">가진 물건이 없다.</p>'; }
   const party = battleParty();
   if (UI.sheetTab === 'al') body = S.allies.length ? `${S.allies.length > party.length ? `<p class="hint">전투에서 지원하는 동료는 가까운 순서로 ${PARTY_MAX}명까지다.</p>` : ''}<ul class="list al">${S.allies.map(a => { const A = ALLIES[a]; return `<li class="${party.includes(a) ? '' : 'dim'}"><div class="al-pic">${pic(A.img, () => World.face(A.p, a))}</div><div><b>${A.n}${party.includes(a) ? '' : ' · 대기'}</b><small>${A.d}</small><em>지원 · ${A.as[0]} (${[/ad:/.test(A.as[1]) ? `위력 ${powWord(+A.as[1].match(/ad:([\d.]+)/)[1])}` : '', fxText(A.as[1].replace(/ad:([\d.]+)/, ''))].filter(Boolean).join(' · ')})</em></div></li>`; }).join('')}</ul>` : '<p class="empty">아직 동료가 없다. 세계를 여행하다 보면 만난다.</p>';
@@ -489,8 +609,106 @@ function statusHtml() {
       return `<li class="${r.dead ? 'dead' : ''}"><div class="al-pic">${pic(whoImg(id), () => World.face(whoSpec(id), id))}</div><div><b>${esc(whoName(id))}</b><small>${sub}</small><em>${tags.join(' · ')} ${hearts}</em></div></li>`;
     }).join('')}</ul>` : '<p class="empty">아직 인연이 없다. 사람을 만나 보자.</p>';
   }
+  if (UI.sheetTab === 'jr') body = `${shardsHtml()}${journalHtml()}`;
   return `<div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${UI.sheetTab === k ? 'on' : ''}" data-a="stab" data-id="${k}">${n}</button>`).join('')}</div>${body}
-    <div class="sh-foot"><button class="btn" data-a="codex">도감</button><button class="btn" data-a="settings">설정</button><button class="btn" data-a="quit">타이틀로</button></div>`;
+    <div class="sh-foot n4"><button class="btn" data-a="codex">도감</button><button class="btn" data-a="settings">설정</button><button class="btn ${S.op ? 'op-btn' : UI.opArm ? 'warn' : ''}" data-a="opopen">${S.op ? 'OP 패널' : UI.opArm ? '한 번 더' : 'OP 모드'}</button><button class="btn" data-a="quit">타이틀로</button></div>
+    ${!S.op && UI.opArm ? '<p class="hint op-arm">한 번 더 누르면 OP 모드가 켜진다. 능력·능력치·진행을 마음대로 바꿀 수 있고, 이 생은 OP 모드 기록으로 남는다.</p>' : ''}`;
+}
+
+/* ── OP 모드 패널 ── */
+function opHtml() {
+  const tab = UI.opTab || 'pw';
+  const tabs = [['pw', `능력 ${S.pw.length}`], ['st', '능력치'], ['it', '물건'], ['al', `동료 ${S.allies.length}`], ['go', '진행'], ['rule', '규칙']];
+  const body = { pw: opPwHtml, st: opStHtml, it: opItHtml, al: opAlHtml, go: opGoHtml, rule: opRuleHtml }[tab]();
+  const inBattle = S.scr.k === 'battle';
+  return `<div class="tabs op-tabs">${tabs.map(([k, n]) => `<button class="tab ${tab === k ? 'on' : ''}" data-a="optab" data-id="${k}">${n}</button>`).join('')}</div>
+    ${inBattle && ['pw', 'st', 'al'].includes(tab) ? '<p class="hint op-warn">전투 중에 바꾼 능력·능력치·동료는 다음 전투부터 적용된다. 규칙은 바로 적용된다.</p>' : ''}
+    ${body}
+    <div class="sh-foot n2"><button class="btn" data-a="opoff">OP 모드 끄기</button><button class="btn primary" data-a="close">닫기</button></div>`;
+}
+function opPwHtml() {
+  const el = UI.opEl || '', rr = +(UI.opR || 0);
+  const own = new Set(S.pw.map(p => p.id)), full = S.pw.length >= maxPw();
+  const sel = UI.opPw && POWERS[UI.opPw] ? UI.opPw : null;
+  const list = Object.values(POWERS).filter(P => (!el || P.e === el) && (!rr || P.r === rr));
+  const by = {}; for (const P of list) (by[P.w] = by[P.w] || []).push(P);
+  const mine = S.pw.length ? S.pw.map(p => { const P = POWERS[p.id]; return `<button class="cx on${sel === p.id ? ' sel' : ''}" data-a="opsel" data-id="${p.id}" style="--rc:${RARITY[P.r].c}">${P.n} <small>${'★'.repeat(p.mas || 1)}</small></button>`; }).join('') : '<p class="hint">아직 가진 능력이 없다. 아래에서 골라 보자.</p>';
+  let prev = '';
+  if (sel) {
+    const o = S.pw.find(p => p.id === sel);
+    const btns = o ? `<button class="btn" data-a="opdel" data-id="${sel}">이 능력 버리기</button>${(o.mas || 1) < 5 ? `<button class="btn" data-a="opmas" data-id="${sel}">숙련 올리기</button>` : '<button class="btn" disabled>숙련 최대</button>'}`
+      : `<button class="btn primary" data-a="opadd" data-id="${sel}" ${full ? 'disabled' : ''}>${full ? '능력 칸이 가득 찼다' : '이 능력 얻기'}</button>`;
+    prev = `<div class="op-prev">${powerCard(sel, { open: 1 })}<div class="op-acts">${btns}<button class="btn" data-a="opsel" data-id="">닫기</button></div></div>`;
+  }
+  return `<div class="sd-k">가진 능력 <small>${S.pw.length}/${maxPw()}</small></div><div class="cx-grid op-mine">${mine}</div>
+    ${prev}
+    <div class="op-filter">
+      <input id="opq" type="search" placeholder="능력 이름으로 찾기" value="${esc(UI.opQ || '')}" autocomplete="off" aria-label="능력 이름으로 찾기">
+      <select id="opel" aria-label="원소"><option value="">모든 원소</option>${Object.entries(EL_N).map(([k, n]) => `<option value="${k}"${el === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      <select id="opr" aria-label="등급"><option value="">모든 등급</option>${RARITY.map((R, i) => R ? `<option value="${i}"${rr === i ? ' selected' : ''}>${R.n}</option>` : '').join('')}</select>
+    </div>
+    <div class="op-list">${Object.entries(by).map(([w, ps]) => `<h4 class="cx-h">${WORLDS[w]}</h4><div class="cx-grid">${ps.sort((a, b) => b.r - a.r || a.n.localeCompare(b.n)).map(P => `<button class="cx opw${own.has(P.id) ? ' on' : ''}${sel === P.id ? ' sel' : ''}" data-a="opsel" data-id="${P.id}" data-n="${esc(P.n)}" style="--rc:${RARITY[P.r].c}">${P.n}</button>`).join('')}</div>`).join('') || '<p class="empty">조건에 맞는 능력이 없다.</p>'}<p class="empty op-none" hidden>이름이 맞는 능력이 없다.</p></div>`;
+}
+function opStHtml() {
+  const row = (k, n, v, steps) => `<li><div><b>${n}</b><small>${v}</small></div><div class="op-step">${steps.map(x => `<button class="btn sm" data-a="opst" data-id="${k}" data-v="${x}">${x > 0 ? '+' : '−'}${Math.abs(x)}</button>`).join('')}</div></li>`;
+  return `<ul class="list op-st">
+    ${row('hp', STAT_N.hp, `지금 ${S.cur} / 최대 ${S.st.hp}`, [-50, 50, 500])}
+    ${STAT_K.map(k => row(k, STAT_N[k], Math.round(S.st[k]), [-10, 10, 100])).join('')}
+    ${row('gold', '금화', `${S.gold}G`, [-100, 1000, 10000])}
+    ${row('kar', '선행', S.kar, [-10, 10])}
+    ${row('fame', '명성', S.fame, [-10, 10])}
+    ${row('retries', '다시 일어설 기회', S.retries, [-1, 1, 5])}
+  </ul>
+  <div class="op-row"><button class="btn" data-a="opheal">체력 가득 회복</button>${S.aw ? '<button class="btn" disabled>이미 각성했다</button>' : '<button class="btn" data-a="opaw">지금 각성하기</button>'}</div>
+  <p class="hint">선행과 명성은 사람들의 반응과 결말에 영향을 준다.</p>`;
+}
+function opItHtml() {
+  return `<ul class="list">${Object.entries(ITEMS).map(([k, I]) => `<li><div><b>${I.n}${S.items[k] ? ` <span class="op-n">× ${S.items[k]}</span>` : ''}</b><small>${I.d}</small></div><div class="op-step"><button class="btn sm" data-a="opit" data-id="${k}" data-v="-1" ${S.items[k] ? '' : 'disabled'}>−1</button><button class="btn sm" data-a="opit" data-id="${k}" data-v="1">+1</button></div></li>`).join('')}</ul>`;
+}
+function opAlHtml() {
+  return `<p class="hint">전투에서 지원하는 동료는 가까운 순서로 ${PARTY_MAX}명까지다.</p><ul class="list al">${Object.entries(ALLIES).map(([id, A]) => { const inP = S.allies.includes(id); return `<li class="${inP ? 'op-in' : ''}"><div class="al-pic">${pic(A.img, () => World.face(A.p, id))}</div><div><b>${A.n}</b><small>${A.d}</small></div><button class="btn sm ${inP ? 'tog on' : ''}" data-a="opal" data-id="${id}">${inP ? '보내기' : '합류'}</button></li>`; }).join('')}</ul>`;
+}
+function opGoHtml() {
+  const J = Flow.opJumps(), ks = Object.keys(J);
+  const where = S.act ? `제${S.act}장 · ${REALMS[S.realm].n}` : `${S.age}살 · ${S.age < 13 ? '유년기' : '청소년기'}`;
+  return `<div class="op-go"><div class="kv"><span>지금</span><b>${where}</b></div>
+    ${ks.map(k => `<button class="btn big${k === 'final' ? ' primary' : ''}" data-a="opjump" data-id="${k}">${J[k]}</button>`).join('')}
+    ${ks.length ? '<p class="hint">건너뛴 사건과 싸움은 일어나지 않은 것으로 친다. 혜성 조각도 그만큼 덜 모인다.</p>' : `<p class="empty">${S.scr.k === 'battle' ? '전투 중에는 건너뛸 수 없다. 전투 화면의 OP 승리 버튼을 쓰자.' : '지금 화면에서는 건너뛸 수 없다.'}</p>`}</div>
+    <p class="hint">규칙 탭에서 '모든 세계'를 켜면 다음 세계를 고를 때 남은 세계가 전부 나온다. '모든 선택지'를 켜면 결말을 가르는 선택도 마음대로 고를 수 있다.</p>`;
+}
+function opRuleHtml() {
+  const t = (k, n, d) => `<li><div><b>${n}</b><small>${d}</small></div><button class="btn sm tog ${S.opf[k] ? 'on' : ''}" data-a="opflag" data-id="${k}" aria-pressed="${!!S.opf[k]}">${S.opf[k] ? '켜짐' : '꺼짐'}</button></li>`;
+  return `<ul class="list set">${t('god', '무적', '전투에서 피해도 나쁜 상태도 받지 않는다')}${t('ohko', '일격', '공격 한 번에 적을 쓰러뜨린다')}${t('en', '무한 에너지', '에너지와 리미트가 늘 가득하다')}${t('pass', '판정 성공', '사건의 판정과 운이 늘 성공한다')}${t('all', '모든 선택지', '조건이 맞지 않아 숨어 있던 선택지도 고를 수 있다')}${t('realm', '모든 세계', '다음 세계를 고를 때 남은 세계가 전부 나온다')}</ul>
+    <p class="hint">전투 화면의 'OP 승리' 버튼으로 언제든 바로 이길 수 있다.</p>`;
+}
+// 이름 찾기: 목록을 다시 그리지 않고 숨기기만 한다(입력 중 초점 유지)
+function opFilter() {
+  const root = $('#sheet .op-list'); if (!root) return;
+  const q = (UI.opQ || '').trim().toLowerCase();
+  let any = 0;
+  for (const g of root.querySelectorAll('.cx-grid')) {
+    let n = 0;
+    for (const b of g.querySelectorAll('.opw')) { const ok = !q || b.dataset.n.toLowerCase().includes(q); b.hidden = !ok; if (ok) n++; }
+    g.hidden = !n; if (g.previousElementSibling) g.previousElementSibling.hidden = !n;
+    any += n;
+  }
+  const none = root.querySelector('.op-none'); if (none) none.hidden = !!any || !q;
+}
+// OP로 바꾼 뒤 화면 맞추기: 탄생 화면은 능력 목록을 다시 쓰고, 전투 중에는 전투를 다시 시작하지 않는다
+function opSync() {
+  if (S.scr.k === 'birth') { S.scr.b.pw = S.pw.map(p => p.id); S.born0 = !S.pw.length; }
+  S.cur = clamp(S.cur, 1, S.st.hp);
+  save();
+  if (S.scr.k === 'battle') hud(); else render();
+  drawSheet();
+}
+function opStat(k, v) {
+  if (k === 'hp') { S.st.hp = Math.max(50, S.st.hp + v); if (v > 0) S.cur += v; }
+  else if (STAT_K.includes(k)) S.st[k] = Math.max(1, S.st[k] + v);
+  else if (k === 'gold') S.gold = Math.max(0, S.gold + v);
+  else if (k === 'kar') S.kar += v;
+  else if (k === 'fame') S.fame = Math.max(0, S.fame + v);
+  else if (k === 'retries') S.retries = clamp(S.retries + v, 0, 99);
 }
 function codexHtml() {
   const tab = UI.codexTab || 'pw';
@@ -517,7 +735,9 @@ function codexHtml() {
 }
 function settingsHtml() {
   const t = (k, n, d) => `<li><div><b>${n}</b><small>${d}</small></div><button class="btn sm tog ${META.set[k] ? 'on' : ''}" data-a="set" data-id="${k}" aria-pressed="${!!META.set[k]}">${META.set[k] ? '켜짐' : '꺼짐'}</button></li>`;
-  return `<ul class="list set">${t('snd', '효과음', '전투와 선택의 짧은 소리')}${t('vib', '진동', '맞았을 때 휴대폰 진동')}${t('fast', '빠른 연출', '전투 연출 속도 두 배')}</ul>
+  const D = META.set.diff ?? 1;
+  const diff = `<li class="diff"><div><b>난이도</b><small>${['적이 약하다. 이야기를 편하게 즐기고 싶을 때', '처음 하는 사람에게 알맞다', '적이 훨씬 강하다. 판단 하나하나가 생사를 가른다'][D]}</small></div><div class="seg" role="group" aria-label="난이도">${['쉬움', '보통', '어려움'].map((n, i) => `<button class="btn sm ${D === i ? 'on' : ''}" data-a="diff" data-id="${i}" aria-pressed="${D === i}">${n}</button>`).join('')}</div></li>`;
+  return `<ul class="list set">${diff}${t('snd', '효과음', '전투와 선택의 짧은 소리')}${t('vib', '진동', '맞았을 때 휴대폰 진동')}${t('fast', '빠른 연출', '전투 연출 속도 두 배')}${t('motion', '화면 움직임', '장면 전환·그림 움직임 효과')}</ul>
     <div class="danger"><b>기록 초기화</b><small>도감, 결말, 저장된 생을 모두 지운다.</small><button class="btn sm ${UI.resetArm ? 'warn' : ''}" data-a="reset">${UI.resetArm ? '한 번 더 누르면 지운다' : '초기화'}</button></div>`;
 }
 
@@ -535,7 +755,9 @@ function act(a, d) {
     case 'stab': UI.sheetTab = d.id; drawSheet(); return;
     case 'cxtab': UI.codexTab = d.id; UI.cxPw = null; drawSheet(); return;
     case 'cxpw': UI.cxPw = d.id; drawSheet(); $('#sheet .sh-body').scrollTop = 0; return;
-    case 'set': META.set[d.id] = META.set[d.id] ? 0 : 1; save(); drawSheet(); if (d.id === 'snd' && META.set.snd) Snd.play('ui'); return;
+    case 'set': META.set[d.id] = META.set[d.id] ? 0 : 1; save(); drawSheet(); if (d.id === 'snd' && META.set.snd) Snd.play('ui'); if (d.id === 'motion') document.body.classList.toggle('nomo', !META.set.motion); return;
+    case 'sidepw': openSheet('status'); UI.sheetTab = 'pw'; drawSheet(); Snd.play('ui'); return;
+    case 'diff': META.set.diff = clamp(+d.id, 0, 2); save(); drawSheet(); Snd.play('ui'); return;
     case 'reset':
       if (!UI.resetArm) { UI.resetArm = 1; drawSheet(); return; }
       try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(META_KEY); } catch (e) { }
@@ -547,12 +769,35 @@ function act(a, d) {
     case 'born': {
       keepName();
       const nm = (UI.create.name || '').trim() || randomName();
-      newRun({ name: nm.slice(0, 10), hero: UI.create.hero, g: heroOf(UI.create.hero).g, nat: UI.create.nat });
+      newRun({ name: nm.slice(0, 10), hero: UI.create.hero, g: heroOf(UI.create.hero).g, nat: UI.create.nat, op: UI.create.op });
       const b = rollBirth(); applyBirth(b);
       S.scr = { k: 'birth', b }; UI.scr = 'game';
       Snd.play(b.pw.length ? 'power' : 'ui'); save(); render(); return;
     }
-    case 'reroll': if (S.rr <= 0) return; S.rr--; { const b = rollBirth(); applyBirth(b); S.scr = { k: 'birth', b }; Snd.play(b.pw.length ? 'power' : 'ui'); } save(); render(); return;
+    case 'optog': keepName(); UI.create.op = !UI.create.op; Snd.play('ui'); render(); return;
+    case 'opopen':
+      if (!S) return;
+      if (!S.op) {
+        if (!UI.opArm) { UI.opArm = 1; drawSheet(); return; }
+        S.op = 1; S.opUsed = 1; S.opf = Object.assign({}, OP_FLAGS, S.opf || {}); UI.opArm = 0; save();
+        if (S.scr.k === 'battle') hud(); else render();
+      }
+      UI.opTab = UI.opTab || 'pw'; openSheet('op'); Snd.play('ui'); return;
+    case 'oppw': if (!S || !S.op) return; UI.opTab = 'pw'; openSheet('op'); Snd.play('ui'); return;
+    case 'opoff': S.op = 0; save(); closeSheet(); if (S.scr.k === 'battle') hud(); else render(); return;
+    case 'optab': UI.opTab = d.id; drawSheet(); { const b = $('#sheet .sh-body'); if (b) b.scrollTop = 0; } return;
+    case 'opsel': UI.opPw = d.id || null; drawSheet(); { const b = $('#sheet .sh-body'); if (b && d.id) b.scrollTop = 0; } return;
+    case 'opadd': if (!S.op || hasPw(d.id) || S.pw.length >= maxPw()) return; { const src = POWERS[d.id].src, r = addPower(d.id, S.phase === 'birth' ? (src.includes('inn') ? 'inn' : src.includes('blood') ? 'blood' : src[0]) : src[0]); if (r && r.got) toast([{ t: `${r.got.n} 획득`, c: 'power' }]); Snd.play('power'); } opSync(); return;
+    case 'opdel': if (!S.op) return; S.pw = S.pw.filter(p => p.id !== d.id); UI.tab = 0; Snd.play('ui'); opSync(); return;
+    case 'opmas': if (!S.op) return; { const o = S.pw.find(p => p.id === d.id); if (o) o.mas = Math.min(5, (o.mas || 1) + 1); } Snd.play('buff'); opSync(); return;
+    case 'opst': if (!S.op) return; opStat(d.id, +d.v); Snd.play('ui'); opSync(); return;
+    case 'opheal': if (!S.op) return; S.cur = S.st.hp; Snd.play('heal'); opSync(); return;
+    case 'opaw': if (!S.op) return; applyFx('aw', { quiet: 1 }); Snd.play('power'); opSync(); return;
+    case 'opit': if (!S.op || !ITEMS[d.id]) return; S.items[d.id] = Math.max(0, (S.items[d.id] || 0) + +d.v); if (!S.items[d.id]) delete S.items[d.id]; Snd.play('coin'); opSync(); return;
+    case 'opal': if (!S.op || !ALLIES[d.id]) return; if (S.allies.includes(d.id)) S.allies = S.allies.filter(a => a !== d.id); else S.allies.push(d.id); Snd.play('ui'); opSync(); return;
+    case 'opflag': if (!S.op) return; S.opf[d.id] = S.opf[d.id] ? 0 : 1; Flow.opRefresh(); Snd.play('ui'); opSync(); return;
+    case 'opjump': if (!S.op) return; if (Flow.opJump(d.id)) { closeSheet(); Snd.play('ui'); go(); } return;
+    case 'reroll': { if (!S || S.scr.k !== 'birth') return; S.rrN = (S.rrN || 0) + 1; const b = rollBirth(); applyBirth(b); S.scr = { k: 'birth', b }; UI.rolled = 1; Snd.play(b.pw.length ? 'power' : 'ui'); } save(); render(); return;
     case 'live': Snd.play('ui'); Flow.start(); go(); return;
     case 'choose': Snd.play('ui'); Flow.choose(+d.i); go(true); return;
     case 'resdone': Snd.play('ui'); Flow.resDone(); go(); return;
@@ -587,12 +832,48 @@ function toast(chips) {
   setTimeout(() => t.remove(), 1600);
 }
 
+document.addEventListener('input', e => { if (e.target.id === 'opq') { UI.opQ = e.target.value; opFilter(); } });
+document.addEventListener('change', e => {
+  if (e.target.id === 'opel') { UI.opEl = e.target.value; drawSheet(); }
+  if (e.target.id === 'opr') { UI.opR = e.target.value; drawSheet(); }
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (!b || b.disabled) return;
   act(b.dataset.a, b.dataset);
 });
+/* ── 키보드 (PC) ── 숫자 1~9 선택 · Enter/Space 계속 · Esc 메뉴/닫기 · 전투 D 방어 I 물건 A 동료 F 도망 Q/E 능력 탭 */
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && UI.sheet) closeSheet();
-  if (e.key === 'Enter' && e.target && e.target.id === 'nm') { e.preventDefault(); act('born', {}); }
+  const t = e.target;
+  if (t && t.tagName === 'SELECT') return;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) { if (e.key === 'Enter' && t.id === 'nm') { e.preventDefault(); act('born', {}); } return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const fx = $('#fx');
+  if (fx && !fx.hidden) return; // 연출 중
+  if (e.key === 'Escape') {
+    if (UI.sheet) { closeSheet(); e.preventDefault(); }
+    else if (UI.scr === 'game' && S && S.phase !== 'birth' && !BUI.busy()) { act('sheet', {}); e.preventDefault(); }
+    return;
+  }
+  const root = UI.sheet ? $('#sheet') : $('#view');
+  if (!root) return;
+  const d = e.code.match(/^(?:Digit|Numpad)([1-9])$/);
+  if (d) {
+    const els = [...root.querySelectorAll('.choice, .node, .rw-card, .realm-card, .hub-c, .sk, [data-a="useitem"], [data-a="assist"]')].filter(b => !b.disabled && b.offsetParent);
+    const b = els[+d[1] - 1]; if (b) { e.preventDefault(); b.click(); }
+    return;
+  }
+  if (e.key === 'Enter' || e.key === ' ') {
+    if (document.activeElement && document.activeElement !== document.body && document.activeElement.matches('button, a, summary')) return; // 초점이 있는 버튼은 기본 동작에 맡긴다
+    const b = root.querySelector('.btn.primary:not(:disabled)');
+    if (b) { e.preventDefault(); b.click(); }
+    return;
+  }
+  if (!UI.sheet && UI.scr === 'game' && S && S.scr.k === 'battle') {
+    const a = { KeyD: 'def', KeyI: 'items', KeyA: 'allies', KeyF: 'flee', KeyW: 'opwin' }[e.code];
+    if (a) { const b = root.querySelector(`[data-a="${a}"]:not(:disabled)`); if (b) { e.preventDefault(); b.click(); } return; }
+    if ((e.code === 'KeyQ' || e.code === 'KeyE') && S.pw.length > 2) { e.preventDefault(); act('ptab', { i: (UI.tab + (e.code === 'KeyQ' ? S.pw.length - 1 : 1)) % S.pw.length }); }
+  }
+  if (e.code === 'KeyR' && !UI.sheet && UI.scr === 'game' && S && S.scr.k === 'birth') { e.preventDefault(); act('reroll', {}); return; }
+  if (e.code === 'KeyM' && !UI.sheet && UI.scr === 'game' && S && S.phase !== 'birth' && !BUI.busy()) act('sheet', {});
 });

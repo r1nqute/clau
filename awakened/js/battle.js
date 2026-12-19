@@ -12,10 +12,24 @@ const Battle = (() => {
   const rnd = () => Math.random();
   const R = Math.round;
 
-  // 뒤로 갈수록 적이 더 가파르게 강해진다 (주인공도 그만큼 자라므로)
-  function tierBase(t) { return { atk: 1 + 1.25 * t + .12 * t * t, def: 3 + 4 * t, spd: 6 + 3 * t, hp: 230 + 65 * t + 6 * t * t }; }
-  const KIND_HP = { ev: 1, mob: 1, elite: .9, boss: .9, herald: .75, cosmic: .4 };
-  const KIND_ATK = { herald: .95, cosmic: .9 };
+  // 평범한 주인공이 단계 t에서 갖는 최고 능력치·최대 체력·방어, 차례마다 주는 피해 (자동 대전으로 잰 곡선)
+  const expP = t => t <= 6 ? 12 + 15.5 * t : 105 + 6 * (t - 6);
+  const expH = t => 160 + 52 * t;
+  const expD = t => Math.min(6 + 4.3 * t, 36);
+  const expDPR = t => t <= 6 ? Math.max(32, 5 + 79 * t) : 479 + 25 * (t - 6);
+  const ADAPT = .35; // 실제 주인공의 힘을 이만큼 따라간다: 강하면 적도 조금 강해지고, 약하면 조금 약해진다
+  // 적의 체력 = 주인공이 차례마다 주는 피해 × 버티는 차례 수(종류별, 적의 체력 배율로 나눈 값), 적의 공격 = 주인공 최대 체력의 몇 할
+  const KIND_K = { ev: 3.5, mob: 3.45, elite: 3.7, boss: 3.65, herald: 2.2, cosmic: 1.1 };
+  const KIND_A = { ev: .065, mob: .075, elite: .09, boss: .125, herald: .12, cosmic: .095 };
+  const DIFF = [{ n: '쉬움', hp: .8, atk: .72 }, { n: '보통', hp: 1, atk: 1 }, { n: '어려움', hp: 1.2, atk: 1.25 }];
+  function diffOf() { const d = typeof META !== 'undefined' && META.set ? META.set.diff : 1; return DIFF[d ?? 1] || DIFF[1]; }
+  function tierBase(t, P, kind) {
+    let ph = expH(t), pd = expD(t), adapt = 1;
+    if (P) { adapt = (Math.max(5, P.best) / expP(t)) ** ADAPT; ph = ph ** (1 - ADAPT) * Math.max(60, P.maxhp) ** ADAPT; pd = pd ** (1 - ADAPT) * Math.max(1, P.def) ** ADAPT; }
+    const early = kind === 'boss' ? clamp(.25 + .07 * t, .3, .75) : 1; // 지배자는 회복·강화·방어 때문에 실제로는 더 오래 버틴다
+    const defF = 100 / (100 + 2 * pd);
+    return { dpr: expDPR(t) * adapt * early, def: 3 + 4 * t, spd: 6 + 3 * t, atkFor: frac => Math.max(1, (frac * ph / defF - 12) / 2.2) };
+  }
 
   /* ── 효과 문자열 해석 ── */
   function parseFx(fx) {
@@ -40,14 +54,14 @@ const Battle = (() => {
   const has = (fx, k) => fx.find(f => f.k === k);
 
   /* ── 유닛 만들기 ── */
-  function makeFoe(id, tier, extra = {}) {
+  function makeFoe(id, tier, extra = {}, P) {
     const f = FOES[id];
-    const b = tierBase(tier);
+    const b = tierBase(tier, P, f.k), D = diffOf();
     const m = f.m || [1, 1, 1, 1];
-    const hp = R(b.hp * m[0] * (KIND_HP[f.k] || 1) * (extra.hpMul || 1));
+    const hp = R(b.dpr * (KIND_K[f.k] || 3.5) * m[0] * D.hp * (extra.hpMul || 1));
     const u = {
       side: 'e', id, n: f.n, t: f.t, k: f.k, e: f.e, tier,
-      maxhp: hp, hp, atk: +(b.atk * m[1] * (KIND_ATK[f.k] || 1) * (extra.atkMul || 1)).toFixed(2), def: R(b.def * m[2]), spd: R(b.spd * m[3]), wil: 10 + tier * 6,
+      maxhp: hp, hp, atk: +(b.atkFor(KIND_A[f.k] || .07) * m[1] * D.atk * (extra.atkMul || 1)).toFixed(2), def: R(b.def * m[2]), spd: R(b.spd * m[3]), wil: 10 + tier * 6,
       st: {}, mv: (f.mv || ['공격|a|1||3', '강타|h|1.8||1']).map(s => { const [n, kind, mult, fx, w] = s.split('|'); return { n, kind, m: +mult || 0, fx: fx || '', w: +w || 1 }; }),
       charged: null, revive: f.revive ? 1 : 0, phase: 1
     };
@@ -67,6 +81,12 @@ const Battle = (() => {
       en: clamp(50 + (S.flags.starten ? 50 : 0), 0, 100), lim: S.aw ? 30 : 0, st: {}, grit: S.born0 && !S.pw.length ? 2 : (S.born0 ? 2 : 1), gritUsed: 0
     };
     p.best = Math.max(p.str, p.psy, p.int);
+    if (S.op && S.opf && S.opf.en) { p.en = 100; p.lim = 100; }
+    p.els = elCounts(S.pw);
+    p.combos = new Set(activeCombos(S.pw).map(c => c.id));
+    p.routes = new Set(S.pw.map(x => x.how));
+    p.party = typeof battleParty === 'function' ? battleParty().length : 0;
+    p.tr = { chill: 0, charge: 0, scan: 0, lastEl: null, lv: {}, relic: {}, past: 0 };
     return p;
   }
 
@@ -74,10 +94,12 @@ const Battle = (() => {
     const list = [{ id: 'atk', n: '기본 공격', m: 1, c: 0, fx: '', t: 'best', basic: 1, d: '에너지 +15' }];
     for (const pw of S.pw) {
       const P = POWERS[pw.id]; if (!P) continue;
-      const mas = 1 + .12 * ((pw.mas || 1) - 1);
-      list.push({ id: pw.id + ':1', n: P.s1.n, m: P.s1.m * mas, c: P.s1.c, fx: P.s1.fx, t: P.t, e: P.e, pw: pw.id });
-      list.push({ id: pw.id + ':2', n: P.s2.n, m: P.s2.m * mas, c: P.s2.c, fx: P.s2.fx, t: P.t, e: P.e, pw: pw.id });
-      if (S.aw) list.push({ id: pw.id + ':u', n: P.u.n, m: P.u.m * mas, c: 0, fx: P.u.fx, t: P.t, e: P.e, pw: pw.id, ult: 1 });
+      const mas = 1 + .12 * ((pw.mas || 1) - 1), how = pw.how || 'inn';
+      const cost = c => how === 'inn' && c > 0 ? Math.max(5, c - 5) : c;
+      const base = { t: P.t, e: P.e, pw: pw.id, how, mas: pw.mas || 1 };
+      list.push(Object.assign({ id: pw.id + ':1', n: P.s1.n, m: P.s1.m * mas, c: cost(P.s1.c), fx: P.s1.fx }, base));
+      list.push(Object.assign({ id: pw.id + ':2', n: P.s2.n, m: P.s2.m * mas, c: cost(P.s2.c), fx: P.s2.fx }, base));
+      if (S.aw) list.push(Object.assign({ id: pw.id + ':u', n: P.u.n, m: P.u.m * mas, c: 0, fx: P.u.fx, ult: 1 }, base));
     }
     if (!S.pw.length) {
       const [a, b] = HUMAN_KIT.sk.map(s => { const [n, m, c, ...fx] = s.split('|'); return { n, m: +m, c: +c, fx: fx.join('|') }; });
@@ -97,9 +119,11 @@ const Battle = (() => {
     return best * .92;
   }
 
+  const opF = (B, k) => !!(B.S && B.S.op && B.S.opf && B.S.opf[k]); // OP 모드 규칙
+
   function newBattle(S, foeId, tier, opts = {}) {
-    const e = makeFoe(foeId, tier, opts);
     const p = makePlayer(S);
+    const e = makeFoe(foeId, tier, opts, p);
     const B = { p, e, round: 1, over: false, result: null, kind: e.k, opts, intent: null, mech: {}, assistUsed: {}, assistTurn: false, itemsUsed: 0, S };
     const ent = COSMIC[foeId];
     if (ent) { B.mech.type = ent.mech; B.mech.doom = 12; B.mech.cycle = 0; B.mech.brood = 0; B.mech.decay = 0; B.mech.phaseEl = 'ice'; }
@@ -154,12 +178,13 @@ const Battle = (() => {
     return R(raw * 100 / (100 + 2 * defOf(d)) * dmgDealtMul(a, B) * dmgTakenMul(d));
   }
 
-  function hitRoll(B, a, d, sk, fx, events) {
-    // 분신이 대신 맞는다 → 회피 → 몸놀림. 영역 안에서는 피할 수 없다
-    if (d.st.clone && d.st.clone.n > 0) { d.st.clone.n--; if (!d.st.clone.n) delete d.st.clone; events.push({ t: 'miss', who: d.side, k: 'clone' }); return null; }
+  function hitRoll(B, a, d, sk, fx, events, mods = NOMOD) {
+    // 분신이 대신 맞는다 → 회피 → 몸놀림. 영역 안에서는, 그리고 차원을 베는 공격은 피할 수 없다
+    const sure = mods.noEvade;
+    if (!sure && d.st.clone && d.st.clone.n > 0) { d.st.clone.n--; if (!d.st.clone.n) delete d.st.clone; events.push({ t: 'miss', who: d.side, k: 'clone' }); return null; }
     const dom = !!a.st.domain;
-    if (!dom && d.st.dodge && d.st.dodge.n > 0) { d.st.dodge.n--; if (!d.st.dodge.n) delete d.st.dodge; events.push({ t: 'miss', who: d.side }); return null; }
-    if (!has(fx, 'true') && !dom) {
+    if (!dom && !sure && d.st.dodge && d.st.dodge.n > 0) { d.st.dodge.n--; if (!d.st.dodge.n) delete d.st.dodge; events.push({ t: 'miss', who: d.side }); return null; }
+    if (!has(fx, 'true') && !dom && !sure) {
       let ev = d.side === 'p' ? clamp(4 + (d.spd - a.spd) * .4, 0, 25) : 3;
       if (d.st.slow) ev *= .5;
       if (d.st.stun || d.st.freeze) ev = 0;
@@ -172,12 +197,14 @@ const Battle = (() => {
     const cp = has(fx, 'critp'); if (cp) critCh += cp.v * 100;
     if (a.st.crit) critCh += a.st.crit.v * 100;
     if (dom) critCh += 20;
+    critCh += mods.crit;
     if (a.st.slow) critCh *= .6;
-    critCh = clamp(critCh, 0, cp && cp.v >= 1 ? 100 : 75);
+    critCh = clamp(critCh, 0, (cp && cp.v >= 1) || mods.sure ? 100 : 75);
+    if (mods.sure) critCh = 100;
     let defv = defOf(d);
     if (has(fx, 'pierce')) defv *= .5;
     if (has(fx, 'true')) defv = 0;
-    let mul = sk.m * dmgDealtMul(a, B) * dmgTakenMul(d) * 100 / (100 + 2 * defv);
+    let mul = sk.m * dmgDealtMul(a, B) * dmgTakenMul(d) * 100 / (100 + 2 * defv) * mods.mul;
     if (has(fx, 'exec') && d.hp / d.maxhp < .3) mul *= 2;
     const bane = has(fx, 'bane'); if (bane && (d.e === bane.v || (bane.v === 'dark' && ['dark', 'cosmic'].includes(d.e)))) mul *= 1.6;
     if (has(fx, 'giant')) mul *= 1 + clamp(d.maxhp / a.maxhp - 1, 0, 1.5);
@@ -186,17 +213,19 @@ const Battle = (() => {
     let total = 0, crits = 0;
     for (let i = 0; i < hits; i++) {
       let x = base * mul / hits * (.92 + rnd() * .16);
-      if (rnd() * 100 < critCh) { x *= 1.6; crits++; }
+      if (rnd() * 100 < critCh) { x *= 1.6 + mods.critDmg; crits++; }
       total += x;
     }
     if (has(fx, 'foeatk')) total += (d.side === 'e' ? d.atk : d.best) * 2.2 * sk.m * .5 * 100 / (100 + 2 * defv);
     const fixed = has(fx, 'fixed'); if (fixed) total = 40 + 30 * (B.e.tier || 1);
     total = Math.max(1, R(total));
+    if (a.side === 'p' && opF(B, 'ohko')) total = Math.max(total, R(d.hp + (d.st.shield ? d.st.shield.v : 0)));
     return { dmg: total, crit: crits > 0, hits };
   }
 
-  function applyDamage(B, d, amt, events, src) {
-    if (d.st.shield) {
+  function applyDamage(B, d, amt, events, src, noShield) {
+    if (d.side === 'p' && opF(B, 'god')) amt = 0;
+    if (d.st.shield && !noShield) {
       const ab = Math.min(d.st.shield.v, amt); d.st.shield.v -= ab; amt -= ab;
       if (d.st.shield.v <= 0) delete d.st.shield;
       if (ab) events.push({ t: 'absorb', who: d.side, v: ab });
@@ -215,12 +244,14 @@ const Battle = (() => {
   }
 
   function applyStatus(B, a, d, f, events, srcAtk) {
+    if (d.side === 'p' && opF(B, 'god')) return;
     if (DEBUFF.includes(f.k)) {
       if (rnd() > f.p) return;
       if (resist(B, d, f.k)) { events.push({ t: 'resist', who: d.side, k: f.k }); return; }
-      const v = DOT_K[f.k] ? R((srcAtk * 2.2 + 12) * DOT_K[f.k]) : 0;
+      let v = DOT_K[f.k] ? R((srcAtk * 2.2 + 12) * DOT_K[f.k]) : 0, dur = f.d;
+      if (f.k === 'burn' && a.combos && a.combos.has('firestorm')) { v = R(v * 1.3); dur++; } // 열풍
       const cur = d.st[f.k];
-      d.st[f.k] = { t: Math.max(cur ? cur.t : 0, f.d), v: Math.max(cur ? cur.v || 0 : 0, v) };
+      d.st[f.k] = { t: Math.max(cur ? cur.t : 0, dur), v: Math.max(cur ? cur.v || 0 : 0, v) };
       events.push({ t: 'status', who: d.side, k: f.k });
       if (B.mech.type === 'devour' && a.side === 'e') { /* noop */ }
     }
@@ -269,22 +300,107 @@ const Battle = (() => {
     }
   }
 
+  /* ── 능력의 특색: 원소·얻은 길·공명·상성 ── */
+  const NOMOD = { mul: 1, crit: 0, critDmg: 0, noEvade: false, noShield: false, sure: false };
+  const isPw = (a, sk) => a.side === 'p' && sk.e && !sk.basic && !sk.ally;
+  function affinity(sk, e) { return sk && sk.e && !sk.basic ? affMul(sk.e, e.e) : 1; }
+  function trMods(B, a, d, sk) {
+    if (!isPw(a, sk)) return NOMOD;
+    const m = Object.assign({}, NOMOD), T = a.tr, el = sk.e;
+    m.mul *= affMul(el, d.e);
+    if (el === 'fire' && d.st.burn) m.mul *= 1.25;
+    if (el === 'thunder') m.mul *= 1 + .12 * T.charge;
+    if (el === 'light') m.crit += 6;
+    if (el === 'space') { m.noEvade = true; m.noShield = true; }
+    if (el === 'tech') m.mul *= 1 + .05 * T.scan;
+    if (el === 'phys') { m.crit += 10; m.critDmg += .25; }
+    if (a.combos.has('pure') && a.els[el] >= 2) m.mul *= 1.1;
+    if (a.combos.has('twilight')) m.crit += 10;
+    if (a.combos.has('thermal') && ((el === 'fire' && (d.st.freeze || T.chill)) || (el === 'ice' && d.st.burn))) m.mul *= 1.4;
+    switch (sk.how) {
+      case 'fruit': m.mul *= d.e === 'water' ? .8 : 1.15; break;
+      case 'pact': if (d.hp / d.maxhp < .35) m.mul *= 1.4; break;
+      case 'relic': if (!T.relic[sk.pw]) m.sure = true; break;
+      case 'train': m.mul *= 1 + .04 * ((sk.mas || 1) - 1); break;
+      case 'mut': m.mul *= .8 + rnd() * .6; break;
+      case 'bond': m.mul *= 1 + .05 * Math.min(5, a.party); break;
+      case 'stone': m.mul *= 1.15 * (['cosmic', 'herald'].includes(d.k) ? 1.2 : 1); break;
+      case 'sys': m.mul *= 1 + .04 * (T.lv[sk.pw] || 0); break;
+      case 'blood': m.mul *= 1 + .5 * clamp(1 - a.hp / a.maxhp, 0, 1); break;
+      case 'graft': m.mul *= 1.2; break;
+    }
+    return m;
+  }
+  function healP(p, frac, events, k) { const h = R(p.maxhp * frac); if (h <= 0 || p.hp >= p.maxhp) return; p.hp = Math.min(p.maxhp, p.hp + h); events.push({ t: 'heal', who: 'p', v: h, k }); }
+  // 기술을 쓴 뒤의 특성. r: 맞았으면 피해 결과, dealt: 실제로 준 피해
+  function trAfter(B, a, d, sk, r, dealt, events, self) {
+    if (!isPw(a, sk)) return;
+    const T = a.tr, el = sk.e, hit = !!r && dealt > 0;
+    if (el === 'ice' && hit && d.hp > 0) {
+      T.chill += a.combos.has('permafrost') ? 2 : 1;
+      if (T.chill >= 3) {
+        T.chill = 0;
+        if (d.st.freeze || resist(B, d, 'freeze')) events.push({ t: 'trait', who: d.side, n: '냉기', text: '냉기가 흩어졌다' });
+        else { d.st.freeze = { t: 1, v: 0 }; events.push({ t: 'trait', who: d.side, n: '빙결', text: '쌓인 냉기에 적이 얼어붙었다' }); }
+      }
+    }
+    if (el === 'water') healP(a, .03, events, 'flow');
+    if (el === 'wind' && !a.st.dodge && rnd() < .35) { a.st.dodge = { n: 1 }; events.push({ t: 'trait', who: 'p', n: '순풍', text: '바람이 몸을 감싼다. 다음 공격을 흘려 낸다' }); }
+    if (el === 'earth') { const v = R(a.maxhp * .05); a.st.shield = { v: (a.st.shield ? a.st.shield.v : 0) + v }; events.push({ t: 'buff', who: 'p', k: 'shield', v, quiet: 1 }); }
+    if (el === 'nature' && !(a.st.regen && a.st.regen.v >= .03)) a.st.regen = { t: 3, v: .03 };
+    if (el === 'light' && r && r.crit) healP(a, .05, events, 'light');
+    if (el === 'dark' && dealt) { const h = R(dealt * .08); if (h > 0 && a.hp < a.maxhp) { a.hp = Math.min(a.maxhp, a.hp + h); events.push({ t: 'heal', who: 'p', v: h, k: 'drain' }); } }
+    if (el === 'mind' && hit && d.hp > 0 && !d.st.weak && rnd() < .25) { events.push({ t: 'trait', who: d.side, n: '정신 압박', text: '적의 마음이 흔들린다' }); applyStatus(B, a, d, { k: 'weak', p: 1, d: 2 }, events, 0); }
+    if (el === 'cosmic' && hit && d.hp > 0) {
+      const x = Math.max(1, R(Math.min(d.maxhp * .015, 30 + 25 * (d.tier || 1))));
+      dealt += applyDamage(B, d, x, events, 'p'); events.push({ t: 'dmg', who: d.side, v: x, grav: 1 });
+    }
+    if (el === 'tech' && hit) T.scan = Math.min(5, T.scan + 1);
+    if (a.combos.has('shock') && el === 'thunder' && hit && d.hp > 0 && rnd() < .18) applyStatus(B, a, d, { k: 'stun', p: 1, d: 1 }, events, 0);
+    if (a.combos.has('stardust') && hit) a.lim = clamp(a.lim + 4, 0, 100);
+    switch (sk.how) {
+      case 'div': if (a.hp < a.maxhp * .5) { events.push({ t: 'trait', who: 'p', n: '가호', text: '신의 가호가 상처를 메운다' }); healP(a, .07, events); } break;
+      case 'relic': if (!self && !T.relic[sk.pw]) { T.relic[sk.pw] = 1; if (r) events.push({ t: 'trait', who: 'p', n: '각인', text: '유물의 각인이 빛났다' }); } break;
+      case 'inh': a.lim = clamp(a.lim + 8, 0, 100); break;
+      case 'sys': if ((T.lv[sk.pw] || 0) < 5) { T.lv[sk.pw] = (T.lv[sk.pw] || 0) + 1; events.push({ t: 'trait', who: 'p', n: `레벨 ${T.lv[sk.pw] + 1}`, text: '' }); } break;
+      case 'steal': if (hit && rnd() < .35) { const k = BUFF_KEYS.find(k => d.st[k]); if (k) { a.st[k] = d.st[k]; delete d.st[k]; events.push({ t: 'trait', who: 'p', n: '강탈', text: `적의 ${ST_NAME[k]}을(를) 빼앗았다` }); } } break;
+      case 'curse': if (hit && d.hp > 0 && rnd() < .3) applyStatus(B, a, d, { k: 'curse', p: 1, d: 2 }, events, atkOf(a, sk.t)); { const l = R(a.maxhp * .02); a.hp = Math.max(1, a.hp - l); } break;
+      case 'graft': if (rnd() < .15) { a.en = Math.max(0, a.en - 10); events.push({ t: 'trait', who: 'p', n: '거부 반응', text: '몸이 힘을 거부한다. 에너지가 샜다' }); } break;
+    }
+  }
+  // 전투를 시작할 때 한 번
+  function startTraits(B, events) {
+    const p = B.p, R0 = p.routes || new Set();
+    if (R0.has('tech')) { p.en = clamp(p.en + 15, 0, 100); }
+    if (p.combos.has('overcharge')) { p.en = clamp(p.en + 20, 0, 100); events.push({ t: 'trait', who: 'p', n: '과충전', text: '몸에 전류가 넘친다' }); }
+    if (R0.has('food')) healP(p, .08, events);
+    if (R0.has('dream')) { p.st.dodge = { n: (p.st.dodge ? p.st.dodge.n : 0) + 1 }; events.push({ t: 'trait', who: 'p', n: '몽중', text: '꿈결처럼 몸이 가볍다' }); }
+    if (p.combos.has('breath')) { p.st.regen = { t: 4, v: .04 }; events.push({ t: 'trait', who: 'p', n: '대지의 숨결', text: '발밑에서 풀이 돋는다' }); }
+  }
+
   /* ── 한 번의 행동 ── */
   function perform(B, a, d, sk, events, opts = {}) {
     const fx = parseFx(sk.fx);
     const isSelf = has(fx, 'self') || sk.m <= 0;
-    events.push({ t: 'use', who: a.side, n: sk.n, ult: sk.ult, kind: sk.kind });
-    let dealt = 0;
-    if (!isSelf && d.st.invuln) events.push({ t: 'miss', who: d.side, k: 'invuln' });
+    events.push({ t: 'use', who: a.side, n: sk.n, ult: sk.ult, kind: sk.kind, e: sk.e, aff: !isSelf && isPw(a, sk) ? affMul(sk.e, d.e) : 1 });
+    if (a.side === 'p' && !sk.ally) { // 번개는 이어 쓸수록 전하가 쌓인다. 다른 기술을 쓰면 흩어진다
+      const T = a.tr;
+      if (sk.e === 'thunder' && !sk.basic) T.charge = T.lastEl === 'thunder' ? Math.min(3, T.charge + 1) : 0;
+      T.lastEl = sk.basic ? 'basic' : sk.e || null;
+    }
+    const mods = isSelf ? NOMOD : trMods(B, a, d, sk);
+    let dealt = 0, r = null;
+    if (!isSelf && (d.st.invuln || (d.side === 'p' && opF(B, 'god')))) events.push({ t: 'miss', who: d.side, k: 'invuln' });
     else if (!isSelf) {
-      const r = hitRoll(B, a, d, sk, fx, events);
-      if (r && d.st.reflect && d.st.reflect.n > 0) { // 반사: 피해를 그대로 돌려준다
+      r = hitRoll(B, a, d, sk, fx, events, mods);
+      if (r && d.st.reflect && d.st.reflect.n > 0 && !mods.noEvade) { // 반사: 피해를 그대로 돌려준다
         d.st.reflect.n--; if (!d.st.reflect.n) delete d.st.reflect;
         applyDamage(B, a, r.dmg, events, d.side);
         events.push({ t: 'reflect', who: a.side, v: r.dmg });
+        r = null;
       } else if (r) {
-        dealt = applyDamage(B, d, r.dmg, events, a.side);
-        events.push({ t: 'dmg', who: d.side, v: r.dmg, crit: r.crit, hits: r.hits });
+        dealt = applyDamage(B, d, r.dmg, events, a.side, mods.noShield);
+        events.push({ t: 'dmg', who: d.side, v: r.dmg, crit: r.crit, hits: r.hits, sure: mods.sure });
         if (a.side === 'p' && B.mech.type === 'doom' && r.dmg >= d.maxhp * .07) { B.mech.doom++; events.push({ t: 'mech', text: '강한 일격이 아자토스의 각성을 늦췄다. 남은 시간 +1' }); }
         if (a.side === 'p' && B.mech.brood && r.hits > 1) { const rm = Math.min(B.mech.brood, r.hits - 1); B.mech.brood -= rm; if (rm) events.push({ t: 'mech', text: `연타가 권속 ${rm}을(를) 쓸어냈다` }); }
         if (a.side === 'p' && B.mech.charging) { B.mech.chargeDmg += r.dmg; }
@@ -313,6 +429,7 @@ const Battle = (() => {
       if (f.k === 'rob') { robBuffs(B, a, d, events); continue; }
       applySelf(B, a, f, events, dealt);
     }
+    trAfter(B, a, d, sk, r, dealt, events, isSelf);
     return dealt;
   }
 
@@ -337,6 +454,7 @@ const Battle = (() => {
 
   /* ── 차례 진행 ── */
   function dot(B, u, events) { // 차례 시작: 지속 피해·회복
+    if (u.side === 'p' && opF(B, 'god')) return;
     for (const k of ['burn', 'poison', 'bleed', 'curse']) if (u.st[k]) {
       let v = u.st[k].v || 5;
       if (u.side === 'e' && (u.k === 'boss' || u.k === 'cosmic' || u.k === 'herald')) v = R(v * .8);
@@ -357,11 +475,15 @@ const Battle = (() => {
   function beginPlayerTurn(B) {
     const ev = [], p = B.p;
     p.defending = false;
+    if (opF(B, 'god')) { p.hp = p.maxhp; for (const k of DEBUFF) delete p.st[k]; }
+    if (opF(B, 'en')) { p.en = 100; p.lim = 100; }
     const stunned = p.st.stun || p.st.freeze;
     const scared = p.st.fear && rnd() < .3;
     dot(B, p, ev);
+    if (!B.started) { B.started = 1; startTraits(B, ev); }
     let regen = 15;
-    if (B.mech.type === 'phase' && B.mech.phaseEl === 'ice') regen = 8;
+    if (p.combos && p.combos.has('horizon')) regen += 6;
+    if (B.mech.type === 'phase' && B.mech.phaseEl === 'ice') regen = Math.round(regen * .55);
     p.en = clamp(p.en + regen, 0, 100);
     B.assistTurn = false;
     B.pSkip = false;
@@ -400,6 +522,18 @@ const Battle = (() => {
     if (e.hp <= 0) foeDown(B, ev);
     if (p.hp <= 0 && !B.over) playerDown(B, ev);
     decay(p);
+    if (opF(B, 'en')) { p.en = 100; p.lim = 100; }
+    return ev;
+  }
+
+  // OP 모드: 즉시 승리
+  function opWin(B) {
+    const ev = [], e = B.e;
+    if (B.over || !(B.S && B.S.op)) return ev;
+    const v = Math.max(1, R(e.hp));
+    e.hp = 0; e.revive = 0; if (e.k === 'cosmic') e.phase = 3;
+    ev.push({ t: 'mech', text: 'OP 모드 · 즉시 승리' }, { t: 'dmg', who: 'e', v, crit: true });
+    B.over = true; B.result = 'win'; ev.push({ t: 'win' });
     return ev;
   }
 
@@ -410,7 +544,7 @@ const Battle = (() => {
     const [n, fxs] = A.as;
     const fx = parseFx(fxs);
     const ad = has(fx, 'ad');
-    const sk = { n: `${A.n.split(' ').pop()} · ${n}`, m: ad ? ad.v : 0, fx: fxs.replace(/ad:[\d.]+/, '').trim() + (ad ? '' : ' self'), t: 'best' };
+    const sk = { ally: 1, n: `${A.n.split(' ').pop()} · ${n}`, m: ad ? ad.v : 0, fx: fxs.replace(/ad:[\d.]+/, '').trim() + (ad ? '' : ' self'), t: 'best' };
     ev.push({ t: 'assist', ally, n: A.n });
     perform(B, p, e, sk, ev);
     if (e.hp <= 0) foeDown(B, ev);
@@ -501,12 +635,16 @@ const Battle = (() => {
 
   function playerDown(B, ev) {
     const p = B.p, S = B.S;
+    if (opF(B, 'god')) { p.hp = p.maxhp; return true; }
     // 각성: 강적 이상과의 싸움에서 쓰러지기 직전
     if (!S.aw && S.awEligible && ['elite', 'boss', 'herald', 'ev'].includes(B.e.k) && rnd() < clamp(.55 + p.wil * .005, 0, .9)) {
       S.aw = true; p.hp = R(p.maxhp * .45); p.lim = 100;
       for (const k of ['str', 'psy', 'int', 'def', 'spd', 'wil']) p[k] *= 1.15;
       p.best = Math.max(p.str, p.psy, p.int);
       ev.push({ t: 'awaken' }); B.awakenedNow = true; return true;
+    }
+    if (p.routes && p.routes.has('past') && !p.tr.past) { // 회귀자의 기억: 전투마다 한 번
+      p.tr.past = 1; p.hp = R(p.maxhp * .25); ev.push({ t: 'trait', who: 'p', n: '회귀', text: '쓰러지는 순간을 되감았다. 이번엔 피할 수 있다', big: 1 }); return true;
     }
     if (p.gritUsed < p.grit && (S.born0 || rnd() < clamp(.15 + p.wil * .005, 0, .5))) {
       p.gritUsed++; p.hp = 1; ev.push({ t: 'grit', born0: S.born0 }); return true;
@@ -516,5 +654,5 @@ const Battle = (() => {
     return false;
   }
 
-  return { newBattle, beginPlayerTurn, act, assist, enemyTurn, endRound, intentInfo, skillList, parseFx, tierBase, ST_NAME, DEBUFF, estimate, makeFoe };
+  return { opWin, newBattle, beginPlayerTurn, act, assist, enemyTurn, endRound, intentInfo, skillList, parseFx, tierBase, ST_NAME, DEBUFF, estimate, makeFoe, affinity, DIFF };
 })();

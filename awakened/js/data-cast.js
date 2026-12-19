@@ -161,7 +161,9 @@ function whoName(id) {
   if (/^npc\d+$/.test(id)) { const x = npcOf(id); return x ? x.n : '능력자'; }
   return CAST[id] ? CAST[id].n : id;
 }
-function whoShort(id) { const n = whoName(id); return CAST[id] && id !== 'friend' ? n.split(' ').pop() : n; }
+// 짧게 부를 때: 서양식 이름은 앞(이름), 동양식·칭호가 붙은 이름은 뒤를 쓴다. 이야기 속 호칭과 맞춘다
+const GIVEN_FIRST = new Set(['olga', 'marcus', 'ananya', 'ellie', 'bjorn', 'nadia', 'luana', 'theo']);
+function whoShort(id) { const n = whoName(id); if (!CAST[id] || id === 'friend') return n; const t = n.split(' '); return GIVEN_FIRST.has(id) ? t[0] : t[t.length - 1]; }
 function whoImg(id) {
   if (id === 'friend') return S.fr ? 'n_friend_' + S.fr.g : 'n_friend_f';
   if (/^npc\d+$/.test(id)) { const x = npcOf(id); return x ? x.img : null; }
