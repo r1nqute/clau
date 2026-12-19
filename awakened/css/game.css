@@ -141,6 +141,7 @@ button:disabled { cursor: default; }
 .nat.on { background: var(--ink); color: #fff; }
 .nat.on small { color: #d8d4cc; }
 .nat-d { margin-top: 10px; }
+.nat-d .nat-pic { width: calc(100% + 28px); margin: -12px -14px 10px; border: 0; border-bottom: 3px solid var(--ink); box-shadow: none; }
 .nat-d p { margin: 4px 0; font-size: 14px; }
 .nat-d small { color: var(--red2); font-weight: 700; }
 .namebox { display: flex; gap: 8px; }

@@ -202,7 +202,7 @@ Object.assign(FOES, {
   seolinspar: { n: '설린', t: '운무문의 검객', k: 'ev', e: 'wind', img: 'n_seolin', a: { p: CAST.seolin.p }, m: [.95, 1.05, .9, 1.25], mv: ['운무검 일식|a|1.1|bleed@.3:2|3', '안개 걸음|b|0|dodge:1|1', '운무검 칠식|h|1.9|hits:3|1'], d: '검으로 말하겠다.' },
   calspar: { n: '칼라베라', t: '망령 레슬러', k: 'ev', e: 'fire', img: 'n_calavera', a: { p: CAST.calavera.p }, m: [1.2, .95, 1, .9], mv: ['망령 드롭킥|a|1.1|burn@.3:2|3', '관중의 함성|b|0|atk+:.35:2|1', '해골 파일드라이버|h|1.9|stun@.3|1'], d: '링 위에서는 모두가 평등하다!' },
   irbagent: { n: '관리국 요원', t: '검은 정장의 능력자', k: 'ev', e: 'tech', a: { p: { g: 'm', hair: { s: 'slick', c: '#1b1a21' }, eye: '#3df0ff', out: { t: 'suit', c: '#16161c', a: '#3df0ff' }, acc: ['mask'], el: 'tech' } }, m: [1.05, 1, 1.05, 1.05], mv: ['제압 사격|a|1|slow@.3:2|3', '능력 억제기|d|0|seal:2|1', '집중 포화|h|1.8|hits:3|1'], d: '혜성 계획은 인류를 위한 것이다.' },
-  keyfriend: { n: '소꿉친구', t: '혜성의 열쇠', k: 'ev', e: 'cosmic', a: { p: CAST.friend.p }, m: [1.45, 1, 1.1, 1], mv: ['별꽃 가시|a|1.1|bleed@.3:2|3', '붉은 별빛|d|0|weak:2 curse@.5:3|1', '혜성의 개화|c|2.4||1', '흐느낌|r|0|heal:.1|1'], d: '…도와줘.' }
+  keyfriend: { n: '소꿉친구', t: '혜성의 열쇠', k: 'ev', e: 'cosmic', img: 'n_friend', a: { p: CAST.friend.p }, m: [1.45, 1, 1.1, 1], mv: ['별꽃 가시|a|1.1|bleed@.3:2|3', '붉은 별빛|d|0|weak:2 curse@.5:3|1', '혜성의 개화|c|2.4||1', '흐느낌|r|0|heal:.1|1'], d: '…도와줘.' }
 });
 
 /* 열다섯 살의 라이벌은 레이다 */

@@ -35,6 +35,7 @@ const BG_IMG = { city: 'r_hero', olympus: 'r_greek', hades: 'r_greek', labyrinth
 const BG_ALIAS = { office: 'city', cafe: 'street', park: 'forest', lab: 'labin', church: 'vatican', ruins: 'city', dojo: 'bamboo', market: 'street', temple: 'shrine', library: 'classroom' };
 function bgImg(bg) {
   if (!bg) return null;
+  if (COUNTRIES[bg] && IMGS.has(COUNTRIES[bg].img)) return COUNTRIES[bg].img; // 고향 풍경
   if (IMGS.has('b_' + bg)) return 'b_' + bg;
   const k = BG_IMG[bg] || BG_IMG[BG_ALIAS[bg]];
   return k && IMGS.has(k) ? k : null;
@@ -68,7 +69,7 @@ function bgScene(bg, seed, extra = {}) { const k = bgImg(bg); return k ? pic(k) 
 function foeScene(id, bgKey) {
   const F = FOES[id];
   const bgk = F.k === 'cosmic' ? 'void' : F.k === 'herald' ? 'title' : (bgKey || REALMS[S.realm].bg);
-  return pic(F.img, () => World.scene({ bg: bgk, fig: F.a, seed: hseed(id), tone: F.k === 'cosmic' ? .2 : .12 }));
+  return pic(F.img === 'n_friend' ? whoImg('friend') : F.img, () => World.scene({ bg: bgk, fig: F.a, seed: hseed(id), tone: F.k === 'cosmic' ? .2 : .12 }));
 }
 const NODE_ICON = { battle: ['sword', '#c8ccd4'], elite: ['helmet', '#e5322d'], event: ['scroll', '#e2c98a'], meet: ['mask', '#7fd4ff'], shop: ['ring', '#e2b84a'], rest: ['gourd', '#8bd17c'], treasure: ['ark', '#e2b84a'], boss: ['crown', '#e5322d'] };
 
@@ -216,7 +217,7 @@ function createHtml() {
     <div class="heroes">${HEROES.map(h => `<button class="hero ${c.hero === h.id ? 'on' : ''}" data-a="hero" data-id="${h.id}" aria-pressed="${c.hero === h.id}"><div class="hpic">${heroPic(h.id)}</div><span>${h.t}</span></button>`).join('')}</div>
     <h2 class="sec-t"><span>2</span>태어날 나라</h2>
     <div class="nats">${Object.entries(COUNTRIES).map(([k, n]) => `<button class="nat ${c.nat === k ? 'on' : ''}" data-a="nat" data-id="${k}" aria-pressed="${c.nat === k}"><b>${n.n}</b><small>${n.city} · ${REALMS[n.home].u}</small></button>`).join('')}</div>
-    <div class="nat-d panel"><b>${C.n} · ${C.city}</b><p>${C.d}</p><small>첫 번째 모험: ${REALMS[C.home].n} (${REALMS[C.home].u})</small></div>
+    <div class="nat-d panel"><div class="scene banner nat-pic">${pic(C.img, () => World.scene({ bg: C.bg, seed: hseed('nat' + c.nat) }))}</div><b>${C.n} · ${C.city}</b><p>${C.d}</p><small>첫 번째 모험: ${REALMS[C.home].n} (${REALMS[C.home].u})</small></div>
     <h2 class="sec-t"><span>3</span>이름</h2>
     <div class="namebox"><input id="nm" maxlength="10" value="${esc(c.name)}" placeholder="이름" autocomplete="off" aria-label="이름"><button class="btn" data-a="rname">무작위</button></div>
     <div class="create-go"><button class="btn" data-a="totitle">뒤로</button><button class="btn primary big" data-a="born">태어나기</button></div>
@@ -509,7 +510,7 @@ function codexHtml() {
   }
   if (tab === 'cast') {
     const seen = META.cast || {};
-    body = `<ul class="list al">${castIds.map(id => { const c = CAST[id]; return seen[id] ? `<li><div class="al-pic">${pic(id === 'friend' ? 'n_friend_f' : c.img, () => World.face(c.p, id))}</div><div><b>${id === 'friend' ? '소꿉친구' : c.n}</b><em>${c.t}</em><small>${c.d}</small></div></li>` : `<li class="dim"><div class="al-pic"></div><div><b>？？？</b><small>아직 만나지 못했다</small></div></li>`; }).join('')}</ul>`;
+    body = `<ul class="list al">${castIds.map(id => { const c = CAST[id]; return seen[id] ? `<li><div class="al-pic">${pic(id === 'friend' ? (S && S.fr ? whoImg('friend') : 'n_friend_f') : c.img, () => World.face(c.p, id))}</div><div><b>${id === 'friend' ? '소꿉친구' : c.n}</b><em>${c.t}</em><small>${c.d}</small></div></li>` : `<li class="dim"><div class="al-pic"></div><div><b>？？？</b><small>아직 만나지 못했다</small></div></li>`; }).join('')}</ul>`;
   }
   if (tab === 'end') body = `<ul class="list">${Object.entries(ENDINGS).map(([k, E]) => META.ends[k] ? `<li><b>${E.n}</b><small>${E.t}</small></li>` : `<li class="dim"><b>？？？</b><small>${k === 'human' ? '힌트: 끝까지 맨몸으로' : k === 'slayer' ? '힌트: 빈손에서 시작해 모든 길로' : k === 'god' ? '힌트: 많은 능력, 혹은 신화의 힘' : '아직 보지 못한 결말'}</small></li>`).join('')}</ul>`;
   return `<div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${tab === k ? 'on' : ''}" data-a="cxtab" data-id="${k}">${n}</button>`).join('')}</div>${body}`;
