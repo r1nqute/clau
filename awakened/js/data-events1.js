@@ -285,7 +285,7 @@ evs({
     ]
   },
   t_meteor: {
-    age: 16, t: '운석 낙하', sc: { bg: 'plain', fx: 'cosmic', item: ['gem', '#c8a6ff'] },
+    age: 16, t: '운석 낙하', img: 'b_meteor', sc: { bg: 'plain', fx: 'cosmic', item: ['gem', '#c8a6ff'] },
     x: '새벽에 뒷산으로 별똥별이 떨어졌다. 가장 먼저 도착한 건 당신이었다. 구덩이 한가운데서 보랏빛 돌이 숨 쉬듯 깜빡인다.',
     o: [
       { l: '맨손으로 집는다', c: 'wil:18', e: 'pw:@mut it:stone', x: '돌에서 쏟아진 빛이 혈관을 타고 들어왔다. 당신은 우주를 잠깐 맛보았다.', f: 'cur-30 hp+20 it:stone', fx: '손이 타는 줄 알았다. 돌은 겨우 쥐었지만 반나절을 앓았다.' },
