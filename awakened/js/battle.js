@@ -19,7 +19,7 @@ const Battle = (() => {
   const expDPR = t => t <= 6 ? Math.max(32, 5 + 79 * t) : 479 + 25 * (t - 6);
   const ADAPT = .35; // 실제 주인공의 힘을 이만큼 따라간다: 강하면 적도 조금 강해지고, 약하면 조금 약해진다
   // 적의 체력 = 주인공이 차례마다 주는 피해 × 버티는 차례 수(종류별, 적의 체력 배율로 나눈 값), 적의 공격 = 주인공 최대 체력의 몇 할
-  const KIND_K = { ev: 3.5, mob: 3.45, elite: 3.7, boss: 3.65, herald: 2.2, cosmic: 1.1 };
+  const KIND_K = { ev: 3.5, mob: 3.45, elite: 3.7, boss: 3.65, herald: 2.3, cosmic: 1.18 };
   const KIND_A = { ev: .065, mob: .075, elite: .09, boss: .125, herald: .12, cosmic: .095 };
   const DIFF = [{ n: '쉬움', hp: .8, atk: .72 }, { n: '보통', hp: 1, atk: 1 }, { n: '어려움', hp: 1.2, atk: 1.25 }];
   function diffOf() { const d = typeof META !== 'undefined' && META.set ? META.set.diff : 1; return DIFF[d ?? 1] || DIFF[1]; }
@@ -551,6 +551,24 @@ const Battle = (() => {
     return ev;
   }
 
+  // 동료 자동 지원: 지금 부르기 알맞은 동료 한 명을 고른다 (없으면 null)
+  // 다쳤으면 치유, 큰 공격이 오면 방어, 강한 적에게는 약화와 공격을 아끼지 않는다
+  function asKind(fxs) { return /heal:/.test(fxs) ? 'heal' : /ad:/.test(fxs) ? 'dmg' : /shield:|dodge:|counter:/.test(fxs) ? 'guard' : 'debuff'; }
+  function pickAssist(B, party) {
+    if (!B || B.over || B.assistTurn || B.pSkip) return null;
+    const p = B.p, e = B.e, free = party.filter(a => ALLIES[a] && !B.assistUsed[a]);
+    if (!free.length) return null;
+    const by = k => free.filter(a => asKind(ALLIES[a].as[1]) === k);
+    const adOf = a => +((ALLIES[a].as[1].match(/ad:([\d.]+)/) || [])[1] || 0);
+    const hpR = p.hp / p.maxhp, eR = e.hp / e.maxhp, I = intentInfo(B), big = I.kind === 'c' || (I.lv || 0) >= 3;
+    const heal = by('heal'), guard = by('guard'), dmg = by('dmg'), deb = by('debuff'), tough = e.k !== 'mob';
+    if (hpR <= .5 && heal.length) return heal[0];
+    if ((big || hpR <= .35) && guard.length) return guard[0];
+    if (deb.length && eR > .4 && (tough || B.round <= 1)) return deb[0];
+    if (dmg.length && (tough || eR > .35)) return dmg.sort((a, b) => adOf(b) - adOf(a))[0];
+    return null;
+  }
+
   function enemyTurn(B) {
     const ev = [], e = B.e;
     if (B.over) return ev;
@@ -654,5 +672,5 @@ const Battle = (() => {
     return false;
   }
 
-  return { opWin, newBattle, beginPlayerTurn, act, assist, enemyTurn, endRound, intentInfo, skillList, parseFx, tierBase, ST_NAME, DEBUFF, estimate, makeFoe, affinity, DIFF };
+  return { pickAssist, opWin, newBattle, beginPlayerTurn, act, assist, enemyTurn, endRound, intentInfo, skillList, parseFx, tierBase, ST_NAME, DEBUFF, estimate, makeFoe, affinity, DIFF };
 })();

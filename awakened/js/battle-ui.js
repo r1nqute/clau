@@ -42,6 +42,7 @@ const BUI = (() => {
     if (sc.intro) { log(fmt(sc.intro), 'sys'); if (sc.ctx === 'final' || sc.kind === 'boss') mech(fmt(sc.intro)); }
     if (F.k === 'cosmic') log(`${COSMIC[sc.foe].d}`, 'm');
     await turnStart();
+    if (!B.over) await autoAssist();
     busy = false;
     if (B.over) return finish();
     drawAll();
@@ -67,9 +68,19 @@ const BUI = (() => {
     if (!B.over) { await sleep(260); await play(Battle.enemyTurn(B)); }
     if (!B.over) await play(Battle.endRound(B));
     if (!B.over) await turnStart();
+    if (!B.over) await autoAssist();
     busy = false;
     if (B.over) return finish();
     drawAll();
+  }
+  // 동료 자동 지원(설정에서 끌 수 있다): 내 차례가 올 때 알맞은 동료가 알아서 돕는다
+  async function autoAssist() {
+    if (!B || B.over || !META.set.autoAs) return;
+    const id = Battle.pickAssist(B, battleParty());
+    if (!id) return;
+    drawAll(); lock();
+    await sleep(220);
+    await play(Battle.assist(B, id).map(e => e.t === 'assist' ? Object.assign(e, { auto: 1 }) : e));
   }
   async function doOpWin() {
     if (busy || !B || B.over || !S.op) return;
@@ -146,7 +157,7 @@ const BUI = (() => {
       case 'defend': float('p', '방어', 'buff'); log('방어 태세. 받는 피해가 크게 줄어든다', 'p'); Snd.play('buff'); await sleep(260); return;
       case 'flee': log('전투에서 빠져나왔다', 'sys'); await sleep(300); return;
       case 'fleefail': log('도망치지 못했다!', 'sys'); await sleep(360); return;
-      case 'assist': { const A = ALLIES[e.ally]; await cutin(A.as[0], A.n, pic(A.img, () => World.face(A.p, e.ally)), 'ally'); log(`${A.n}의 지원 · ${A.as[0]}`, 'p'); return; }
+      case 'assist': { const A = ALLIES[e.ally]; await cutin(A.as[0], e.auto ? `${A.n} · 자동 지원` : A.n, pic(A.img, () => World.face(A.p, e.ally)), 'ally', e.auto ? 700 : 0); log(`${A.n}의 지원 · ${A.as[0]}`, 'p'); return; }
       case 'charge': log(`${jo(F.n, '이가')} 힘을 모은다. 다음 차례에 '${e.n}'!`, 'e big'); mech(`${e.n} 준비 중 · 방어하면 피해가 크게 준다`); pulse('#btScene'); drawBars(); await sleep(600); return;
       case 'phase': drawBars(); await banner(`제${e.n}형태`, `${jo(F.n, '이가')} 모습을 바꾼다`, e.n === 3 ? '이것이 마지막이다' : ''); log(`${F.n} 제${e.n}형태`, 'm'); return;
       case 'revive': float('e', '부활', 'heal'); log(`${jo(F.n, '이가')} 되살아났다! 그의 죽음은 다른 곳에 숨겨져 있다`, 'm'); drawBars(); await sleep(700); return;
@@ -268,12 +279,12 @@ const BUI = (() => {
   }
   function mech(text) { const m = $('#btMech'); if (!m) return; m.textContent = text; m.classList.remove('on'); void m.offsetWidth; m.classList.add('on'); }
 
-  async function cutin(title, sub, picHtml, cls = '') {
+  async function cutin(title, sub, picHtml, cls = '', ms = 0) {
     const fx = $('#fx');
     fx.innerHTML = `<div class="cutin ${cls}"><div class="ci-band"></div><div class="ci-pic">${picHtml}</div><div class="ci-t"><small>${esc(sub)}</small><b>${esc(title)}</b></div></div>`;
     fx.hidden = false;
     if (cls !== 'ally') { Snd.play(cls === 'aw' ? 'aw' : 'ult'); vib([50, 30, 90]); } else Snd.play('buff');
-    await sleep(RM() ? 800 : cls === 'ally' ? 900 : 1250);
+    await sleep(ms || (RM() ? 800 : cls === 'ally' ? 900 : 1250));
     fx.hidden = true; fx.innerHTML = '';
   }
   async function banner(big, title, sub) {
@@ -293,7 +304,7 @@ const BUI = (() => {
   function alliesHtml() {
     if (!B) return '';
     const party = battleParty();
-    return `<p class="hint">동료 지원은 전투마다 동료 한 명당 한 번, 차례마다 한 번 쓸 수 있고 차례를 쓰지 않는다.${S.allies.length > party.length ? ` 함께 싸우는 동료는 가까운 순서로 ${PARTY_MAX}명까지다.` : ''}</p><ul class="list al">${party.map(a => {
+    return `<p class="hint">${META.set.autoAs ? '동료 자동 지원이 켜져 있다. 내 차례가 오면 알맞은 동료가 알아서 돕는다. 여기서 직접 부를 수도 있다. ' : ''}동료 지원은 전투마다 동료 한 명당 한 번, 차례마다 한 번 쓸 수 있고 차례를 쓰지 않는다.${S.allies.length > party.length ? ` 함께 싸우는 동료는 가까운 순서로 ${PARTY_MAX}명까지다.` : ''}</p><ul class="list al">${party.map(a => {
       const A = ALLIES[a], used = B.assistUsed[a];
       const ad = A.as[1].match(/ad:([\d.]+)/);
       return `<li><div class="al-pic">${pic(A.img, () => World.face(A.p, a))}</div><div><b>${A.n}</b><small>${[A.as[0], ad ? `위력 ${powWord(+ad[1])}` : '', fxText(A.as[1].replace(/ad:[\d.]+/, ''))].filter(Boolean).join(' · ')}</small></div><button class="btn sm" data-a="assist" data-id="${a}" ${used || B.assistTurn || busy ? 'disabled' : ''}>${used ? '사용함' : '지원'}</button></li>`;

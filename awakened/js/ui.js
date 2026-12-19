@@ -72,7 +72,12 @@ function bgScene(bg, seed, extra = {}) { const k = bgImg(bg); return k ? pic(k) 
 function foeScene(id, bgKey) {
   const F = FOES[id];
   const bgk = F.k === 'cosmic' ? 'void' : F.k === 'herald' ? 'title' : (bgKey || REALMS[S.realm].bg);
-  return pic(F.img === 'n_friend' ? whoImg('friend') : F.img, () => World.scene({ bg: bgk, fig: F.a, seed: hseed(id), tone: F.k === 'cosmic' ? .2 : .12 }));
+  return pic(F.img === 'n_friend' ? whoImg('friend') : F.img, () => {
+    // 아직 그림이 없는 적: 그 세계의 그림을 어둡게 깔고, 그 위에 적을 그린다
+    const bk = bgImg(bgk) || (IMGS.has('b_' + bgk) ? 'b_' + bgk : null);
+    if (bk) return `<img class="hy-bg" src="img/${bk}.webp" alt="" decoding="async">${World.figSvg(F.a, hseed(id)).replace('<svg ', '<svg class="hy-fig" ')}<i class="hy-vig"></i>`;
+    return World.scene({ bg: bgk, fig: F.a, seed: hseed(id), tone: F.k === 'cosmic' ? .2 : .12 });
+  });
 }
 const NODE_ICON = { battle: ['sword', '#c8ccd4'], elite: ['helmet', '#e5322d'], event: ['scroll', '#e2c98a'], meet: ['mask', '#7fd4ff'], shop: ['ring', '#e2b84a'], rest: ['gourd', '#8bd17c'], treasure: ['ark', '#e2b84a'], boss: ['crown', '#e5322d'] };
 
@@ -737,7 +742,7 @@ function settingsHtml() {
   const t = (k, n, d) => `<li><div><b>${n}</b><small>${d}</small></div><button class="btn sm tog ${META.set[k] ? 'on' : ''}" data-a="set" data-id="${k}" aria-pressed="${!!META.set[k]}">${META.set[k] ? '켜짐' : '꺼짐'}</button></li>`;
   const D = META.set.diff ?? 1;
   const diff = `<li class="diff"><div><b>난이도</b><small>${['적이 약하다. 이야기를 편하게 즐기고 싶을 때', '처음 하는 사람에게 알맞다', '적이 훨씬 강하다. 판단 하나하나가 생사를 가른다'][D]}</small></div><div class="seg" role="group" aria-label="난이도">${['쉬움', '보통', '어려움'].map((n, i) => `<button class="btn sm ${D === i ? 'on' : ''}" data-a="diff" data-id="${i}" aria-pressed="${D === i}">${n}</button>`).join('')}</div></li>`;
-  return `<ul class="list set">${diff}${t('snd', '효과음', '전투와 선택의 짧은 소리')}${t('vib', '진동', '맞았을 때 휴대폰 진동')}${t('fast', '빠른 연출', '전투 연출 속도 두 배')}${t('motion', '화면 움직임', '장면 전환·그림 움직임 효과')}</ul>
+  return `<ul class="list set">${diff}${t('snd', '효과음', '전투와 선택의 짧은 소리')}${t('vib', '진동', '맞았을 때 휴대폰 진동')}${t('autoAs', '동료 자동 지원', '전투에서 알맞은 때에 동료가 알아서 돕는다. 끄면 동료 단추로 직접 부른다')}${t('fast', '빠른 연출', '전투 연출 속도 두 배')}${t('motion', '화면 움직임', '장면 전환·그림 움직임 효과')}</ul>
     <div class="danger"><b>기록 초기화</b><small>도감, 결말, 저장된 생을 모두 지운다.</small><button class="btn sm ${UI.resetArm ? 'warn' : ''}" data-a="reset">${UI.resetArm ? '한 번 더 누르면 지운다' : '초기화'}</button></div>`;
 }
 

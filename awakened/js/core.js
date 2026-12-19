@@ -33,7 +33,7 @@ function jo(w, pair) {
 }
 
 let S = null;      // 지금 판
-let META = { pw: {}, foes: {}, ends: {}, cast: {}, runs: 0, best: 0, set: { snd: 1, vib: 1, fast: 0, diff: 1, motion: 1 } };
+let META = { pw: {}, foes: {}, ends: {}, cast: {}, runs: 0, best: 0, set: { snd: 1, vib: 1, fast: 0, diff: 1, motion: 1, autoAs: 1 } };
 
 /* ── 저장 ── */
 function save() { try { if (S) localStorage.setItem(SAVE_KEY, JSON.stringify(S)); localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) { /* 저장 불가 환경 */ } }
