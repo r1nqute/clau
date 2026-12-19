@@ -194,7 +194,7 @@ const BUI = (() => {
       return `<button class="sk ${sk.ult ? 'ult' : ''} ${sk.basic ? 'basic' : ''} ${sk.ult && ok ? 'ready' : ''}" data-a="sk" data-i="${i}" ${ok ? '' : 'disabled'} style="--ec:${Art.ec(sk.e || 'phys')}"><b>${sk.n}</b><small>${cost}${sk.m > 0 ? ` · 위력 ${powWord(sk.m)}` : ''}</small>${sk.fx ? `<i>${fxText(sk.fx)}</i>` : ''}</button>`;
     };
     const nIt = Object.keys(S.items).filter(k => ITEMS[k] && ITEMS[k].b && S.items[k] > 0).reduce((a, k) => a + S.items[k], 0);
-    const nAl = S.allies.filter(a => !B.assistUsed[a]).length;
+    const nAl = battleParty().filter(a => !B.assistUsed[a]).length;
     const canFlee = S.scr.ctx === 'node' && S.scr.kind === 'mob';
     el.className = 'bt-acts' + (busy ? ' locked' : '');
     el.innerHTML = `${tabs}<div class="sks">${shown.map(btn).join('')}</div>`;
@@ -256,7 +256,8 @@ const BUI = (() => {
   }
   function alliesHtml() {
     if (!B) return '';
-    return `<p class="hint">동료 지원은 전투마다 동료 한 명당 한 번, 차례마다 한 번 쓸 수 있고 차례를 쓰지 않는다.</p><ul class="list al">${S.allies.map(a => {
+    const party = battleParty();
+    return `<p class="hint">동료 지원은 전투마다 동료 한 명당 한 번, 차례마다 한 번 쓸 수 있고 차례를 쓰지 않는다.${S.allies.length > party.length ? ` 함께 싸우는 동료는 가까운 순서로 ${PARTY_MAX}명까지다.` : ''}</p><ul class="list al">${party.map(a => {
       const A = ALLIES[a], used = B.assistUsed[a];
       const ad = A.as[1].match(/ad:([\d.]+)/);
       return `<li><div class="al-pic">${pic(A.img, () => World.face(A.p, a))}</div><div><b>${A.n}</b><small>${[A.as[0], ad ? `위력 ${powWord(+ad[1])}` : '', fxText(A.as[1].replace(/ad:[\d.]+/, ''))].filter(Boolean).join(' · ')}</small></div><button class="btn sm" data-a="assist" data-id="${a}" ${used || B.assistTurn || busy ? 'disabled' : ''}>${used ? '사용함' : '지원'}</button></li>`;
@@ -271,7 +272,7 @@ const BUI = (() => {
     else if (a === 'items') { if (!busy) openSheet('items'); }
     else if (a === 'useitem') { closeSheet(); if (S.items[d.id] > 0 && ITEMS[d.id].b) doAct({ type: 'item', id: d.id }); }
     else if (a === 'allies') { if (!busy) openSheet('allies'); }
-    else if (a === 'assist') { closeSheet(); if (S.allies.includes(d.id)) doAssist(d.id); }
+    else if (a === 'assist') { closeSheet(); if (battleParty().includes(d.id)) doAssist(d.id); }
     else if (a === 'ptab') { UI.tab = +d.i; drawActs(); }
   }
 

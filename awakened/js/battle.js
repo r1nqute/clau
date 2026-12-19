@@ -12,9 +12,10 @@ const Battle = (() => {
   const rnd = () => Math.random();
   const R = Math.round;
 
-  function tierBase(t) { return { atk: 1 + 1.25 * t, def: 3 + 4 * t, spd: 6 + 3 * t, hp: 230 + 65 * t }; }
+  // 뒤로 갈수록 적이 더 가파르게 강해진다 (주인공도 그만큼 자라므로)
+  function tierBase(t) { return { atk: 1 + 1.25 * t + .12 * t * t, def: 3 + 4 * t, spd: 6 + 3 * t, hp: 230 + 65 * t + 6 * t * t }; }
   const KIND_HP = { ev: 1, mob: 1, elite: .9, boss: .9, herald: .75, cosmic: .4 };
-  const KIND_ATK = { herald: .9, cosmic: .8 };
+  const KIND_ATK = { herald: .95, cosmic: .9 };
 
   /* ── 효과 문자열 해석 ── */
   function parseFx(fx) {

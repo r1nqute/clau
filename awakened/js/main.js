@@ -3,7 +3,7 @@
 
 function boot(data) {
   loadMeta();
-  if (data && data.S) { S = data.S; UI.scr = data.scr || 'game'; }
+  if (data && data.S) { S = data.S; registerRun(); UI.scr = data.scr || 'game'; }
   render();
 }
 window.claude?.hot?.snapshot?.(() => ({ S, scr: UI.scr }));

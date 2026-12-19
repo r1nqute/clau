@@ -430,3 +430,48 @@ button:disabled { cursor: default; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .fl { animation: none; opacity: 1; }
 }
+
+/* 세로 초상 그림이 장면 틀에 들어갈 때 */
+.scene > img.port { object-position: 50% 16%; }
+
+/* 장면 속 인물: 오른쪽에서 겹쳐 나오는 초상 */
+.who { position: absolute; right: 0; top: 0; bottom: 0; width: 44%; pointer-events: none; }
+.who-pic { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%); mask-image: linear-gradient(to right, transparent 0, #000 22%); }
+.who-pic > img, .who-pic > svg { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 12%; }
+.who-n { position: absolute; right: 6px; bottom: 6px; max-width: calc(100% - 10px); background: var(--ink); color: #fff; padding: 2px 8px 3px; border-left: 4px solid var(--wc, var(--red)); line-height: 1.25; text-align: right; }
+.who-n b { display: block; font-size: 13.5px; }
+.who-n small { display: block; font-size: 10.5px; opacity: .8; }
+.scene.short .who { width: 36%; }
+
+/* 막간 쉼터 */
+.hub .scene { margin-bottom: 0; }
+.hub-left { margin-top: 6px; font-size: 13px; color: var(--ink2); }
+.hub-left b { color: var(--red); letter-spacing: .15em; margin-left: 4px; }
+.hub-list { display: grid; gap: 10px; margin-top: 4px; }
+.hub-c { display: flex; align-items: stretch; gap: 10px; width: 100%; text-align: left; padding: 0; border: 3px solid var(--ink); background: var(--card); box-shadow: var(--sh2); min-height: 84px; }
+.hub-c:active { transform: translate(2px, 2px); box-shadow: none; }
+.hc-pic { width: 76px; flex: 0 0 auto; border-right: 3px solid var(--ink); background: #222; overflow: hidden; }
+.hc-pic > img, .hc-pic > svg { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 14%; }
+.hub-c.solo .hc-pic { background: var(--paper2); display: grid; place-items: center; }
+.hub-c.solo .hc-pic > svg { width: 58px; height: 58px; }
+.hc-b { flex: 1; min-width: 0; padding: 7px 10px 8px 0; }
+.hc-b em { display: inline-block; font-style: normal; font-size: 11px; font-weight: 900; background: var(--ink); color: #fff; padding: 0 6px; }
+.hub-c.new .hc-b em { background: var(--red); }
+.hc-b b { display: block; font-size: 16px; line-height: 1.3; margin-top: 2px; }
+.hc-b small { display: block; font-size: 12px; color: var(--ink2); line-height: 1.35; }
+.hc-t { display: block; font-size: 12.5px; font-weight: 700; color: var(--red2); margin-top: 2px; }
+
+/* 인연 목록 */
+.list.rel li.dead { opacity: .6; }
+.hearts { color: var(--red); letter-spacing: .05em; margin-left: 4px; font-size: 12px; }
+.omen.last { border-left-color: var(--ink); }
+.omen.last b { color: var(--ink); }
+
+/* 그 뒤의 이야기 */
+.epi { text-align: left; margin: 14px 0 10px; border-top: 3px solid var(--ink); padding-top: 8px; }
+.epi h4 { font-family: var(--disp); font-weight: 400; font-size: 18px; margin: 0 0 8px; }
+.epi-r { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+.epi-pic { width: 52px; height: 64px; flex: 0 0 auto; border: 2px solid var(--ink); overflow: hidden; background: #222; }
+.epi-pic > img, .epi-pic > svg { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 14%; }
+.epi-r p { margin: 0; font-size: 14px !important; line-height: 1.55; }
+.epi-r p b { display: block; font-size: 13px; color: var(--red2); }

@@ -11,31 +11,57 @@ const ENDINGS = {
   fallen: { n: '스러진 별', t: '이야기는 여기서 끝난다', d: '당신은 쓰러졌다. 하지만 당신이 지킨 사람들, 당신이 건넨 손, 당신이 남긴 발자국은 사라지지 않는다. 언젠가 누군가가 그 길을 따라 다시 하늘에 도전할 것이다.' }
 };
 
-const ACT_AGE = [0, 18, 21, 24];
+const ACT_AGE = [0, 18, 20, 22, 24];
+const HERALD_T = 7.6, COSMIC_T = 8.4;
 const BATTLE_ITEMS = ['potion', 'hipotion', 'elixir', 'ether', 'bomb', 'smoke', 'limit', 'ankh', 'antidote'];
 const RARE_ITEMS = ['ambrosia', 'apple', 'peach', 'manual', 'phoenix'];
-const NODE_N = { battle: '전투', elite: '강적', event: '사건', shop: '상점', rest: '휴식', treasure: '보물', boss: '지배자' };
-const NODE_D = { battle: '이 세계의 적과 싸운다', elite: '위험하지만 보상이 크다', event: '무슨 일이 기다릴까', shop: '물건을 사고 치료받는다', rest: '쉬거나 수련한다', treasure: '무언가 묻혀 있다', boss: '이 세계의 지배자' };
+const NODE_N = { battle: '전투', elite: '강적', event: '사건', meet: '만남', shop: '상점', rest: '휴식', treasure: '보물', boss: '지배자' };
+const NODE_D = { battle: '이 세계의 적과 싸운다', elite: '위험하지만 보상이 크다', event: '무슨 일이 기다릴까', meet: '누군가와 마주친다', shop: '물건을 사고 치료받는다', rest: '쉬거나 수련한다', treasure: '무언가 묻혀 있다', boss: '이 세계의 지배자' };
+const ARC_OF = { friend: ['n_friend1', 'n_friend2'], rei: ['n_rei1', 'n_rei2'], olga: ['n_olga1', 'n_olga2'] };
+for (const id of CAST_ARC) ARC_OF[id] = [1, 2, 3].map(i => `n_${id}${i}`).filter(e => EV[e]);
 
 const Flow = (() => {
   /* ── 인생 계획 ── */
   function plan() {
-    S.q = [
+    const life = [
       { k: 'ev', id: S.pw.length ? 'c_first' : 'c_nopower' },
-      { k: 'ev', pool: 'c' }, { k: 'ev', pool: 'c' },
-      { k: 'ev', pool: 't' }, { k: 'ev', id: 't_path' }, { k: 'ev', pool: 't' },
+      { k: 'ev', id: 's_friend0' },
+      { k: 'ev', pool: 'c', to: 9 },
+      { k: 'ev', id: 'c_comet' },
+      { k: 'ev', pool: 'c', to: 11 }, { k: 'ev', pool: 'c', to: 12 },
+      { k: 'ev', id: 't_friend' },
+      { k: 'npc', first: 1 },
+      { k: 'ev', pool: 't', to: 15 },
+      { k: 'ev', id: 't_rival' }, { k: 'ev', id: 't_path' },
+      { k: 'npc', first: 1 },
+      { k: 'ev', pool: 't', to: 16 },
+      { k: 'ev', id: 's_olga1' },
+      { k: 'ev', pool: 't', to: 17 },
+      { k: 'npc' },
+      { k: 'ev', id: 's_irb' },
+      { k: 'ev', pool: 't', to: 17 }
+    ];
+    S.q = life.concat([
       { k: 'chapter', act: 1 },
       { k: 'awaken' },
+      { k: 'ev', id: 's_aster1' }, { k: 'ev', id: 's_rei2' },
+      { k: 'hub', n: 4, age: 19 },
       { k: 'realm' }, { k: 'chapter', act: 2 },
-      { k: 'ev', id: 'i_omen' },
+      { k: 'ev', id: 'i_omen' }, { k: 'ev', id: 's_truth' }, { k: 'ev', id: 's_zero' },
+      { k: 'hub', n: 4, age: 21 },
       { k: 'realm' }, { k: 'chapter', act: 3 },
+      { k: 'ev', id: 's_kidnap' }, { k: 'ev', id: 's_olga_sac' },
+      { k: 'hub', n: 4, age: 23 },
+      { k: 'ev', id: 's_gather' },
+      { k: 'realm' }, { k: 'chapter', act: 4 },
+      { k: 'ev', id: 's_rescue' },
       { k: 'ev', id: 'i_converge' },
       { k: 'herald' },
       { k: 'ev', id: 'i_final' },
       { k: 'cosmic' },
       { k: 'ev', id: 'i_victory' },
       { k: 'ending' }
-    ];
+    ]);
   }
 
   function start() { plan(); S.phase = 'life'; S.age = 7; next(); }
@@ -45,34 +71,43 @@ const Flow = (() => {
     if (!st) { S.scr = { k: 'ending' }; finishRun(); return; }
     switch (st.k) {
       case 'ev': {
-        const id = st.id || pickEv(st.pool);
-        if (!id) return next();
+        const id = st.id || pickEv(st.pool, st.to);
+        if (!id || !EV[id]) return next();
         enterEvent(id, 'q');
         break;
       }
+      case 'npc': {
+        const pr = npcEv({ first: st.first });
+        if (!pr) return next();
+        enterEvent(pr[0], 'q', pr[1]);
+        break;
+      }
+      case 'hub': S.age = Math.max(S.age, st.age); S.hubN = (S.hubN || 0) + 1; openHub(st.n); break;
       case 'chapter': {
-        S.act = st.act; S.phase = 'act'; S.age = ACT_AGE[st.act]; S.awEligible = true;
+        S.act = st.act; S.phase = 'act'; S.age = ACT_AGE[st.act]; S.awEligible = true; S.cur = S.st.hp; // 장이 바뀌는 사이 몸을 회복한다
         if (!S.visited.includes(S.realm)) S.visited.push(S.realm);
         S.scr = { k: 'chapter', act: st.act };
         break;
       }
       case 'awaken': if (S.aw) return next(); enterEvent('i_awaken', 'q'); break;
       case 'realm': S.scr = { k: 'realm', opts: realmOpts() }; break;
-      case 'herald': S.age = 25; S.phase = 'final'; S.flags.knowent = 1; S.scr = battleScr(COSMIC[S.entity].herald, 6.6, 'final'); break;
-      case 'cosmic': S.scr = battleScr(S.entity, 7.2, 'final'); break;
+      case 'herald': S.age = 25; S.phase = 'final'; S.flags.knowent = 1; S.scr = battleScr(COSMIC[S.entity].herald, HERALD_T, 'final'); break;
+      case 'cosmic': S.scr = battleScr(S.entity, COSMIC_T, 'final'); break;
       case 'ending': finishRun(); break;
       default: next();
     }
   }
 
   /* ── 사건 고르기 ── */
-  const FIXED = ['c_first', 'c_nopower', 't_path'];
-  function pickEv(pool) {
+  const FIXED = ['c_first', 'c_nopower', 't_path', 'c_comet', 't_friend', 't_rival'];
+  function pickEv(pool, to) {
     const pre = { c: 'c_', t: 't_', g: 'g_' }[pool];
     let ids = Object.keys(EV).filter(id => id.startsWith(pre) && !FIXED.includes(id) && !S.evUsed.includes(id) && cond(EV[id].q));
     if (pool === 'c' || pool === 't') {
+      // 나이 순서가 어긋나지 않게: 지금 나이 이후, 다음 큰 사건 이전
+      const fit = ids.filter(id => !EV[id].age || (EV[id].age >= S.age && (!to || EV[id].age <= to)));
       const later = ids.filter(id => !EV[id].age || EV[id].age >= S.age);
-      if (later.length) ids = later;
+      ids = fit.length ? fit : later.length ? later : ids;
     }
     if (!ids.length) return null;
     const w = {}; for (const id of ids) w[id] = EV[id].q ? 3 : 2; // 조건이 붙은 사건은 내 이야기라서 더 자주
@@ -85,9 +120,14 @@ const Flow = (() => {
     return pickEv('g') || (ids.length ? pick(ids) : pick(Object.keys(EV).filter(id => id.startsWith('g_'))));
   }
 
-  function enterEvent(id, ctx) {
+  function enterEvent(id, ctx, npc) {
     const E = EV[id];
-    if (!S.evUsed.includes(id)) S.evUsed.push(id);
+    if (id.startsWith('x_')) {
+      S.xUsed = S.xUsed || {}; S.xUsed[id] = (S.xUsed[id] || 0) + 1;
+      S.cn = npc || S.cn;
+      const x = npcOf(S.cn); if (x) { x.last = (S.evN || 0); (x.done = x.done || []).push(id); }
+    } else if (!S.evUsed.includes(id)) S.evUsed.push(id);
+    S.evN = (S.evN || 0) + 1;
     if (E.age) S.age = Math.max(S.age, E.age);
     const vis = [];
     E.o.forEach((o, i) => { if (cond(o.q)) vis.push(i); });
@@ -103,6 +143,7 @@ const Flow = (() => {
     return null;
   }
   function resolveFoe(b) {
+    if (b === '@npc') return S.cn && FOES[S.cn] ? S.cn : 'gatebeast';
     if (b === '@mob') return pick(REALMS[S.realm].mob);
     if (b === '@elite') return REALMS[S.realm].elite;
     return b;
@@ -129,34 +170,138 @@ const Flow = (() => {
     S.scr = { k: 'res', id: sc.id, ci: i, text: fmt(text), chips, ok, check: o.c ? o.c.split(':')[0] : null, back: sc.ctx };
   }
   function evTier() {
-    if (S.act === 0) return S.age < 13 ? 0 : .4;
-    return tierAt(S.map ? S.map.row : 0);
+    if (S.act === 0) return S.age < 13 ? 0 : S.age < 16 ? .25 : .45;
+    return tierAt(S.map ? S.map.row : 5);
   }
 
   function resDone() {
     const sc = S.scr;
     if (sc.endNow || S.ending) { finishRun(); return; }
-    if (sc.back === 'node') nodeDone(); else next();
+    if (sc.back === 'node') nodeDone();
+    else if (sc.back === 'hub') hubDone();
+    else next();
+  }
+
+  /* ── 능력자들: 판마다 생긴 사람들과의 사건 ── */
+  // 사건 틀과 사람을 함께 고른다. o.first: 처음 만나는 사람만
+  function npcEv(o = {}) {
+    if (!S.npcs) return null;
+    const used = S.xUsed || {}, keep = S.cn;
+    const ids = Object.keys(EV).filter(id => id.startsWith('x_') && (used[id] || 0) < (EV[id].max || 2) && (!o.first || EV[id].first) && !(o.not || []).includes(id));
+    const opts = [];
+    for (const id of ids) {
+      const E = EV[id], who = [];
+      for (const x of S.npcs) {
+        if ((o.notNpc || []).includes(x.id)) continue;
+        const r = S.rel[x.id];
+        if (E.first && r && r.s) continue;
+        if (E.later && !(r && r.s)) continue;
+        if (!!E.cult !== !!x.cult) continue;
+        if ((x.done || []).includes(id)) continue; // 같은 사람과 같은 일은 한 번만
+        if (x.last != null && (S.evN || 0) - x.last < 3) continue; // 같은 사람을 연달아 만나지 않게
+        S.cn = x.id;
+        if (!cond(E.q)) continue;
+        // 고향이 지금 세계인 사람, 이미 친한 사람을 더 자주 만난다
+        const C = COUNTRIES[x.nat];
+        let w = 1;
+        if (S.act === 0 ? x.nat === S.nat : C.home === S.realm) w += 2;
+        if (r && r.b > 0) w += Math.min(4, r.b * .5);
+        who.push([x.id, w]);
+      }
+      if (!who.length) continue;
+      let tw = E.first ? 1.4 : E.cult ? 3.2 : E.later ? 2.4 : 1.6;
+      if (E.first && Object.values(S.rel).filter(r => r.s).length < 4) tw += 1.5;
+      opts.push([id, who, tw]);
+    }
+    S.cn = keep;
+    if (!opts.length) return null;
+    const pickedId = wpick(Object.fromEntries(opts.map(([id, , w]) => [id, w])));
+    const who = opts.find(p => p[0] === pickedId)[1];
+    return [pickedId, wpick(Object.fromEntries(who))];
+  }
+
+  // 주요 인물 이야기의 다음 장면
+  function nextArc(id) {
+    const r = S.rel[id];
+    if (r && r.dead) return null;
+    for (const e of ARC_OF[id] || []) { if (!S.evUsed.includes(e) && EV[e] && cond(EV[e].q)) return e; }
+    return null;
+  }
+  function arcCands(prefHome) {
+    const all = Object.keys(ARC_OF).map(id => [id, nextArc(id)]).filter(([, e]) => e);
+    if (!all.length) return [];
+    const known = all.filter(([id]) => S.rel[id] && S.rel[id].s), fresh = all.filter(([id]) => !(S.rel[id] && S.rel[id].s));
+    if (prefHome) {
+      const home = all.filter(([id]) => CAST[id].home === S.realm);
+      if (home.length) return shuffle(home);
+    }
+    return shuffle(known).sort((a, b) => S.rel[b[0]].b - S.rel[a[0]].b).concat(shuffle(fresh));
+  }
+
+  /* ── 쉼터: 장과 장 사이, 누구와 시간을 보낼지 고른다 ── */
+  function openHub(n) {
+    S.hub = { left: n, n };
+    S.xUsed = S.xUsed || {};
+    hubOpts();
+  }
+  function hubOpts(prev) {
+    const H = S.hub, opts = [];
+    // 앞서 보여 준 선택지 가운데 아직 유효한 것은 그대로 둔다
+    const stillOk = o => {
+      if (o.ev === 'h_train') return false;
+      if (o.npc) { const keep = S.cn; S.cn = o.who; const ok = (S.xUsed[o.ev] || 0) < (EV[o.ev].max || 2) && cond(EV[o.ev].q); S.cn = keep; return ok; }
+      return nextArc(o.who) === o.ev;
+    };
+    const kept = (prev || []).filter(stillOk);
+    const arcKept = kept.filter(o => !o.npc), npcKept = kept.filter(o => o.npc);
+    const arcs = arcCands().filter(([id]) => !arcKept.some(o => o.who === id));
+    const known = arcs.filter(([id]) => S.rel[id] && S.rel[id].s), fresh = arcs.filter(([id]) => !(S.rel[id] && S.rel[id].s));
+    const take = arcKept.map(o => [o.who, o.ev]);
+    for (const a of known.slice(0, 2).concat(fresh.slice(0, 1), arcs)) { if (take.length >= 3) break; if (!take.some(t => t[0] === a[0])) take.push(a); }
+    for (const [id, e] of take) opts.push({ ev: e, who: id });
+    const npcTaken = npcKept.map(o => o.who), evTaken = npcKept.map(o => o.ev);
+    opts.push(...npcKept);
+    while (opts.filter(o => o.npc).length < 2) {
+      const pr = npcEv({ notNpc: npcTaken, not: evTaken });
+      if (!pr) break;
+      npcTaken.push(pr[1]); evTaken.push(pr[0]);
+      opts.push({ ev: pr[0], who: pr[1], npc: 1 });
+    }
+    opts.push({ ev: 'h_train', who: null });
+    S.scr = { k: 'hub', left: H.left, n: H.n, opts };
+  }
+  function pickHub(i) {
+    const o = S.scr.opts[i];
+    if (!o) return;
+    S.hub.left--;
+    S.hub.prev = S.scr.opts.filter(p => p !== o);
+    enterEvent(o.ev, 'hub', o.npc ? o.who : null);
+  }
+  function hubDone() {
+    if (S.hub && S.hub.left > 0) hubOpts(S.hub.prev);
+    else { S.hub = null; next(); }
   }
 
   /* ── 지도 ── */
-  function tierAt(row) { return +([0, .8, 2.6, 4.6][S.act] + row * .2).toFixed(2); }
+  function tierAt(row) { return +([0, .6, 2.0, 3.5, 5.0][S.act] + row * .2).toFixed(2); }
 
   function buildMap() {
     const rows = [];
     const R = REALMS[S.realm];
-    let eliteUsed = false;
-    for (let r = 0; r < 5; r++) {
+    let elites = 0;
+    const last = 6;
+    for (let r = 0; r <= last; r++) {
       const n = r === 0 ? 2 : 3;
       let types;
       if (r === 0) types = ['battle', 'event'];
-      else if (r === 4) types = [pick(['rest', 'shop']), 'battle', 'event'];
+      else if (r === last) types = [pick(['rest', 'shop']), 'battle', pick(['meet', 'event'])];
       else {
-        const w = { battle: 3, event: 3, shop: 1.1, rest: 1, treasure: 1.1 };
-        if (r >= 2 && !eliteUsed) w.elite = 1.6;
+        const w = { battle: 3, event: 2.6, meet: 1.8, shop: 1, rest: 1, treasure: 1 };
+        if (r >= 2 && elites < 2) w.elite = 1.5;
+        if (r === 1) w.meet = 2.6;
         types = [];
         while (types.length < n) { const t = wpick(w); types.push(t); delete w[t]; }
-        if (types.includes('elite')) eliteUsed = true;
+        if (types.includes('elite')) elites++;
       }
       rows.push(shuffle(types).map(t => ({ t, foe: t === 'battle' ? pick(R.mob) : t === 'elite' ? R.elite : null })));
     }
@@ -176,10 +321,21 @@ const Flow = (() => {
       case 'elite': S.scr = battleScr(node.foe, tier + .2, 'node', { kind: 'elite' }); break;
       case 'boss': S.scr = battleScr(node.foe, tier, 'node', { kind: 'boss' }); break;
       case 'event': enterEvent(realmEv(), 'node'); break;
+      case 'meet': meetNode(); break;
       case 'shop': S.scr = { k: 'shop', stock: shopStock(), heal: 25 + 15 * S.act, healed: 0 }; break;
       case 'rest': S.scr = { k: 'rest' }; break;
       case 'treasure': treasure(); break;
     }
+  }
+
+  // 만남 칸: 주요 인물의 다음 이야기, 아니면 이 세계에서 마주친 능력자
+  function meetNode() {
+    const arcs = arcCands(true);
+    if (arcs.length && rnd() < .55) { enterEvent(arcs[0][1], 'node'); return; }
+    const pr = npcEv();
+    if (pr) { enterEvent(pr[0], 'node', pr[1]); return; }
+    if (arcs.length) { enterEvent(arcs[0][1], 'node'); return; }
+    enterEvent(realmEv(), 'node');
   }
 
   function nodeDone() {
@@ -192,7 +348,7 @@ const Flow = (() => {
 
   /* ── 전투 ── */
   function battleScr(foe, tier, ctx, extra = {}) {
-    META.foes[foe] = 1;
+    if (!FOES[foe].npc) META.foes[foe] = 1;
     return Object.assign({ k: 'battle', foe, tier, ctx, kind: FOES[foe].k }, extra);
   }
 
@@ -209,7 +365,7 @@ const Flow = (() => {
       else {
         if (res === 'lose') S.cur = Math.max(1, Math.round(S.st.hp * .15));
         chips = applyFx(o.ls);
-        text = res === 'flee' ? '당신은 몸을 피했다. 다음엔 다를 것이다.' : '당신은 쓰러졌다. 눈을 떴을 때는 모든 것이 끝나 있었다. 패배도 당신을 자라게 한다.';
+        text = res === 'flee' ? '당신은 몸을 피했다. 다음엔 다를 것이다.' : o.lx || '당신은 쓰러졌다. 눈을 떴을 때는 모든 것이 끝나 있었다. 패배도 당신을 자라게 한다.';
       }
       S.scr = { k: 'res', id: sc.ev, ci: sc.ci, text: fmt(text), chips, ok: res === 'win', back: sc.back, fought: sc.foe };
       if (S.ending) S.scr.endNow = 1;
@@ -369,5 +525,5 @@ const Flow = (() => {
     META.best = Math.max(META.best || 0, S.age);
   }
 
-  return { start, next, enterEvent, choose, choiceInfo, resDone, enterChapter, pickNode, nodeDone, battleScr, battleEnd, retry, giveUp, pickReward, buy, shopHeal, restOpts, rest, pickRealm, tierAt, endingKey, finishRun, buildMap };
+  return { start, next, enterEvent, choose, choiceInfo, resDone, enterChapter, pickNode, nodeDone, battleScr, battleEnd, retry, giveUp, pickReward, buy, shopHeal, restOpts, rest, pickRealm, tierAt, endingKey, finishRun, buildMap, pickHub, npcEv, nextArc };
 })();

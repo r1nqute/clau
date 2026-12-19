@@ -15,8 +15,21 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function wpick(obj) { const ents = Object.entries(obj).filter(([, w]) => w > 0); let r = rnd() * ents.reduce((a, [, w]) => a + w, 0); for (const [k, w] of ents) { r -= w; if (r <= 0) return k; } return ents[0][0]; }
 
+/* 받침에 따라 조사를 붙인다: jo('레이', '이가') → '레이가' */
+function jo(w, pair) {
+  w = String(w);
+  const c = w.charCodeAt(w.length - 1);
+  if (c >= 0xAC00 && c <= 0xD7A3) {
+    const j = (c - 0xAC00) % 28;
+    if (pair === '으로') return w + (j && j !== 8 ? '으로' : '로');
+    return w + (j ? pair[0] : pair[1]);
+  }
+  if (pair === '으로') return w + '(으)로';
+  return w + pair[0] + '(' + pair[1] + ')';
+}
+
 let S = null;      // 지금 판
-let META = { pw: {}, foes: {}, ends: {}, runs: 0, best: 0, set: { snd: 1, vib: 1, fast: 0 } };
+let META = { pw: {}, foes: {}, ends: {}, cast: {}, runs: 0, best: 0, set: { snd: 1, vib: 1, fast: 0 } };
 
 /* ── 저장 ── */
 function save() { try { if (S) localStorage.setItem(SAVE_KEY, JSON.stringify(S)); localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) { /* 저장 불가 환경 */ } }
@@ -32,8 +45,9 @@ function newRun(o) {
     pw: [], st: { hp: 150, str: 6, psy: 6, int: 6, def: 6, spd: 6, wil: 6 }, cur: 150,
     gold: 30, kar: 0, fame: 0, items: { potion: 2 }, allies: [], flags: {}, path: null, aw: false, awEligible: false,
     phase: 'birth', q: [], age: 0, act: 0, realm: C.home, visited: [], map: null, entity: pick(Object.keys(COSMIC)),
-    evUsed: [], retries: 3, rr: 3, kills: 0, humanMas: 0, log: []
+    evUsed: [], retries: 3, rr: 3, kills: 0, humanMas: 0, log: [], rel: {}, cn: null, hubN: 0
   };
+  registerRun();
   META.runs++;
   return S;
 }
@@ -163,7 +177,7 @@ function applyFx(str, o = {}) {
       continue;
     }
     if ((m = tok.match(/^it:(\w+)$/))) { const it = ITEMS[m[1]]; if (!it) continue; if (it.p) { applyFx(it.fx, { quiet: 1 }); chips.push({ t: `${it.n} 섭취: ${it.d}`, c: 'up' }); } else { S.items[m[1]] = (S.items[m[1]] || 0) + 1; chips.push({ t: `획득: ${it.n}`, c: 'item' }); } continue; }
-    if ((m = tok.match(/^ally:(\w+)$/))) { if (!S.allies.includes(m[1]) && ALLIES[m[1]]) { S.allies.push(m[1]); applyFx(ALLIES[m[1]].pa, { quiet: 1, noBonus: 1 }); chips.push({ t: `동료 합류: ${ALLIES[m[1]].n}`, c: 'ally' }); } continue; }
+    if ((m = tok.match(/^ally:(\w+)$/))) { if (!S.allies.includes(m[1]) && ALLIES[m[1]] && !(S.rel && S.rel[m[1]] && S.rel[m[1]].dead)) { S.allies.push(m[1]); relOf(m[1]).s = Math.max(relOf(m[1]).s, 1); applyFx(ALLIES[m[1]].pa, { quiet: 1, noBonus: 1 }); chips.push({ t: `동료 합류: ${ALLIES[m[1]].n}`, c: 'ally' }); } continue; }
     if ((m = tok.match(/^mas:(\w+)\+(\d+)$/))) {
       const p = S.pw.find(p => p.id === m[1]);
       if (p) { p.mas = Math.min(5, (p.mas || 1) + +m[2]); chips.push({ t: `${POWERS[p.id].n} 숙련 +${m[2]}`, c: 'up' }); }
@@ -174,6 +188,23 @@ function applyFx(str, o = {}) {
       else { S.humanMas += +m[1]; chips.push({ t: `인간의 기술 숙련 +${m[1]}`, c: 'up' }); }
       continue;
     }
+    if ((m = tok.match(/^rel:(@?\w+)=(\d)$/))) {
+      const id = m[1] === '@npc' ? S.cn : m[1]; if (!id) continue;
+      const r = relOf(id); if (!r.s && +m[2] > 0) chips.push({ t: `새 인연: ${whoName(id)}`, c: 'ally' });
+      r.s = Math.max(r.s, +m[2]); if (CAST[id]) (META.cast = META.cast || {})[id] = 1; continue;
+    }
+    if ((m = tok.match(/^bond:(@?\w+)([+-])(\d+)$/))) {
+      const id = m[1] === '@npc' ? S.cn : m[1]; if (!id) continue;
+      const r = relOf(id), v = +m[3] * (m[2] === '-' ? -1 : 1);
+      r.b += v; if (!r.s) r.s = 1; if (CAST[id]) (META.cast = META.cast || {})[id] = 1;
+      chips.push({ t: `${jo(whoShort(id), '와과')} ${v > 0 ? '가까워졌다' : '멀어졌다'}`, c: v > 0 ? 'good' : 'evil' });
+      continue;
+    }
+    if ((m = tok.match(/^dead:(\w+)$/))) { relOf(m[1]).dead = 1; S.allies = S.allies.filter(a => a !== m[1]); continue; }
+    if (tok === 'ally:@npc') { if (S.cn) chips.push(...applyFx('ally:' + S.cn, o)); continue; }
+    if (tok === 'npccult') { const x = S.cn && npcOf(S.cn); if (x && !x.cult) { x.cult = 1; S.allies = S.allies.filter(a => a !== x.id); chips.push({ t: `${x.n}: 혜성교에 들어갔다`, c: 'evil' }); } continue; }
+    if (tok === 'npcfree') { const x = S.cn && npcOf(S.cn); if (x && x.cult) { x.cult = 0; x.freed = 1; chips.push({ t: `${x.n}: 혜성교에서 벗어났다`, c: 'good' }); } continue; }
+    if (tok === 'gather') { chips.push(...gather()); continue; }
     if (tok === 'aw') { if (!S.aw) { S.aw = true; chips.push({ t: '각성! 궁극기 해방', c: 'power' }); } continue; }
     if ((m = tok.match(/^flag:(\w+)$/))) { S.flags[m[1]] = 1; continue; }
     if ((m = tok.match(/^path:(\w+)$/))) { S.path = m[1]; continue; }
@@ -206,28 +237,86 @@ function cond1(t) {
     return m[2] === '>=' ? v >= n : m[2] === '<=' ? v <= n : m[2] === '>' ? v > n : v < n;
   }
   if (t === 'born0') return S.born0;
+  if ((m = t.match(/^(rel|bond):(@?\w+)(>=|<=|>|<)(-?\d+)$/))) {
+    const id = m[2] === '@npc' ? S.cn : m[2]; if (!id) return false;
+    const r = relOf(id), v = m[1] === 'rel' ? r.s : r.b, n = +m[4];
+    return m[3] === '>=' ? v >= n : m[3] === '<=' ? v <= n : m[3] === '>' ? v > n : v < n;
+  }
+  if ((m = t.match(/^(!?)dead:(\w+)$/))) return !!m[1] !== !!relOf(m[2]).dead;
+  if ((m = t.match(/^(!?)party:(@?\w+)$/))) { const id = m[2] === '@npc' ? S.cn : m[2]; return !!m[1] !== S.allies.includes(id); }
+  if ((m = t.match(/^gath(>=|<)(\d)$/))) { const n = gatherCands().length; return m[1] === '>=' ? n >= +m[2] : n < +m[2]; }
+  if ((m = t.match(/^(!?)cult:@npc$/))) { const x = S.cn && npcOf(S.cn); return !!m[1] !== !!(x && x.cult); }
+  if ((m = t.match(/^act(>=|<=|>|<)(\d)$/))) { const n = +m[2]; return m[1] === '>=' ? S.act >= n : m[1] === '<=' ? S.act <= n : m[1] === '>' ? S.act > n : S.act < n; }
   return true;
 }
 
 /* 판정 확률. 화면에는 숫자 대신 말로 보여 준다 */
 function oddsWord(p) { return p >= .85 ? '쉬움' : p >= .65 ? '해볼 만함' : p >= .45 ? '반반' : p >= .25 ? '어려움' : '무모함'; }
 function luckWord(p) { return p >= .85 ? '거의 확실' : p >= .65 ? '좋은 예감' : p >= .45 ? '반반' : p >= .25 ? '나쁜 예감' : '기적이 필요'; }
+// 'wil:@'처럼 목표가 @이면 지금 시기에 맞춘 난이도
+function checkTarget(t) { return t === '@' ? (S.act ? 12 + 7 * S.act : Math.round(5 + S.age * .55)) : +t; }
 function chance(chk) {
   const [k, tgt] = chk.split(':');
   const v = S.st[k] * (S.aw ? 1.15 : 1);
-  return clamp(v / +tgt * .75, .05, .95);
+  return clamp(v / checkTarget(tgt) * .75, .05, .95);
 }
 
-/* 글 치환 */
+/* 전투에서 지원하는 동료는 다섯까지: 소꿉친구, 그다음 가까운 순서 */
+const PARTY_MAX = 5;
+function battleParty() {
+  const w = id => (id === 'friend' ? 1000 : 0) + (S.rel && S.rel[id] ? S.rel[id].b : 0);
+  return S.allies.slice().sort((a, b) => w(b) - w(a)).slice(0, PARTY_MAX);
+}
+
+/* 마지막 싸움을 앞두고 인연을 맺은 이들이 모인다 */
+function gatherCands() {
+  const cands = [];
+  for (const id of CAST_ARC.concat(['rei', 'olga'])) {
+    const r = S.rel[id]; if (!r || r.dead || S.allies.includes(id) || !ALLIES[id]) continue;
+    if (r.s >= 2 && r.b >= 3) cands.push([id, r.b + r.s * 2]);
+  }
+  for (const x of S.npcs || []) {
+    const r = S.rel[x.id]; if (!r || x.cult || S.allies.includes(x.id)) continue;
+    if (r.b >= 4) cands.push([x.id, r.b]);
+  }
+  return cands.sort((a, b) => b[1] - a[1]).slice(0, 4).map(c => c[0]);
+}
+function gather() {
+  const chips = [];
+  for (const id of gatherCands()) chips.push(...applyFx('ally:' + id));
+  return chips;
+}
+
+/* 글 치환: {n} {city} … 그리고 {fr:이가}처럼 조사를 붙일 수 있다 */
 function fmt(s) {
   if (!s) return '';
   const C = COUNTRIES[S.nat], E = COSMIC[S.entity];
   const known = S.flags.knowent || S.act >= 3 || S.phase === 'final';
-  return s.replace(/\{(\w+)\}/g, (_, k) => ({
-    n: esc(S.name), city: C.city, nat: C.n, pw: S.pw.length ? POWERS[S.pw[0].id].n : '무능력',
-    fam: (FAMILIES.find(f => f.id === S.fam) || {}).n || '', realm: REALMS[S.realm] ? REALMS[S.realm].n : '',
-    ent: known ? E.n : '이름 없는 것', entd: E.d
-  }[k] ?? ''));
+  const x = S.cn ? npcOf(S.cn) : null;
+  const val = k => {
+    switch (k) {
+      case 'n': return esc(S.name);
+      case 'city': return C.city;
+      case 'nat': return C.n;
+      case 'pw': return S.pw.length ? POWERS[S.pw[0].id].n : '무능력';
+      case 'fam': return (FAMILIES.find(f => f.id === S.fam) || {}).n || '';
+      case 'realm': return REALMS[S.realm] ? REALMS[S.realm].n : '';
+      case 'ent': return known ? E.n : '이름 없는 것';
+      case 'entd': return E.d;
+      case 'her': return FOES[E.herald] ? FOES[E.herald].n : '전령';
+      case 'fr': return S.fr ? S.fr.n : '소꿉친구';
+      case 'npc': return x ? x.n : '능력자';
+      case 'npcpw': return x ? POWERS[x.pw].n : '';
+      case 'npcjob': return x ? x.job : '';
+      case 'npctr': return x ? NPC_TR[x.tr].n : '';
+      case 'npchi': return x ? NPC_TR[x.tr].hi : '';
+      case 'npcnat': return x ? COUNTRIES[x.nat].n : '';
+      case 'npccity': return x ? COUNTRIES[x.nat].city : '';
+      case 'age': return S.age;
+    }
+    return null;
+  };
+  return s.replace(/\{(\w+)(?::([^}]+))?\}/g, (all, k, pair) => { const v = val(k); if (v === null) return ''; return pair ? jo(v, pair) : v; });
 }
 
 function mainEl() { return S.pw.length ? POWERS[S.pw[0].id].e : 'phys'; }
