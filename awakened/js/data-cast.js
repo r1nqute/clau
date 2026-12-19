@@ -107,9 +107,58 @@ const CAST = {
     as: ['날개 신발 배달', 'en+40 lim+30 dodge:2'], pa: 'spd+4',
     p: { g: 'm', hair: { s: 'wild', c: '#3a2416' }, eye: '#3aa0ff', out: { t: 'hoodie', c: '#f4f1ea', a: '#3aa0ff' }, el: 'wind', mouth: 'grin' },
     epi: { hi: '테오는 ‘세계 어디든 하루 배송’ 회사를 차렸다. 당신 주소만은 무료다. 가끔 아무것도 없는 상자가 온다. 안에 "그냥 보고 싶어서"라는 쪽지가 있다.', lo: '세계 어딘가에서 오늘도 날개 신발이 달린다. 소포에는 언제나 올리브 한 알이 덤으로 들어 있다.' }
+  },
+  hayate: {
+    n: '카자마 하야테', t: '바람의 닌자', nat: 'jp', home: 'shinobi', img: 'n_hayate',
+    d: '가스미 골짜기 바람 가문의 닌자. 붉은 목도리를 휘날리며 늘 웃는다. 마을에서 쫓겨난 이야기도 웃으면서 한다.',
+    as: ['질풍 수리검', 'ad:2.3 hits:3 bleed@.4:2'], pa: 'spd+4',
+    p: { g: 'm', hair: { s: 'wild', c: '#3a2416' }, eye: '#3ad07a', out: { t: 'martial', c: '#1c2236', a: '#c83a2a' }, el: 'wind', mouth: 'grin' },
+    epi: { hi: '하야테는 골짜기로 돌아가 바람 가문을 다시 세웠다. 새 가훈은 한 줄이다. "친구를 버리는 임무는 받지 않는다." 얼마 뒤 당신 집으로 붉은 목도리 한 장이 배달됐다.', lo: '골짜기의 안개가 걷히는 날이면, 붉은 목도리를 두른 닌자가 능선을 달린다는 소문이 돈다.' }
+  },
+  tsukuyo: {
+    n: '시라누이 츠쿠요', t: '견습 음양사', nat: 'jp', home: 'onmyo', img: 'n_tsukuyo',
+    d: '음양료의 막내 견습생. 종이학 식신을 날려 요괴를 찾는다. 겁이 많지만, 겁먹은 채로 끝까지 간다.',
+    as: ['종이학 결계', 'shield:.35 seal@.5:2'], pa: 'int+3 wil+1',
+    p: { g: 'f', hair: { s: 'long', c: '#16151b' }, eye: '#8a5aff', out: { t: 'robe', c: '#f4f1ea', a: '#2a3a7a' }, el: 'light' },
+    epi: { hi: '츠쿠요는 음양료 역사상 가장 어린 음양두가 되었다. 취임식 날 종이학 천 마리가 하늘을 덮었다. 그중 한 마리는 지금도 당신 창가에 앉아 있다.', lo: '제도의 밤은 이제 조용하다. 가끔 종이학 한 마리가 가스등 사이를 날아간다.' }
+  },
+  nova: {
+    n: '노바 하트웰', t: '붉은 기체의 에이스', nat: 'us', home: 'mecha', img: 'n_nova',
+    d: '강철 방위선 1번 기체의 파일럿. 출격 삼백 번에 한 번도 격추당한 적이 없다. 기체 밖에서는 지독한 길치다.',
+    as: ['엄호 포격', 'ad:2.5 brk@.6:2'], pa: 'spd+2 int+2',
+    p: { g: 'f', hair: { s: 'bob', c: '#c83a2a' }, eye: '#3a7ad8', out: { t: 'cyber', a: '#c83a2a' }, el: 'tech', glow: true },
+    epi: { hi: '노바는 방위군 교관이 되었다. 신병에게 가장 먼저 가르치는 건 비행이 아니라 길 찾기다. 붉은 기체 조종석에는 당신과 찍은 사진이 붙어 있다.', lo: '붉은 기체는 오늘도 해안선을 지킨다. 침략자는 더 오지 않지만, 노바는 출격을 멈추지 않는다.' }
+  },
+  linnea: {
+    n: '린네아 실버리프', t: '숲의 궁수', nat: '-', home: 'isekai', img: 'n_linnea',
+    d: '베리타스 왕국 변경 숲의 엘프 궁수. 이백 살이 넘었지만 엘프로서는 아직 어리다. 인간이 만든 단것에 몹시 약하다.',
+    as: ['바람을 탄 화살', 'ad:2.4 pierce slow@.5:2'], pa: 'spd+2 int+2',
+    p: { g: 'f', hair: { s: 'braids', c: '#f0e6c8' }, eye: '#3ad07a', out: { t: 'robe', c: '#2f5a3a', a: '#c8a060' }, acc: ['elfears', 'hood'], el: 'nature' },
+    epi: { hi: '린네아는 숲과 왕국 사이에 길을 냈다. 그 길 끝에 작은 과자 가게가 생겼다. 주인은 엘프이고, 단골은 한 명뿐이다.', lo: '변경의 숲에서는 지금도 바람을 타고 화살이 난다. 길 잃은 사람 앞에는 꼭 사탕 하나가 떨어져 있다.' }
+  },
+  luca: {
+    n: '루카 벨리니', t: '퇴마 기사', nat: 'it', home: 'bible', img: 'n_luca',
+    d: '로마 지하에 숨은 퇴마 기사단의 막내 기사. 은빛 장검과 짧은 기도 한 줄로 악령을 쫓는다. 커피에 설탕을 네 개 넣는다.',
+    as: ['정화의 일격', 'ad:2.4 bane:dark cleanse'], pa: 'wil+3 str+1',
+    p: { g: 'm', hair: { s: 'short', c: '#3a2416' }, eye: '#6b4a2f', out: { t: 'coat', c: '#16161c', a: '#c8ccd4' }, acc: ['sword'], el: 'light' },
+    epi: { hi: '루카는 기사단장이 되었다. 첫 명령은 "커피 머신 교체"였다. 해마다 같은 날 당신에게 짧은 안부 편지가 온다. 설탕 네 봉지가 함께 들어 있다.', lo: '로마의 밤거리에는 지금도 은빛 장검을 든 기사가 걷는다. 그가 지나간 골목은 이상하게 따뜻하다.' }
+  },
+  amira: {
+    n: '아미라 하산', t: '점토판의 고고학자', nat: 'iq', home: 'meso', img: 'n_amira',
+    d: '바그다드 출신 고고학자. 쐐기 문자를 소리 내어 읽으면 점토판이 빛난다는 걸 발견했다. 그 뒤로 발굴 현장마다 괴물이 따라온다.',
+    as: ['점토판 낭독', 'weak:3 brk:2 en+30'], pa: 'int+4',
+    p: { g: 'f', hair: { s: 'long', c: '#16151b' }, eye: '#9a7a4a', out: { t: 'coat', c: '#b8a070', a: '#5a3a24' }, skin: '#b07a50', el: 'earth' },
+    epi: { hi: '아미라의 논문은 학계를 뒤집었다. 감사의 글 첫 줄에 당신 이름이 있다. "점토판보다 단단했던 동료에게."', lo: '아미라는 오늘도 사막 어딘가를 파고 있다. 가끔 소포로 오래된 토기 조각이 온다. "이건 그냥 예뻐서."' }
+  },
+  elias: {
+    n: '엘리아스 콜', t: '등대지기', nat: 'us', home: 'cthulhu', img: 'n_elias',
+    d: '안개 낀 해안 바위섬의 등대지기. 바다에서 올라오는 것들을 등불 하나로 쫓아 왔다. 십 년째 잠을 제대로 자지 못했다.',
+    as: ['등대의 빛', 'cleanse fear:2 shield:.25'], pa: 'wil+4 hp+10',
+    p: { g: 'm', hair: { s: 'short', c: '#8a8a8a' }, eye: '#5a7a8a', out: { t: 'coat', c: '#e8c35a', a: '#3a3a44' }, el: 'light' },
+    epi: { hi: '엘리아스는 등대를 떠나지 않았다. 다만 이제는 밤에 잠을 잔다. 등대 꼭대기 방 창문에 당신이 준 부적이 걸려 있다.', lo: '그 등대의 불은 오늘 밤에도 켜져 있다. 바다에서 올라오는 것은 이제 없다.' }
   }
 };
-const CAST_ARC = ['sua', 'marcus', 'ananya', 'seolin', 'calavera', 'ellie', 'bjorn', 'nadia', 'zero', 'luana', 'theo']; // 세 단계 이야기가 있는 인물
+const CAST_ARC = ['sua', 'marcus', 'ananya', 'seolin', 'calavera', 'ellie', 'bjorn', 'nadia', 'zero', 'luana', 'theo', 'hayate', 'tsukuyo', 'nova', 'linnea', 'luca', 'amira', 'elias']; // 세 단계 이야기가 있는 인물
 
 /* ── 판마다 생기는 능력자들 ── */
 const NPC_TR = {
@@ -178,7 +227,7 @@ function whoName(id) {
   return CAST[id] ? CAST[id].n : id;
 }
 // 짧게 부를 때: 서양식 이름은 앞(이름), 동양식·칭호가 붙은 이름은 뒤를 쓴다. 이야기 속 호칭과 맞춘다
-const GIVEN_FIRST = new Set(['olga', 'marcus', 'ananya', 'ellie', 'bjorn', 'nadia', 'luana', 'theo']);
+const GIVEN_FIRST = new Set(['olga', 'marcus', 'ananya', 'ellie', 'bjorn', 'nadia', 'luana', 'theo', 'nova', 'linnea', 'luca', 'amira', 'elias']);
 function whoShort(id) { const n = whoName(id); if (!CAST[id] || id === 'friend') return n; const t = n.split(' '); return GIVEN_FIRST.has(id) ? t[0] : t[t.length - 1]; }
 function whoImg(id) {
   if (id === 'friend') return S.fr ? 'n_friend_' + S.fr.g : 'n_friend_f';

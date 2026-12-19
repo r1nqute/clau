@@ -6,7 +6,7 @@ const STAT_K = ['str', 'psy', 'int', 'def', 'spd', 'wil'];
 const EL_N = { phys: '물리', fire: '불', ice: '얼음', thunder: '번개', water: '물', wind: '바람', earth: '대지', nature: '자연', light: '빛', dark: '어둠', mind: '정신', space: '시공', cosmic: '우주', tech: '기술' };
 const TYPE_N = { str: '힘 계열', psy: '초능력 계열', int: '지능 계열', mix: '복합 계열', best: '최고 능력치' };
 const SAVE_KEY = 'awakened.save.v1', META_KEY = 'awakened.meta.v1';
-const MAX_POWERS = 8, OP_MAX_POWERS = 12;
+const MAX_POWERS = 2, OP_MAX_POWERS = 2; // 몸에 담을 수 있는 능력은 둘까지
 // OP 모드: 능력·능력치·진행을 마음대로 고르는 자유 모드. 규칙(S.opf)은 OP 모드가 켜져 있을 때만 적용된다
 const OP_FLAGS = { god: 0, ohko: 0, en: 0, pass: 0, all: 0, realm: 0 };
 function opOn(k) { return !!(S && S.op && (!k || (S.opf && S.opf[k]))); }
@@ -71,7 +71,7 @@ const FAM_POOL = {
   cosmic: p => ['cosmic', 'light'].includes(p.e) && p.src.some(s => ['blood', 'mut', 'inn'].includes(s)),
   dragon: p => /dragon/i.test(p.id)
 };
-const COUNT_W = [[0, 20], [1, 68], [2, 9.6], [3, 2], [4, .4]];
+const COUNT_W = [[0, 20], [1, 70], [2, 10]]; // 무능력 20 · 하나 70 · 둘 10
 
 function rollBirth() {
   const fam = FAMILIES[wpick(Object.fromEntries(FAMILIES.map((f, i) => [i, f.w])))];
@@ -108,9 +108,9 @@ function hasPw(id) { return S.pw.some(p => p.id === id); }
 function addPower(id, how) {
   const P = POWERS[id];
   if (!P) return null;
-  if (hasPw(id)) { const p = S.pw.find(p => p.id === id); p.mas = Math.min(5, (p.mas || 1) + 1); return { mas: P.n }; }
-  if (S.pw.length >= maxPw()) { applyFx(P.st, { quiet: 1 }); return { overflow: P.n }; }
-  S.pw.push({ id, mas: 1, how: how || 'inn' });
+  if (hasPw(id)) { const p = S.pw.find(p => p.id === id); return { mas: P.n, chips: (p.mas || 1) < MAS_MAX ? raiseMas(p, 1) : gainMas(p, 6) }; }
+  if (S.pw.length >= maxPw()) { S.pwOffer = { id, how: how || 'inn' }; return { full: P }; } // 칸이 차면 바꿀지 고르게 한다
+  S.pw.push({ id, mas: 1, xp: 0, how: how || 'inn' });
   applyFx(P.st, { quiet: 1, noBonus: 1 });
   META.pw[id] = 1;
   return { got: P };
@@ -177,20 +177,25 @@ function applyFx(str, o = {}) {
       const how = /^@(\w+)/.test(m[1]) ? m[1].match(/^@(\w+)/)[1] : (POWERS[id] ? POWERS[id].src[0] : 'inn');
       const r = addPower(id, how === 'w' || how === 'el' ? (POWERS[id] ? POWERS[id].src[0] : 'inn') : how);
       if (r && r.got) { chips.push({ t: `능력 획득: ${r.got.n}`, c: 'power', r: r.got.r, id }); if (S.phase !== 'birth') jr(`새 능력 ${jo(r.got.n, '을를')} 얻었다.`, 'pw'); }
-      else if (r && r.mas) chips.push({ t: `${r.mas} 숙련 +1`, c: 'up' });
-      else if (r && r.overflow) chips.push({ t: `${r.overflow}의 힘이 능력치로 흡수되었다`, c: 'up' });
+      else if (r && r.mas) chips.push(...(r.chips.length ? r.chips : [{ t: `${r.mas} 숙련 경험 +6`, c: 'up' }]));
+      else if (r && r.full) chips.push({ t: `새 힘 「${r.full.n}」 · 능력 칸이 가득 찼다`, c: 'power', r: r.full.r, id });
       continue;
     }
     if ((m = tok.match(/^it:(\w+)$/))) { const it = ITEMS[m[1]]; if (!it) continue; if (it.p) { applyFx(it.fx, { quiet: 1 }); chips.push({ t: `${it.n} 섭취: ${it.d}`, c: 'up' }); } else { S.items[m[1]] = (S.items[m[1]] || 0) + 1; chips.push({ t: `획득: ${it.n}`, c: 'item' }); } continue; }
     if ((m = tok.match(/^ally:(\w+)$/))) { if (!S.allies.includes(m[1]) && ALLIES[m[1]] && !(S.rel && S.rel[m[1]] && S.rel[m[1]].dead)) { S.allies.push(m[1]); relOf(m[1]).s = Math.max(relOf(m[1]).s, 1); applyFx(ALLIES[m[1]].pa, { quiet: 1, noBonus: 1 }); chips.push({ t: `동료 합류: ${ALLIES[m[1]].n}`, c: 'ally' }); jr(`${ALLIES[m[1]].n}, 동료가 되었다.`, 'ally'); } continue; }
     if ((m = tok.match(/^mas:(\w+)\+(\d+)$/))) {
       const p = S.pw.find(p => p.id === m[1]);
-      if (p) { p.mas = Math.min(5, (p.mas || 1) + +m[2]); chips.push({ t: `${POWERS[p.id].n} 숙련 +${m[2]}`, c: 'up' }); }
+      if (p) chips.push(...((p.mas || 1) < MAS_MAX ? raiseMas(p, +m[2]) : [{ t: `${POWERS[p.id].n} 숙련은 이미 끝에 닿았다`, c: 'dim' }]));
       continue;
     }
     if ((m = tok.match(/^mas\+(\d+)$/))) {
-      if (S.pw.length) { const p = pick(S.pw); p.mas = Math.min(5, (p.mas || 1) + +m[1]); chips.push({ t: `${POWERS[p.id].n} 숙련 +${m[1]}`, c: 'up' }); }
+      if (S.pw.length) { const low = S.pw.filter(p => (p.mas || 1) < MAS_MAX), p = low.length ? low.reduce((a, b) => ((a.mas || 1) <= (b.mas || 1) ? a : b)) : null; if (p) chips.push(...raiseMas(p, +m[1])); else chips.push(...applyFx('all+1', { quiet: 1 })); }
       else { S.humanMas += +m[1]; chips.push({ t: `인간의 기술 숙련 +${m[1]}`, c: 'up' }); }
+      continue;
+    }
+    if ((m = tok.match(/^mxp\+(\d+)$/))) { // 가진 능력마다 숙련 경험
+      if (S.pw.length) { for (const p of S.pw) { const up = gainMas(p, +m[1]); chips.push(...up); } chips.push({ t: `숙련 경험 +${m[1]}`, c: 'up' }); }
+      else { S.humanMas += 1; chips.push({ t: '인간의 기술 숙련 +1', c: 'up' }); }
       continue;
     }
     if ((m = tok.match(/^rel:(@?\w+)=(\d)$/))) {

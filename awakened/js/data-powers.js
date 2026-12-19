@@ -26,7 +26,8 @@ const WORLDS = {
   acad: '히어로 아카데미', east: '동방', egypt: '이집트 신화', india: '인도 서사시', celt: '켈트·아서왕', aztec: '아즈텍 신화',
   slav: '슬라브 민담', meso: '메소포타미아', cthulhu: '크툴루 신화', gate: '헌터 웹툰', cyber: 'SF·사이버펑크',
   finn: '핀란드 신화', persia: '페르시아 신화', poly: '폴리네시아 신화', africa: '아프리카 신화', genre: '장르의 원형',
-  legend: '괴담·도시 전설', beyond: '초월'
+  legend: '괴담·도시 전설', shinobi: '닌자 활극', onmyo: '퇴마·음양사', mecha: '거대 로봇', isekai: '이세계 판타지',
+  beyond: '초월'
 };
 
 const POWERS_RAW = {

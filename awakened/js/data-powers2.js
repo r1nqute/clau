@@ -140,6 +140,65 @@ Object.assign(POWERS_RAW, {
   grafteye: ['이식된 마안', 3, 'mind', 'psy', 'graft', 'cyber', 'psy+4 int+2', '죽은 능력자의 눈을 이식받았다. 가끔 그 사람의 기억이 보인다.', '마안 응시|1.5|20|seal@.4:2', '꿰뚫는 눈|0|25|self crit+.5 en+10', '마안 개방|4.7|0|stun weak:2']
 });
 
+/* ── 새 세계의 능력과 모자라던 계열(얼음·번개·대지·물·기술)을 채우는 능력 ── */
+Object.assign(POWERS_RAW, {
+  /* 닌자 활극 */
+  katon: ['화둔술', 2, 'fire', 'psy', 'train inh', 'shinobi', 'psy+3 spd+1', '인을 맺고 숨을 불어 넣으면 입에서 불길이 쏟아진다. 생선 굽기에도 쓴다.', '화둔 · 불새|1.5|20|burn@.4:2', '화둔 · 불꽃 장벽|0|30|self shield:.25 counter:1', '화둔 · 홍련 회오리|4.5|0|burn:3 hits:2'],
+  suiton: ['수둔술', 2, 'water', 'psy', 'train inh', 'shinobi', 'psy+2 wil+2', '물 위를 걷고, 물속에서 숨 쉬고, 물을 칼날로 바꾼다. 비 오는 날의 닌자는 무섭다.', '수둔 · 물 수리검|1.5|20|hits:2 slow@.3:2', '수둔 · 안개 숨기|0|25|self dodge:2 en+10', '수둔 · 대폭포|4.4|0|weak:2 slow:2'],
+  doton: ['토둔술', 2, 'earth', 'str', 'train inh', 'shinobi', 'def+3 str+1', '땅속으로 숨어들고 땅을 벽으로 세운다. 두더지와 사이가 좋다.', '토둔 · 바위 창|1.5|20|brk@.4:2', '토둔 · 흙벽|0|25|self shield:.3', '토둔 · 대지 함몰|4.4|0|stun@.5 brk:2'],
+  utsusemi: ['공선술', 2, 'phys', 'mix', 'train', 'shinobi', 'spd+3 int+1', '매미가 허물을 벗듯, 맞는 순간 통나무와 자리를 바꾼다. 통나무는 늘 품에 있다.', '배후 기습|1.5|20|crit+.3', '매미 허물|0|20|self dodge:2 counter:1', '허물 연환격|4.5|0|hits:4 crit+.3'],
+  kousi: ['강사술', 3, 'phys', 'int', 'train inh', 'shinobi', 'spd+3 int+3', '머리카락보다 가는 강철 실을 손가락으로 다룬다. 실에 걸리면 바위도 잘린다.', '강철 실 베기|1.6|20|bleed@.5:3', '거미줄 결박|1.0|30|slow@.8:2 stun@.3', '천라지망|4.7|0|hits:5 bleed:3'],
+  kagenui: ['그림자 꿰매기', 3, 'dark', 'int', 'train inh', 'shinobi', 'int+3 spd+3', '그림자에 쿠나이를 꽂으면 그 주인도 움직이지 못한다. 해가 지면 더 강해진다.', '그림자 쿠나이|1.5|20|stun@.3', '그림자 꿰매기|0.8|30|stun@.7 seal@.4:2', '만영 봉쇄|4.6|0|stun seal:2'],
+  reiju: ['영수 계약', 4, 'nature', 'mix', 'pact inh', 'shinobi', 'str+3 wil+3 hp+20', '피로 서명한 두루마리 너머에서 집채만 한 늑대와 매가 불려 나온다. 둘 다 말이 많다.', '영수의 발톱|1.7|20|bleed@.4:2', '영수 소환|0|35|summon:3', '대영수 강림|5.0|0|giant stun@.4'],
+  kuji: ['구자인', 3, 'light', 'psy', 'train div', 'shinobi', 'wil+3 psy+3', '아홉 글자의 인을 맺으면 몸과 마음이 하나로 모인다. 손가락이 꼬이면 처음부터 다시 한다.', '구자 · 파사|1.5|20|bane:dark', '구자 · 호신|0|30|self shield:.25 cleanse en+10', '구자 · 전인 결집|4.6|0|true seal:2'],
+
+  /* 퇴마·음양사 */
+  shikigami: ['식신술', 2, 'mind', 'int', 'train pact', 'onmyo', 'int+3 wil+1', '종이를 접어 숨을 불어 넣으면 학이 되고 여우가 된다. 가끔 말을 안 듣는다.', '종이학 떼|1.4|20|hits:3', '식신 호위|0|30|summon:3', '십이신장 강림|4.6|0|summon:4 hits:4'],
+  ofuda: ['파마 부적', 1, 'light', 'int', 'train relic', 'onmyo', 'int+2 wil+1', '붓으로 쓴 부적 한 장이 요괴를 태운다. 글씨가 엉망이면 효과도 엉망이다.', '부적 투척|1.4|15|bane:dark', '봉인부|0.8|30|seal@.6:2', '만장 부적|4.0|0|seal:2 hits:3'],
+  gomang: ['오망성 봉인', 3, 'space', 'int', 'train inh', 'onmyo', 'int+4 def+2', '다섯 꼭짓점의 별을 그리면 그 안의 모든 것이 멈춘다. 별을 그리는 속도가 곧 실력이다.', '별 긋기|1.5|20|slow@.4:2', '오망 결계|0|30|self shield:.3 reflect:1', '오망 대봉인|4.7|0|seal:3 stun@.5'],
+  hyoi: ['빙의술', 4, 'mind', 'mix', 'pact inh', 'onmyo', 'psy+3 wil+3 str+2', '옛 무사의 혼을 몸에 받아들인다. 빙의한 동안의 기억은 없는데, 손바닥의 굳은살은 남는다.', '빙의 일격|1.7|20|crit+.3', '혼 받아들이기|0|35|form:3', '영혼 합일|5.0|0|true hits:2'],
+  hanyo: ['반요의 피', 3, 'dark', 'str', 'blood curse', 'onmyo', 'str+3 spd+2 hp+15', '몸속 절반이 요괴다. 달이 차면 손톱이 길어지고 눈이 금빛으로 변한다.', '요괴 손톱|1.6|20|bleed@.5:2', '요괴화|0|25|form:3', '백귀 해방|4.7|0|drain:.3 fear@.5:2'],
+  taimaken: ['퇴마검', 2, 'light', 'str', 'train relic', 'onmyo', 'str+2 wil+2', '천 년 동안 요괴를 베어 온 칼. 요괴가 가까이 오면 칼집이 운다.', '파사 일섬|1.5|20|bane:dark', '칼의 울음|0|25|self crit+.4 atk+:.3:2', '퇴마 일도|4.5|0|pierce bane:dark'],
+  kitsunebi: ['여우불', 2, 'fire', 'psy', 'blood pact', 'onmyo', 'psy+3 int+1', '푸르스름한 도깨비불이 주위를 맴돈다. 불에 홀린 사람은 길을 잃는다.', '여우불 떼|1.4|20|hits:3 burn@.3:2', '홀림|0.6|25|fear@.6:2 weak@.4:2', '천호의 불꽃|4.5|0|burn:3 fear:2'],
+  raifu: ['뇌부술', 2, 'thunder', 'int', 'train relic', 'onmyo', 'int+2 spd+2', '번개를 가둔 부적. 던지면 벼락이 떨어진다. 비 오는 날엔 젖지 않게 품에 넣고 다닌다.', '뇌부 투척|1.5|20|stun@.2', '뇌부 연쇄|2.1|40|hits:3 stun@.15', '천뢰 부적진|4.5|0|stun@.5 hits:3'],
+  kimon: ['귀문 개방', 5, 'dark', 'psy', 'pact curse', 'onmyo', 'psy+5 wil+3 int+2', '귀신이 드나드는 북동쪽 문을 몸 안에 열었다. 문 너머의 것들이 밤마다 당신 이름을 부른다.', '귀문의 손|1.8|25|curse@.5:3', '백귀야행|0|40|summon:4 fear:2', '귀문 완전 개방|5.4|0|fear:2 curse:3 drain:.3'],
+
+  /* 거대 로봇 */
+  acepilot: ['에이스의 감', 3, 'tech', 'int', 'train bond', 'mecha', 'int+3 spd+3', '수백 번의 출격이 남긴 감각. 적이 방아쇠를 당기기 전에 이미 피하고 있다.', '선회 사격|1.5|20|hits:2 crit+.2', '배럴 롤|0|20|self dodge:2 counter:1', '에이스 기동|4.7|0|hits:4 crit+.4'],
+  pilebunker: ['파일 벙커', 2, 'tech', 'str', 'tech graft', 'mecha', 'str+3 def+1', '팔뚝에 단 강철 말뚝을 화약으로 박아 넣는다. 한 발 쏠 때마다 어깨가 빠질 것 같다.', '말뚝 사출|1.7|25|brk@.5:2 sac:.03', '재장전|0|20|self atk+:.4:2 en+10', '전탄 사출|4.6|0|pierce brk:3'],
+  plasmablade: ['플라스마 블레이드', 2, 'thunder', 'str', 'tech', 'mecha', 'str+2 spd+2', '손잡이에서 뻗어 나온 수천 도의 칼날. 장갑판도 버터처럼 잘린다.', '플라스마 베기|1.5|20|burn@.3:2', '이도류 전개|1.9|35|hits:2 pierce', '출력 한계 일섬|4.5|0|pierce burn:2'],
+  bitdrone: ['원격 무장 드론', 3, 'tech', 'int', 'tech bond', 'mecha', 'int+4 spd+2', '생각만으로 조종하는 작은 무장 드론 여섯 기. 하나하나 이름을 붙여 줬다.', '전방위 사격|1.4|20|hits:4', '드론 방진|0|30|self shield:.25 dodge:1', '전기 일제 사격|4.7|0|hits:6'],
+  gattai: ['합체 기동', 4, 'tech', 'mix', 'tech bond', 'mecha', 'str+4 def+3 hp+20', '흩어져 있던 기체들이 하나로 합쳐진다. 합체 구호를 생략하면 합체가 안 된다.', '합체 펀치|1.7|20|stun@.2', '합체!|0|35|form:3', '최종 합체 일격|5.0|0|giant stun@.5'],
+  reactorheart: ['반응로 심장', 3, 'fire', 'str', 'graft tech', 'mecha', 'str+3 hp+20 wil+1', '심장 대신 소형 반응로가 뛴다. 열이 오르면 등에서 증기가 뿜어진다.', '과열 주먹|1.6|20|burn@.4:2', '노심 개방|0|25|self atk+:.5:2 sac:.05', '멜트다운 블로|4.7|0|burn:3 sac:.08'],
+  gravcannon: ['중력 붕괴포', 4, 'space', 'psy', 'tech', 'mecha', 'psy+5 int+3', '작은 블랙홀을 포탄으로 쏜다. 쏠 때마다 반동으로 몸이 뒤로 밀린다.', '중력탄|1.6|20|slow@.5:2', '사상의 지평|1.2|35|brk@.6:2 slow:2', '중력 붕괴포 발사|5.1|0|pierce slow:3'],
+  alloyarmor: ['특수 합금 장갑', 2, 'earth', 'str', 'tech graft', 'mecha', 'def+4 hp+10', '전함 장갑을 몸에 두른다. 문을 지날 때는 옆으로 걷는다.', '장갑 돌진|1.5|20|stun@.15', '전면 장갑|0|25|self def+:.5:3 counter:1', '장갑 파쇄탄|4.4|0|brk:3'],
+
+  /* 이세계 판타지 */
+  appraise: ['감정', 2, 'mind', 'int', 'sys past', 'isekai', 'int+4', '눈앞의 모든 것에 설명 창이 뜬다. 적의 약점도, 오늘 점심의 열량도.', '약점 간파|1.4|20|brk@.5:2', '정밀 감정|0|20|self crit+.5 en+15', '약점 일점 돌파|4.4|0|true crit+.3'],
+  herogift: ['용사의 가호', 4, 'light', 'str', 'div sys', 'isekai', 'str+3 wil+3 psy+2', '이 세계의 여신이 내린 가호. 용사만 뽑을 수 있다는 성검이 손에 꼭 맞는다.', '성검 베기|1.7|20|bane:dark', '용사의 결의|0|30|self atk+:.4:3 cleanse', '성검 해방|5.0|0|pierce bane:dark'],
+  maouheir: ['마왕의 혈통', 5, 'dark', 'mix', 'blood past', 'isekai', 'str+4 psy+4 wil+2', '전생에 마왕이었다. 이번 생에는 착하게 살려는데, 마력이 자꾸 새어 나온다.', '마왕의 손짓|1.8|25|fear@.5:2', '마왕의 위압|0|35|domain:3 fear:1', '멸망의 마도|5.4|0|curse:3 drain:.3'],
+  seirei: ['정령 마법', 2, 'water', 'psy', 'pact bond', 'isekai', 'psy+2 wil+2', '물의 정령과 계약했다. 정령은 당신의 말보다 기분을 더 잘 알아듣는다.', '정령의 물살|1.4|20|slow@.4:2', '정령의 치유|0|30|self heal:.25 cleanse', '대정령 소환|4.4|0|summon:3 weak:2'],
+  holymaiden: ['성녀의 기도', 3, 'light', 'psy', 'div bond', 'isekai', 'wil+4 hp+20', '기도하면 상처가 닫히고 마물이 물러난다. 성녀라고 불리는 게 아직 어색하다.', '정화의 빛|1.3|20|cleanse bane:dark', '성역|0|35|self heal:.35 regen:.06:3', '대성녀의 기적|4.4|0|heal:.4 bane:dark'],
+  dragonrider: ['용기사', 4, 'fire', 'str', 'bond pact', 'isekai', 'str+4 spd+3 hp+15', '알에서 깨어날 때부터 키운 붉은 용과 함께 싸운다. 용은 당신을 엄마로 안다.', '용의 숨결|1.7|20|burn@.5:2', '용과 함께 비상|0|30|self dodge:2 atk+:.3:2', '용기사 급강하|5.0|0|burn:3 stun@.4'],
+  farmer: ['최강 농부', 2, 'earth', 'str', 'sys past', 'isekai', 'str+3 def+1 hp+10', '이세계에서 받은 직업이 [농부]였다. 괭이질 한 번에 언덕 하나가 갈아엎어진다.', '괭이질|1.5|20|brk@.4:2', '수확의 기쁨|0|25|self heal:.2 regen:.05:3', '대지 개간|4.4|0|stun@.4 brk:2'],
+  itembox: ['아이템 박스', 2, 'space', 'int', 'sys past', 'isekai', 'int+3 spd+1', '허공에 손을 넣으면 뭐든 들어가고 뭐든 나온다. 안에서는 시간이 멈춰 있어 빵이 안 상한다.', '꺼내서 던지기|1.4|20|hits:3', '비상 물자|0|30|self heal:.2 en+20', '창고 대방출|4.4|0|hits:6'],
+  frostmage: ['빙결 마법', 2, 'ice', 'psy', 'train sys', 'isekai', 'psy+3 int+1', '마법 학원 수석의 빙결 마법. 영창을 한 줄로 줄이는 데 삼 년을 썼다.', '얼음 창|1.5|20|freeze@.25', '빙벽|0|25|self shield:.3', '영구 동토|4.5|0|freeze@.6 slow:3'],
+
+  /* 보편: 얼음·번개·대지·물·기술 */
+  glacier: ['빙하의 심장', 3, 'ice', 'str', 'inn mut', 'gen', 'def+4 hp+20', '심장이 얼음처럼 차갑고 단단하다. 맞을수록 몸이 얼어붙어 더 단단해진다.', '빙하 주먹|1.6|20|freeze@.25', '빙하 갑주|0|30|self shield:.3 counter:2', '빙하기|4.7|0|freeze@.6 brk:2'],
+  blizzard: ['눈보라 군주', 4, 'ice', 'psy', 'inn blood', 'gen', 'psy+5 wil+3', '지나간 자리에 한겨울이 남는다. 한여름에 태어났는데도.', '눈보라|1.5|20|hits:3 slow@.4:2', '백색 장막|0|30|self dodge:2 def+:.3:2', '절대 한파|5.0|0|freeze@.7 slow:3'],
+  icesculpt: ['얼음 조각가', 2, 'ice', 'int', 'inn train', 'gen', 'int+2 psy+2', '얼음으로 무엇이든 조각한다. 늑대를 깎으면 늑대가 일어나 달린다.', '얼음 늑대|1.4|20|freeze@.2', '얼음 기사단|0|30|summon:3', '빙결 정원|4.4|0|freeze@.5 hits:3'],
+  stormcall: ['폭풍 소환', 3, 'thunder', 'psy', 'inn mut', 'gen', 'psy+4 spd+2', '하늘을 올려다보면 구름이 모인다. 소풍 가는 날엔 꼭 비가 온다.', '낙뢰|1.6|20|stun@.25', '뇌운|1.0|30|stun@.4 slow:2', '천둥의 심판|4.8|0|stun@.6 pierce'],
+  plasmabody: ['플라스마 체질', 2, 'thunder', 'str', 'mut tech', 'gen', 'str+2 spd+2', '몸이 번개로 바뀐다. 주먹이 곧 벼락이다. 머리는 늘 정전기로 서 있다.', '뇌격 주먹|1.5|20|stun@.15', '번개 몸|0|20|self dodge:2 en+10', '뇌신 돌진|4.5|0|stun@.5 hits:2'],
+  seismic: ['지진 발생', 3, 'earth', 'psy', 'inn mut', 'gen', 'psy+3 def+3', '발을 구르면 땅이 운다. 건물 안에서는 발소리를 죽인다.', '진동파|1.5|20|stun@.2', '단층 붕괴|2.3|40|brk@.6:2 slow@.4:2', '대지진|4.7|0|stun@.5 brk:2'],
+  golemcall: ['골렘 창조', 2, 'earth', 'int', 'inn train', 'gen', 'int+2 def+2', '진흙 인형에 숨을 불어 넣으면 일어선다. 일은 잘하는데 융통성이 없다.', '골렘의 주먹|1.5|20|stun@.15', '골렘 방벽|0|30|summon:2 shield:.15', '거대 골렘|4.5|0|giant stun@.4'],
+  magma: ['용암 조종', 3, 'earth', 'psy', 'inn mut', 'gen', 'psy+3 str+3', '땅 밑의 용암을 불러 올린다. 신발이 남아나질 않는다.', '용암탄|1.6|20|burn@.5:2', '용암 해자|0|30|self shield:.2 counter:2', '분화|4.8|0|burn:3 brk:2'],
+  tide: ['조수 조종', 3, 'water', 'psy', 'inn blood', 'gen', 'psy+3 wil+3', '달처럼 물을 끌어당긴다. 밀물과 썰물이 당신 숨소리에 맞춰 움직인다.', '밀물|1.5|20|slow@.4:2', '썰물의 장벽|0|30|self shield:.3 regen:.04:3', '대해일|4.7|0|weak:2 slow:2 hits:2'],
+  rainmaker: ['비를 부르는 자', 1, 'water', 'psy', 'inn mut', 'gen', 'wil+2 psy+1', '마음이 울적하면 비가 온다. 그래서 늘 웃으려고 애쓴다.', '빗줄기 화살|1.3|15|hits:2', '단비|0|25|self heal:.2 regen:.04:3', '장대비|3.9|0|slow:2 weak@.5:2'],
+  botmaster: ['기계 군단', 3, 'tech', 'int', 'inn tech', 'gen', 'int+4 def+2', '근처의 기계가 전부 당신 편이 된다. 자판기가 공짜로 음료를 내준다.', '드론 돌격|1.5|20|hits:3', '기계 호위대|0|30|summon:3', '기계 대행진|4.7|0|hits:5 brk:2'],
+  inventor: ['천재 발명가', 2, 'tech', 'int', 'inn train', 'gen', 'int+3 def+1', '고물상에서 주운 부품으로 무엇이든 만든다. 가끔 폭발한다.', '즉석 발명품|1.5|20|luck', '자동 포탑|0|30|summon:2', '시제품 대폭발|4.5|0|burn:2 luck']
+});
+
 /* 원래 능력에 새 효과와 새 길을 덧붙인다 */
 (() => {
   const set = (id, i, v) => { if (POWERS_RAW[id]) POWERS_RAW[id][i] = v; };

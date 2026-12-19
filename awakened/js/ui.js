@@ -174,9 +174,21 @@ function powerCard(id, o = {}) {
       <li><b>${P.s2.n}</b><small>${skLine(P.s2)}</small></li>
       <li class="u"><b>궁극기 · ${P.u.n}</b><small>${skLine(P.u, 'u')}${S && !S.aw ? ' · 각성 후 해방' : ''}</small></li>
     </ul>
+    ${masHtml(id, own)}
     ${traitHtml(P, own)}
     <div class="pc-src">얻는 길 ${P.src.map(s => ROUTES[s]).join(', ')} · ${WORLDS[P.w]}${own && own.how ? ` · 내 경로: ${ROUTES[own.how] || own.how}` : ''}</div>
   </div>`;
+}
+// 숙련: 단계마다 열리는 기술. 가진 능력이면 진행 막대도
+function masHtml(id, own) {
+  const X = typeof masTech === 'function' && masTech(id); if (!X) return '';
+  const lv = own ? own.mas || 1 : 0;
+  const row = (k, sk, label) => `<li class="${lv >= k ? 'on' : ''}"><em>★${k} ${MAS_STEP[k]}</em><b>${sk.n}</b><small>${label || skLine(sk)}</small></li>`;
+  const bar = own ? (lv >= MAS_MAX ? '<div class="mas-bar max"><i style="width:100%"></i><span>숙련 끝 · 모든 기술이 열렸다</span></div>'
+    : `<div class="mas-bar"><i style="width:${Math.round(100 * (own.xp || 0) / MAS_NEED[lv])}%"></i><span>다음 단계까지 ${Math.max(0, MAS_NEED[lv] - (own.xp || 0))} · 전투에서 이 능력을 쓸수록 쌓인다</span></div>`) : '';
+  return `<div class="pc-mas"><div class="pm-k">숙련 기술</div>${bar}<ul>
+    ${row(2, X.a)}${row(3, X.b)}${row(4, X.s1, `${X.s1.n} · ${X.s2.n}: 더 세고 가벼워진다`)}${row(5, X.ex, `${skLine(X.ex)} · 전투당 한 번, 각성 전에도`)}
+  </ul></div>`;
 }
 // 능력의 특색: 원소 특성, 얻은 길의 특성, 상성
 function traitHtml(P, own) {
@@ -234,6 +246,7 @@ function render() {
       case 'birth': html = birthHtml(); break;
       case 'ev': html = evHtml(); break;
       case 'res': html = resHtml(); break;
+      case 'pwswap': html = pwswapHtml(); break;
       case 'chapter': html = chapterHtml(); break;
       case 'map': html = mapHtml(); break;
       case 'battle': html = BUI.html(); break;
@@ -393,6 +406,24 @@ function resHtml() {
       ${chipsHtml(sc.chips)}
     </div>
     <div class="choices"><button class="btn primary big" data-a="resdone">계속${kbE()}</button></div>
+    </div>
+  </div>`;
+}
+
+// 능력 칸이 가득 찼을 때: 무엇을 내려놓을지 고른다
+function pwswapHtml() {
+  const sc = S.scr, P = POWERS[sc.id];
+  const cur = S.pw.map((p, i) => {
+    const O = POWERS[p.id];
+    return `<button class="choice sw" data-a="pwswap" data-i="${i}" style="--rc:${RARITY[O.r].c}">${kb(i)}<span>${O.n} 내려놓기</span><em>${RARITY[O.r].n} · ${EL_N[O.e]} · 숙련 ★${p.mas || 1}. 쌓은 숙련 일부는 새 힘으로 옮겨 간다</em></button>`;
+  }).join('');
+  return `<div class="res swap">
+    <div class="scene short">${realmScene(S.realm)}</div>
+    <div class="col-r">
+    <div class="ev-body"><h2 class="ev-t">새로운 힘</h2><p class="ev-x">${jo(P.n, '이가')} 몸 안으로 흘러든다. 하지만 한 몸에 담을 수 있는 능력은 둘뿐이다. 무엇을 내려놓을까.</p>
+    ${powerCard(sc.id, { open: 1 })}
+    </div>
+    <div class="choices">${cur}<button class="choice" data-a="pwswap" data-i="-1">${kb(S.pw.length)}<span>받아들이지 않는다</span><em>힘은 능력치로 녹아들고, 가진 능력마다 숙련 경험 +5</em></button></div>
     </div>
   </div>`;
 }
@@ -825,6 +856,7 @@ function act(a, d) {
     case 'shopheal': { const c = Flow.shopHeal(); if (c) { Snd.play('heal'); toast(c); } go(); return; }
     case 'leave': Snd.play('ui'); Flow.nodeDone(); go(); return;
     case 'rest': Flow.rest(+d.i); Snd.play('heal'); go(true); return;
+    case 'pwswap': Flow.pwSwap(+d.i); Snd.play('power'); go(true); return;
     case 'realm': Snd.play('ui'); Flow.pickRealm(d.id); go(); return;
     case 'hub': Snd.play('ui'); Flow.pickHub(+d.i); go(); return;
     case 'retry': Flow.retry(); go(); return;

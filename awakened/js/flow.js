@@ -186,10 +186,38 @@ const Flow = (() => {
 
   function resDone() {
     const sc = S.scr;
+    if (S.pwOffer && POWERS[S.pwOffer.id] && !hasPw(S.pwOffer.id)) { S.scr = { k: 'pwswap', id: S.pwOffer.id, how: S.pwOffer.how, from: sc }; return; }
+    S.pwOffer = null;
     if (sc.endNow || S.ending) { finishRun(); return; }
     if (sc.back === 'node') nodeDone();
     else if (sc.back === 'hub') hubDone();
     else next();
+  }
+
+  // 능력 바꾸기: i = 버릴 능력의 자리, -1 = 받아들이지 않는다
+  function pwSwap(i) {
+    const sc = S.scr; if (sc.k !== 'pwswap') return;
+    const P = POWERS[sc.id]; let chips = [], text;
+    S.pwOffer = null;
+    if (i >= 0 && S.pw[i]) {
+      const old = S.pw[i], O = POWERS[old.id];
+      const keep = Math.floor(((old.mas || 1) - 1) * 4 + (old.xp || 0) * .3); // 몸이 기억하는 싸움의 감각은 조금 남는다
+      S.pw.splice(i, 1);
+      const r = addPower(sc.id, sc.how);
+      const np = S.pw.find(p => p.id === sc.id);
+      chips.push({ t: `${O.n} → ${P.n}`, c: 'power', r: P.r, id: sc.id });
+      if (np && keep > 0) { chips.push(...gainMas(np, keep)); chips.push({ t: `싸움의 감각이 남았다 · 숙련 경험 +${keep}`, c: 'up' }); }
+      text = `${jo(O.n, '이가')} 몸에서 빠져나갔다. 빈자리를 ${P.n}의 힘이 채운다. 손에 익은 감각이 아쉽지만, 새 힘은 낯설고 크다.`;
+      jr(`${jo(O.n, '을를')} 내려놓고 ${jo(P.n, '을를')} 받아들였다.`, 'pw');
+      if (r && !r.got) text = '';
+    } else {
+      chips = applyFx(P.st, { quiet: 1 });
+      for (const p of S.pw) chips.push(...gainMas(p, 5));
+      chips.push({ t: '가진 능력마다 숙련 경험 +5', c: 'up' });
+      text = `${P.n}의 힘을 받아들이지 않았다. 흘러든 힘은 몸에 녹아 지금 능력을 단단하게 다졌다.`;
+    }
+    const from = sc.from || {};
+    S.scr = Object.assign({}, from, { k: 'res', text, chips, ok: true, title: '새로운 힘' });
   }
 
   /* ── 능력자들: 판마다 생긴 사람들과의 사건 ── */
@@ -332,8 +360,10 @@ const Flow = (() => {
       case 'boss': {
         // 마지막 조각을 품은 지배자는 앞의 셋보다 조금 더 단단하다(4장의 긴장감)
         const last = S.act >= 4, fn = FOES[node.foe].n;
-        S.scr = battleScr(node.foe, tier, 'node', { kind: 'boss', hpMul: last ? 1.1 : 1, atkMul: last ? 1.05 : 1,
-          intro: last ? `마지막 혜성 조각. ${fn}의 몸에서 앞선 지배자들보다 훨씬 짙은 붉은 기운이 흘러넘친다.` : `${fn}의 몸 깊은 곳에서 붉은 혜성 조각이 맥박친다. 저 조각이 이 세계를 무너뜨리고 있다.` });
+        // 이 세계의 사건에서 지배자의 약점을 알아냈다면 그만큼 약해진 채로 싸운다
+        const wk = typeof BOSS_WEAK !== 'undefined' && BOSS_WEAK[node.foe], weak = wk && S.flags[wk.f];
+        S.scr = battleScr(node.foe, tier, 'node', { kind: 'boss', hpMul: (last ? 1.1 : 1) * (weak ? wk.hp : 1), atkMul: last ? 1.05 : 1,
+          intro: (last ? `마지막 혜성 조각. ${fn}의 몸에서 앞선 지배자들보다 훨씬 짙은 붉은 기운이 흘러넘친다.` : `${fn}의 몸 깊은 곳에서 붉은 혜성 조각이 맥박친다. 저 조각이 이 세계를 무너뜨리고 있다.`) + (weak ? ' ' + wk.t : '') });
         break;
       }
       case 'event': enterEvent(realmEv(), 'node'); break;
@@ -369,9 +399,23 @@ const Flow = (() => {
   }
 
   // 화면이 전투 끝에 부른다. B: 전투 객체
+  // 전투에서 쓴 능력마다 숙련 경험. 많이 쓸수록, 센 적일수록 더 쌓인다
+  function masAfter(B, kind) {
+    const chips = [], use = B.use || {}, win = B.result === 'win';
+    const bonus = win ? ({ mob: 1, ev: 1, elite: 2, boss: 3, herald: 3, cosmic: 4 }[kind] || 1) : 0;
+    for (const p of S.pw) {
+      const u = use[p.id] || 0;
+      const n = u ? Math.min(4, u) + bonus : (win ? 1 : 0);
+      chips.push(...gainMas(p, n));
+    }
+    if (!S.pw.length && win && (B.use && B.use.h)) S.humanXp = (S.humanXp || 0) + 1;
+    return chips;
+  }
+
   function battleEnd(B) {
     const sc = S.scr, foe = FOES[sc.foe];
     const res = B.result;
+    const masChips = masAfter(B, sc.kind || foe.k);
     if (res === 'win' || res === 'flee') S.cur = clamp(Math.round(B.p.hp), 1, S.st.hp);
     if (res === 'win') S.kills++;
     if (sc.ctx === 'event') {
@@ -384,7 +428,7 @@ const Flow = (() => {
         chips = applyFx(o.ls);
         text = res === 'flee' ? '당신은 몸을 피했다. 다음엔 다를 것이다.' : o.lx || '당신은 쓰러졌다. 눈을 떴을 때는 모든 것이 끝나 있었다. 패배도 당신을 자라게 한다.';
       }
-      S.scr = { k: 'res', id: sc.ev, ci: sc.ci, text: fmt(text), chips, ok: res === 'win', back: sc.back, fought: sc.foe };
+      S.scr = { k: 'res', id: sc.ev, ci: sc.ci, text: fmt(text), chips: masChips.concat(chips || []), ok: res === 'win', back: sc.back, fought: sc.foe };
       if (S.ending) S.scr.endNow = 1;
       return;
     }
@@ -394,11 +438,12 @@ const Flow = (() => {
     if (sc.ctx === 'final') {
       jr(foe.k === 'cosmic' ? `${jo(foe.n, '을를')} 쓰러뜨렸다. 혜성이 부서져 내렸다.` : `전령 ${jo(foe.n, '을를')} 쓰러뜨렸다.`, 'boss');
       S.st.hp += 30; S.cur = S.st.hp;
+      for (const c of masChips) jr(c.t + '.', 'pw');
       next(); return;
     }
     if (sc.kind === 'boss') jr(`${REALMS[S.realm].n}의 지배자 ${jo(foe.n, '을를')} 쓰러뜨렸다.`, 'boss');
     else if (sc.kind === 'elite') jr(`강적 ${jo(foe.n, '을를')} 쓰러뜨렸다.`, 'fight');
-    S.scr = { k: 'reward', kind: sc.kind, foe: sc.foe, opts: rewardOpts(sc.kind), auto: rewardAuto(sc.kind) };
+    S.scr = { k: 'reward', kind: sc.kind, foe: sc.foe, opts: rewardOpts(sc.kind), auto: masChips.concat(rewardAuto(sc.kind)) };
   }
 
   function retry() {
@@ -431,7 +476,7 @@ const Flow = (() => {
       const boss = FOES[REALMS[S.realm].boss];
       const rare = pick(RARE_ITEMS.filter(i => i !== 'manual'));
       return [
-        { l: `${boss.n}의 힘`, d: S.pw.length >= maxPw() ? '능력 칸이 가득 찼다. 힘은 능력치로 흡수된다.' : `${REALMS[S.realm].u}의 능력 하나를 얻는다 (영웅 등급 이상)`, e: `pw:@w:${realmW}>3`, tag: '능력' },
+        { l: `${boss.n}의 힘`, d: S.pw.length >= maxPw() ? `${REALMS[S.realm].u}의 능력 하나 (영웅 등급 이상). 칸이 가득 차서, 지금 능력과 바꿀지 고르게 된다` : `${REALMS[S.realm].u}의 능력 하나를 얻는다 (영웅 등급 이상)`, e: `pw:@w:${realmW}>3`, tag: '능력' },
         { l: '지배자의 핵', d: `${STAT_N[ms]} +5, 최대 체력 +40`, e: `${ms}+5 hp+40`, tag: '성장' },
         { l: ITEMS[rare].n, d: ITEMS[rare].d, e: `it:${rare}`, tag: '보물' }
       ];
@@ -444,14 +489,14 @@ const Flow = (() => {
       { l: '숨 고르기', d: '체력을 꽤 회복한다', e: 'cur+45', tag: '회복' },
       { l: '현상금', d: `금화 +${big ? 120 : 60}`, e: `gold+${big ? 120 : 60}`, tag: '금화' }
     ];
-    if (S.pw.length) { const p = pick(S.pw); if ((p.mas || 1) < 5) pool.push({ l: '숙련', d: `${POWERS[p.id].n} 숙련 +1 (기술이 더 강해진다)`, e: `mas:${p.id}+1`, tag: '능력' }); }
+    if (S.pw.length) { const p = pick(S.pw); if ((p.mas || 1) < MAS_MAX) pool.push({ l: '숙련', d: `${POWERS[p.id].n} ★${(p.mas || 1) + 1} · ${MAS_STEP[(p.mas || 1) + 1]} 「${masUnlockName(p.id, (p.mas || 1) + 1)}」`, e: `mas:${p.id}+1`, tag: '능력' }); }
     else pool.push({ l: '인간의 기술', d: '급소 찌르기가 날카로워진다, 힘·속도 +1', e: 'mas+1 str+1 spd+1', tag: '성장' });
     const it = pick(BATTLE_ITEMS);
     pool.push({ l: ITEMS[it].n, d: ITEMS[it].d, e: `it:${it}` + (big ? ` it:${pick(BATTLE_ITEMS)}` : ''), tag: '물건' });
     const opts = shuffle(pool).slice(0, 3);
     if (big || rnd() < .14) {
       const spec = big ? `pw:@w:${realmW}>2<5` : `pw:@w:${realmW}<3`;
-      opts[2] = { l: big ? '강적의 잔향' : '이상한 기운', d: S.pw.length >= maxPw() ? '능력 칸이 가득 찼다. 힘은 능력치로 흡수된다.' : `쓰러진 적에게서 ${REALMS[S.realm].u}의 힘이 흘러나온다`, e: spec, tag: '능력' };
+      opts[2] = { l: big ? '강적의 잔향' : '이상한 기운', d: S.pw.length >= maxPw() ? `쓰러진 적에게서 ${REALMS[S.realm].u}의 힘이 흘러나온다. 칸이 가득 차서, 바꿀지 고르게 된다` : `쓰러진 적에게서 ${REALMS[S.realm].u}의 힘이 흘러나온다`, e: spec, tag: '능력' };
     }
     return opts;
   }
@@ -498,7 +543,7 @@ const Flow = (() => {
       { l: '푹 잔다', d: '체력을 크게 회복한다', e: 'cur+55' },
       { l: '수련한다', d: `${STAT_N[ms]} +3, 의지 +1`, e: `${ms}+3 wil+1` }
     ];
-    if (S.pw.length) { const p = S.pw.reduce((a, b) => ((a.mas || 1) <= (b.mas || 1) ? a : b)); if ((p.mas || 1) < 5) o.push({ l: '능력을 갈고닦는다', d: `${POWERS[p.id].n} 숙련 +1`, e: `mas:${p.id}+1` }); }
+    if (S.pw.length) { const p = S.pw.reduce((a, b) => ((a.mas || 1) <= (b.mas || 1) ? a : b)); if ((p.mas || 1) < MAS_MAX) o.push({ l: '능력을 갈고닦는다', d: `${POWERS[p.id].n} ★${(p.mas || 1) + 1} · ${MAS_STEP[(p.mas || 1) + 1]} 「${masUnlockName(p.id, (p.mas || 1) + 1)}」`, e: `mas:${p.id}+1` }); }
     if (S.allies.length) { const a = ALLIES[pick(S.allies)]; o.push({ l: `${a.n.split(' ').pop()}와(과) 이야기한다`, d: '의지 +3, 체력을 조금 회복한다', e: 'wil+3 cur+25' }); }
     return o;
   }
@@ -584,5 +629,5 @@ const Flow = (() => {
     return true;
   }
 
-  return { opJumps, opJump, opRefresh, start, next, enterEvent, choose, choiceInfo, resDone, enterChapter, pickNode, nodeDone, battleScr, battleEnd, retry, giveUp, pickReward, buy, shopHeal, restOpts, rest, pickRealm, tierAt, endingKey, finishRun, buildMap, pickHub, npcEv, nextArc };
+  return { pwSwap, opJumps, opJump, opRefresh, start, next, enterEvent, choose, choiceInfo, resDone, enterChapter, pickNode, nodeDone, battleScr, battleEnd, retry, giveUp, pickReward, buy, shopHeal, restOpts, rest, pickRealm, tierAt, endingKey, finishRun, buildMap, pickHub, npcEv, nextArc };
 })();

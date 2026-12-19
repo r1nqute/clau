@@ -3,6 +3,7 @@
 
 const BUI = (() => {
   let B = null, busy = false, lines = [], affNow = 1;
+  let lastEl = 'phys', lastUlt = false; // 공격 연출: 방금 쓴 기술의 원소
   const KN = { ev: '사건', mob: '졸개', elite: '강적', boss: '지배자', herald: '전령', cosmic: '우주적 존재' };
   const SKIP_T = { stun: '기절해', freeze: '얼어붙어', fear: '공포에 질려', tstop: '멈춘 시간 속에 갇혀' };
   const MISS_T = { clone: '분신', invuln: '무적' };
@@ -122,6 +123,7 @@ const BUI = (() => {
     switch (e.t) {
       case 'use':
         if (e.who === 'p') {
+          lastEl = e.e || 'phys'; lastUlt = !!e.ult;
           if (e.ult) { drawBars(); await cutin(e.n, '궁극기', heroPic(S.hero)); log(`궁극기 · ${e.n}!`, 'p big'); }
           else if (e.item) { log(`${jo(e.n, '을를')} 사용했다`, 'p'); await sleep(200); }
           else { log(`▶ ${e.n}${e.aff > 1 ? ' · 약점을 찔렀다' : e.aff < 1 ? ' · 잘 듣지 않는다' : ''}`, 'p'); burst(e.e, e.aff > 1); await sleep(170); }
@@ -133,8 +135,13 @@ const BUI = (() => {
         const tag = e.grav ? '중력 ' : e.echo ? '메아리 ' : e.crit ? '치명 ' : e.who === 'e' && affNow > 1 ? '약점! ' : '';
         float(e.who, tag + e.v + (e.hits > 1 ? ` ×${e.hits}` : ''), 'dmg' + (e.crit ? ' crit' : '') + (big ? ' huge' : '') + (e.who === 'e' && affNow > 1 && !e.grav ? ' weakpt' : '') + (e.who === 'e' && affNow < 1 ? ' resist' : ''));
         if (!e.grav && !e.echo) affNow = 1;
-        if (e.who === 'e') { shake('#btScene'); fxClass('#btScene', e.crit ? 'hit crit' : 'hit'); Snd.play(e.crit ? 'crit' : 'hit'); }
-        else { shake('#btMe'); flash(); Snd.play(e.crit || big ? 'crit' : 'hit'); vib(big ? [60, 30, 60] : 25); }
+        if (e.who === 'e') {
+          VFX.hit('e', lastEl, { crit: e.crit, hits: e.echo ? 1 : e.hits, weak: affNow > 1, ult: lastUlt && !e.echo, big: e.v >= B.e.maxhp * .18 });
+          if (lastUlt && !e.echo) { const sc = $('#btScene'); if (sc && !RM()) { sc.classList.remove('ultfx'); void sc.offsetWidth; sc.classList.add('ultfx'); } }
+          shake('#btScene'); fxClass('#btScene', e.crit ? 'hit crit' : 'hit'); Snd.play(e.crit ? 'crit' : 'hit');
+          if (!e.echo) lastUlt = false;
+        }
+        else { VFX.hit('p', F.e, { crit: e.crit, hits: e.hits }); shake('#btMe'); flash(); Snd.play(e.crit || big ? 'crit' : 'hit'); vib(big ? [60, 30, 60] : 25); }
         drawBars(); await sleep(e.crit ? 460 : 360); return;
       }
       case 'miss': float(e.who, MISS_T[e.k] || '빗나감', e.k ? 'buff' : 'miss'); if (e.k === 'clone') log('분신이 대신 맞고 흩어졌다', 'sys'); if (e.k === 'invuln') log('무적! 공격이 닿지 않는다', 'sys'); Snd.play('miss'); await sleep(260); return;
@@ -142,7 +149,7 @@ const BUI = (() => {
       case 'sum': log(`${e.n} · 소환수가 덤벼든다`, 'p'); await sleep(160); return;
       case 'rob': if (e.n) { float(e.who, '강탈', 'buff'); log('상대의 강화를 통째로 빼앗았다', 'p'); Snd.play('buff'); } else log('빼앗을 강화가 없었다', 'sys'); drawBars(); await sleep(260); return;
       case 'absorb': float(e.who, `보호막 ${e.v}`, 'buff'); await sleep(160); return;
-      case 'status': float(e.who, Battle.ST_NAME[e.k], 'st st-' + e.k); log(`${jo(name(e.who), '이가')} ${Battle.ST_NAME[e.k]} 상태가 되었다`, 'sys'); drawBars(); await sleep(220); return;
+      case 'status': VFX.status(e.who, e.k); float(e.who, Battle.ST_NAME[e.k], 'st st-' + e.k); log(`${jo(name(e.who), '이가')} ${Battle.ST_NAME[e.k]} 상태가 되었다`, 'sys'); drawBars(); await sleep(220); return;
       case 'resist': float(e.who, '저항', 'miss'); await sleep(200); return;
       case 'heal': float(e.who, `+${e.v}`, 'heal'); if (e.k === 'rewind') log('시간이 거꾸로 흐른다. 상처가 없던 일이 되었다', 'p'); Snd.play('heal'); drawBars(); await sleep(280); return;
       case 'buff': if (e.quiet) { drawBars(); await sleep(90); return; } float(e.who, Battle.ST_NAME[e.k] || '강화', 'buff'); Snd.play('buff'); drawBars(); await sleep(220); return;
@@ -152,12 +159,12 @@ const BUI = (() => {
       case 'gold': float('p', `+${e.v}G`, 'gold'); Snd.play('coin'); await sleep(200); return;
       case 'counter': float(e.who, `반격 ${e.v}`, 'dmg'); log(`반격! ${jo(name(e.who), '이가')} ${e.v} 피해를 입었다`, 'sys'); shake(e.who === 'e' ? '#btScene' : '#btMe'); drawBars(); await sleep(340); return;
       case 'mech': mech(e.text); log(e.text, 'm'); drawBars(); await sleep(720); return;
-      case 'dot': float(e.who, `-${e.v}`, 'st st-' + e.k); log(`${Battle.ST_NAME[e.k]} 피해 ${e.v} (${name(e.who)})`, 'sys'); drawBars(); await sleep(300); return;
+      case 'dot': VFX.status(e.who, e.k); float(e.who, `-${e.v}`, 'st st-' + e.k); log(`${Battle.ST_NAME[e.k]} 피해 ${e.v} (${name(e.who)})`, 'sys'); drawBars(); await sleep(300); return;
       case 'skip': log(`${jo(name(e.who), '은는')} ${SKIP_T[e.k] || '몸이 굳어'} 움직이지 못한다`, 'sys'); float(e.who, Battle.ST_NAME[e.k] || '행동 불가', 'st'); await sleep(520); return;
       case 'defend': float('p', '방어', 'buff'); log('방어 태세. 받는 피해가 크게 줄어든다', 'p'); Snd.play('buff'); await sleep(260); return;
       case 'flee': log('전투에서 빠져나왔다', 'sys'); await sleep(300); return;
       case 'fleefail': log('도망치지 못했다!', 'sys'); await sleep(360); return;
-      case 'assist': { const A = ALLIES[e.ally]; await cutin(A.as[0], e.auto ? `${A.n} · 자동 지원` : A.n, pic(A.img, () => World.face(A.p, e.ally)), 'ally', e.auto ? 700 : 0); log(`${A.n}의 지원 · ${A.as[0]}`, 'p'); return; }
+      case 'assist': { const A = ALLIES[e.ally]; lastEl = (A.p && A.p.el) || 'phys'; lastUlt = false; await cutin(A.as[0], e.auto ? `${A.n} · 자동 지원` : A.n, pic(A.img, () => World.face(A.p, e.ally)), 'ally', e.auto ? 700 : 0); log(`${A.n}의 지원 · ${A.as[0]}`, 'p'); return; }
       case 'charge': log(`${jo(F.n, '이가')} 힘을 모은다. 다음 차례에 '${e.n}'!`, 'e big'); mech(`${e.n} 준비 중 · 방어하면 피해가 크게 준다`); pulse('#btScene'); drawBars(); await sleep(600); return;
       case 'phase': drawBars(); await banner(`제${e.n}형태`, `${jo(F.n, '이가')} 모습을 바꾼다`, e.n === 3 ? '이것이 마지막이다' : ''); log(`${F.n} 제${e.n}형태`, 'm'); return;
       case 'revive': float('e', '부활', 'heal'); log(`${jo(F.n, '이가')} 되살아났다! 그의 죽음은 다른 곳에 숨겨져 있다`, 'm'); drawBars(); await sleep(700); return;
@@ -210,7 +217,7 @@ const BUI = (() => {
     const el = $('#btActs'); if (!el || !B) return;
     const p = B.p, list = Battle.skillList(S);
     let shown = list, tabs = '';
-    if (S.pw.length > 2) {
+    if (S.pw.length > 2 || (S.pw.length > 1 && list.length > 8)) { // 기술이 많아지면 능력별 탭으로 나눈다
       UI.tab = UI.tab % S.pw.length;
       const cur = S.pw[UI.tab].id;
       tabs = `<div class="ptabs">${S.pw.map((x, i) => `<button class="ptab ${i === UI.tab ? 'on' : ''}" data-a="ptab" data-i="${i}" style="--rc:${RARITY[POWERS[x.id].r].c}">${POWERS[x.id].n}</button>`).join('')}</div>`;
@@ -218,9 +225,10 @@ const BUI = (() => {
     }
     const btn = (sk, n) => {
       const i = list.indexOf(sk), ok = canUse(sk);
-      const cost = sk.ult ? (p.lim >= 100 ? '궁극기' : `리미트 ${Math.round(p.lim)}/100`) : sk.basic ? '에너지 +15' : `에너지 ${sk.c}`;
+      const cost = sk.ult ? (p.lim >= 100 ? '궁극기' : `리미트 ${Math.round(p.lim)}/100`) : sk.basic ? '에너지 +15' : sk.ex ? (B.exUsed && B.exUsed[sk.id] ? '이번 전투에서 썼다' : `에너지 ${sk.c} · 전투당 한 번`) : `에너지 ${sk.c}`;
+      const mt = sk.mt ? `<span class="mt mt${sk.mt}">${MAS_STEP[sk.mt]}</span>` : '';
       const af = sk.m > 0 ? Battle.affinity(sk, B.e) : 1;
-      return `<button class="sk ${sk.ult ? 'ult' : ''} ${sk.basic ? 'basic' : ''} ${sk.ult && ok ? 'ready' : ''}" data-a="sk" data-i="${i}" ${ok ? '' : 'disabled'} style="--ec:${Art.ec(sk.e || 'phys')}">${af > 1 ? '<span class="af up">유리</span>' : af < 1 ? '<span class="af dn">불리</span>' : ''}${kb(n)}<b>${sk.n}</b><small>${cost}${sk.m > 0 ? ` · 위력 ${powWord(sk.m)}` : ''}</small>${sk.fx ? `<i>${fxText(sk.fx)}</i>` : ''}</button>`;
+      return `<button class="sk ${sk.ult ? 'ult' : ''} ${sk.ex ? 'ex' : ''} ${sk.basic ? 'basic' : ''} ${(sk.ult || sk.ex) && ok ? 'ready' : ''}" data-a="sk" data-i="${i}" ${ok ? '' : 'disabled'} style="--ec:${Art.ec(sk.e || 'phys')}">${af > 1 ? '<span class="af up">유리</span>' : af < 1 ? '<span class="af dn">불리</span>' : ''}${kb(n)}<b>${mt}${sk.n}</b><small>${cost}${sk.m > 0 ? ` · 위력 ${powWord(sk.m)}` : ''}</small>${sk.fx ? `<i>${fxText(sk.fx)}</i>` : ''}</button>`;
     };
     const nIt = Object.keys(S.items).filter(k => ITEMS[k] && ITEMS[k].b && S.items[k] > 0).reduce((a, k) => a + S.items[k], 0);
     const nAl = battleParty().filter(a => !B.assistUsed[a]).length;
@@ -238,6 +246,7 @@ const BUI = (() => {
   function canUse(sk) {
     const p = B.p;
     if (sk.ult) return p.lim >= 100;
+    if (sk.ex && B.exUsed && B.exUsed[sk.id]) return false;
     if (p.st.seal && !sk.basic) return false;
     return p.en >= sk.c;
   }

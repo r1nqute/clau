@@ -94,11 +94,17 @@ const Battle = (() => {
     const list = [{ id: 'atk', n: '기본 공격', m: 1, c: 0, fx: '', t: 'best', basic: 1, d: '에너지 +15' }];
     for (const pw of S.pw) {
       const P = POWERS[pw.id]; if (!P) continue;
-      const mas = 1 + .12 * ((pw.mas || 1) - 1), how = pw.how || 'inn';
+      const lv = pw.mas || 1, mas = 1 + .08 * (lv - 1), how = pw.how || 'inn';
       const cost = c => how === 'inn' && c > 0 ? Math.max(5, c - 5) : c;
-      const base = { t: P.t, e: P.e, pw: pw.id, how, mas: pw.mas || 1 };
-      list.push(Object.assign({ id: pw.id + ':1', n: P.s1.n, m: P.s1.m * mas, c: cost(P.s1.c), fx: P.s1.fx }, base));
-      list.push(Object.assign({ id: pw.id + ':2', n: P.s2.n, m: P.s2.m * mas, c: cost(P.s2.c), fx: P.s2.fx }, base));
+      const base = { t: P.t, e: P.e, pw: pw.id, how, mas: lv };
+      const X = typeof masTech === 'function' ? masTech(pw.id) : null;
+      // ★4 개량: 기술 1·2가 '개'로 바뀐다
+      const s1 = X && lv >= 4 ? X.s1 : P.s1, s2 = X && lv >= 4 ? X.s2 : P.s2;
+      list.push(Object.assign({ id: pw.id + ':1', n: s1.n, m: s1.m * mas, c: cost(s1.c), fx: s1.fx }, base));
+      list.push(Object.assign({ id: pw.id + ':2', n: s2.n, m: s2.m * mas, c: cost(s2.c), fx: s2.fx }, base));
+      if (X && lv >= 2) list.push(Object.assign({ id: pw.id + ':a', n: X.a.n, m: X.a.m * mas, c: cost(X.a.c), fx: X.a.fx, mt: 2 }, base));
+      if (X && lv >= 3) list.push(Object.assign({ id: pw.id + ':b', n: X.b.n, m: X.b.m * mas, c: cost(X.b.c), fx: X.b.fx, mt: 3 }, base));
+      if (X && lv >= 5) list.push(Object.assign({ id: pw.id + ':x', n: X.ex.n, m: X.ex.m * mas, c: X.ex.c, fx: X.ex.fx, ex: 1, mt: 5 }, base));
       if (S.aw) list.push(Object.assign({ id: pw.id + ':u', n: P.u.n, m: P.u.m * mas, c: 0, fx: P.u.fx, ult: 1 }, base));
     }
     if (!S.pw.length) {
@@ -124,7 +130,7 @@ const Battle = (() => {
   function newBattle(S, foeId, tier, opts = {}) {
     const p = makePlayer(S);
     const e = makeFoe(foeId, tier, opts, p);
-    const B = { p, e, round: 1, over: false, result: null, kind: e.k, opts, intent: null, mech: {}, assistUsed: {}, assistTurn: false, itemsUsed: 0, S };
+    const B = { p, e, round: 1, over: false, result: null, kind: e.k, opts, intent: null, mech: {}, assistUsed: {}, assistTurn: false, itemsUsed: 0, use: {}, exUsed: {}, S };
     const ent = COSMIC[foeId];
     if (ent) { B.mech.type = ent.mech; B.mech.doom = 12; B.mech.cycle = 0; B.mech.brood = 0; B.mech.decay = 0; B.mech.phaseEl = 'ice'; }
     pickIntent(B);
@@ -499,10 +505,13 @@ const Battle = (() => {
     if (action.type === 'skill') {
       const sk = action.sk;
       if (p.st.seal && !sk.basic && !sk.ult) return ev;
+      if (sk.ex && B.exUsed && B.exUsed[sk.id]) return ev; // 극의는 전투마다 한 번
       if (sk.ult) { if (p.lim < 100) return ev; p.lim = 0; }
       else if (p.en < sk.c) return ev;
       else p.en -= sk.c;
       if (sk.basic) p.en = clamp(p.en + 15, 0, 100);
+      if (sk.ex) (B.exUsed = B.exUsed || {})[sk.id] = 1;
+      if (!sk.basic) { B.use = B.use || {}; const k = sk.pw || 'h'; B.use[k] = (B.use[k] || 0) + 1; }
       perform(B, p, e, sk, ev);
     } else if (action.type === 'defend') {
       p.defending = true; p.en = clamp(p.en + 20, 0, 100); p.lim = clamp(p.lim + 10, 0, 100);

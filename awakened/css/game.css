@@ -101,6 +101,21 @@ button:disabled { cursor: default; }
 .pc-sk small { display: block; color: var(--ink2); font-size: 12px; line-height: 1.45; }
 .pc-sk li.u b { color: var(--red2); }
 .pc-src { font-size: 11.5px; color: var(--ink3); padding-left: 4px; margin-top: 4px; }
+.pc-mas { margin: 6px 0 4px 4px; padding: 7px 8px 6px; background: rgba(243, 211, 107, .12); border: 2px dashed #d8b850; }
+.pm-k { font-size: 11.5px; font-weight: 800; color: #8a6a10; letter-spacing: .5px; }
+.pc-mas ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.pc-mas li { display: grid; grid-template-columns: auto 1fr; column-gap: 7px; align-items: baseline; opacity: .55; }
+.pc-mas li.on { opacity: 1; }
+.pc-mas li em { grid-row: span 2; font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--ink3); white-space: nowrap; }
+.pc-mas li.on em { color: #b07a00; }
+.pc-mas li b { font-size: 13px; }
+.pc-mas li small { font-size: 11.5px; color: var(--ink2); line-height: 1.4; }
+.pc-mas li:not(.on) b::after { content: ' · 잠김'; font-size: 10.5px; font-weight: 600; color: var(--ink3); }
+.mas-bar { position: relative; height: 18px; margin-top: 4px; background: #efe8d6; border: 2px solid var(--ink); overflow: hidden; }
+.mas-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #f3d36b, #e0901a); transition: width .5s; }
+.mas-bar span { position: relative; display: block; font-size: 10.5px; font-weight: 700; line-height: 14px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mas-bar.max i { background: linear-gradient(90deg, #f3d36b, #b28bff); }
+.choice.sw { border-left: 7px solid var(--rc); }
 .pcard.r5 { background: linear-gradient(#fff, #fff4f2); }
 .pcard.r4 { background: linear-gradient(#fff, #fff8ec); }
 .pcard.r6 { background: linear-gradient(135deg, #fffdf2 0%, #fbefc4 38%, #fffaf0 55%, #efe6ff 100%); border-color: #2a2140; box-shadow: 4px 4px 0 #2a2140, 0 0 0 2px #f3d36b inset; }
@@ -380,6 +395,13 @@ button:disabled { cursor: default; }
 .sk.ult small, .sk.ult i { color: #f0c8c4; }
 .sk.ult.ready { background: var(--red); box-shadow: 0 0 0 3px #f0b040, var(--sh2); }
 .sk.ult.ready small, .sk.ult.ready i { color: #fff; }
+.sk.ex { background: linear-gradient(135deg, #20243a, #3a2a5a); color: #fff; border-color: #f3d36b; }
+.sk.ex small, .sk.ex i { color: #e2dcff; }
+.sk.ex.ready { box-shadow: 0 0 0 3px #f3d36b, var(--sh2); animation: glow 1.6s ease-in-out infinite; }
+.sk .mt { display: inline-block; margin-right: 5px; vertical-align: 2px; font-size: 9.5px; font-weight: 800; padding: 0 4px; line-height: 14px; border: 1.5px solid currentColor; color: var(--ink2); background: rgba(255,255,255,.75); }
+.sk .mt.mt3 { color: #8a3ad8; }
+.sk .mt.mt5 { color: #b07a00; background: #fff6d6; }
+.sk.ex .mt { color: #f3d36b; background: transparent; }
 .acts-row { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 3px solid var(--ink); background: var(--card); transition: opacity .15s; }
 .acts-row .btn { padding: 4px 2px; font-size: 13.5px; }
 
@@ -856,3 +878,49 @@ img { animation-fill-mode: both; }
 @media (min-width: 900px) { .sh-panel.sh-op { max-width: 860px; } .op-filter { grid-template-columns: 2fr 1fr 1fr; } .op-filter input { grid-column: auto; } }
 /* 휴대폰에서 덧창 탭이 한 줄에 들어오게 */
 @media (max-width: 520px) { .tabs .tab { flex: 1 1 auto; padding: 4px 6px; font-size: 12.5px; white-space: nowrap; } }
+
+/* ── 공격 연출 (원소별 타격 효과) ── */
+.vfx { position: absolute; width: calc(230px * var(--s, 1)); height: calc(230px * var(--s, 1)); transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
+.fl-layer .fl { z-index: 3; }
+.vfx svg.vs { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vfx .dash, .vfx .cut, .vfx .beam { stroke-dasharray: 100; stroke-dashoffset: 100; animation: vDraw .2s ease-out forwards, vFade .28s .26s ease-in forwards; }
+.vfx .cut { animation-duration: .14s, .3s; }
+.vfx .beam { animation: vDraw .12s linear forwards, vFade .25s .2s forwards; }
+.vfx .zap { animation: vZap .5s steps(1, end) forwards; }
+.vfx .ring { transform-box: fill-box; transform-origin: center; animation: vRing .55s ease-out forwards; }
+.vfx .ring.r2 { animation-delay: .08s; opacity: 0; }
+.vfx .ring.r3 { animation-delay: .16s; opacity: 0; }
+.vfx .pop { transform-box: fill-box; transform-origin: center; animation: vPop .46s ease-out forwards; }
+.vfx .shard { transform-box: fill-box; transform-origin: center; animation: vShard .42s ease-in forwards; }
+.vfx .pillar { transform-box: fill-box; transform-origin: 50% 0; animation: vPillar .55s ease-out forwards; }
+.vfx .spin { transform-box: fill-box; transform-origin: center; animation: vSpin .65s ease-out forwards; }
+.vfx .portal { transform-box: fill-box; transform-origin: center; animation: vPortal .6s ease-in-out forwards; }
+.vfx .orbit { transform-box: fill-box; transform-origin: center; animation: vSpin .7s linear forwards; }
+.vfx .vp { position: absolute; left: 50%; top: 50%; border-radius: 50%; background: var(--c); transform: translate(-50%, -50%); opacity: 0; animation: vPart .62s ease-out forwards; }
+.vfx .vp.ember { border-radius: 50% 50% 50% 8%; box-shadow: 0 0 7px var(--c); }
+.vfx .vp.drop { border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; }
+.vfx .vp.leaf { border-radius: 0 100% 0 100%; border: 1.5px solid #1e5a2a; animation-name: vLeaf; animation-duration: .8s; }
+.vfx .vp.rock { border-radius: 3px; border: 2px solid #16151b; animation-name: vRock; }
+.vfx .vp.dust { filter: blur(2px); animation-duration: .8s; }
+.vfx .vp.spark { box-shadow: 0 0 6px #fff, 0 0 2px var(--c); }
+.vfx .vp.glitch { border-radius: 0; height: 4px !important; }
+.vfx.crit svg.vs, .vfx.ult svg.vs { filter: drop-shadow(0 0 8px rgba(255, 255, 255, .85)); }
+.vfx.flashv { left: 0 !important; top: 0 !important; width: 100%; height: 100%; transform: none; background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 65%); animation: vFlash .42s ease-out forwards; }
+.vfx.weakv svg.vs { filter: drop-shadow(0 0 4px #ffe14d); }
+.vfx.stv { z-index: 1; }
+@keyframes vDraw { to { stroke-dashoffset: 0; } }
+@keyframes vFade { to { opacity: 0; } }
+@keyframes vZap { 0% { opacity: 1; } 10% { opacity: .35; } 16% { opacity: 1; } 62% { opacity: 1; } 70% { opacity: .4; } 76% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes vRing { 0% { transform: scale(.25); opacity: 1; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes vPop { 0% { transform: scale(.2); opacity: 0; } 25% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1.32); opacity: 0; } }
+@keyframes vShard { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(46px); opacity: 0; } }
+@keyframes vPillar { 0% { transform: scaleY(0); opacity: .95; } 45% { transform: scaleY(1); opacity: .95; } 100% { transform: scaleY(1) scaleX(.2); opacity: 0; } }
+@keyframes vSpin { 0% { transform: rotate(0) scale(.6); opacity: 1; } 100% { transform: rotate(220deg) scale(1.2); opacity: 0; } }
+@keyframes vPortal { 0% { transform: scale(0, .2); opacity: 0; } 30% { transform: scale(1, 1); opacity: 1; } 75% { transform: scale(1.05, .9); opacity: 1; } 100% { transform: scale(0, .1); opacity: 0; } }
+@keyframes vPart { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.25); opacity: 0; } }
+@keyframes vLeaf { 0% { transform: translate(-50%, -50%) rotate(0) scale(1); opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(260deg) scale(.6); opacity: 0; } }
+@keyframes vRock { 0% { transform: translate(-50%, -50%) rotate(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 30px)) rotate(180deg); opacity: 0; } }
+@keyframes vFlash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+.bt-scene.ultfx { animation: ultfx .7s ease-out; }
+@keyframes ultfx { 0% { filter: brightness(1); } 20% { filter: brightness(2.2) saturate(1.4); } 100% { filter: brightness(1); } }
+@media (prefers-reduced-motion: reduce) { .vfx { display: none; } }
