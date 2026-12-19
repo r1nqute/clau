@@ -95,11 +95,11 @@ const Flow = (() => {
     S.scr = { k: 'ev', id, ctx, vis };
   }
 
-  /* 선택지 미리보기: 판정 확률, 전투 여부 */
+  /* 선택지 미리보기: 판정 난이도(말로), 전투 여부 */
   function choiceInfo(o) {
     if (o.b) { const f = FOES[resolveFoe(o.b)]; return { tag: '전투', sub: f ? f.n : '' }; }
-    if (o.c) { const [k] = o.c.split(':'); return { tag: `${STAT_N[k]} 판정`, sub: Math.round(chance(o.c) * 100) + '%' }; }
-    if (o.rnd) return { tag: '운', sub: Math.round(o.rnd[0] * 100) + '%' };
+    if (o.c) { const [k] = o.c.split(':'); return { tag: `${STAT_N[k]} 판정`, sub: oddsWord(chance(o.c)) }; }
+    if (o.rnd) return { tag: '운', sub: luckWord(o.rnd[0]) };
     return null;
   }
   function resolveFoe(b) {
@@ -265,11 +265,11 @@ const Flow = (() => {
       { l: '단련', d: `${STAT_N[ms]} +${big ? 5 : 3}`, e: `${ms}+${big ? 5 : 3}`, tag: '성장' },
       { l: '균형', d: `${STAT_N[others[0]]} +${big ? 3 : 2}, ${STAT_N[others[1]]} +${big ? 3 : 2}`, e: `${others[0]}+${big ? 3 : 2} ${others[1]}+${big ? 3 : 2}`, tag: '성장' },
       { l: '강인함', d: `최대 체력 +${big ? 40 : 25}`, e: `hp+${big ? 40 : 25}`, tag: '성장' },
-      { l: '숨 고르기', d: '체력 45% 회복', e: 'cur+45', tag: '회복' },
+      { l: '숨 고르기', d: '체력을 꽤 회복한다', e: 'cur+45', tag: '회복' },
       { l: '현상금', d: `금화 +${big ? 120 : 60}`, e: `gold+${big ? 120 : 60}`, tag: '금화' }
     ];
-    if (S.pw.length) { const p = pick(S.pw); if ((p.mas || 1) < 5) pool.push({ l: '숙련', d: `${POWERS[p.id].n} 숙련 +1 (기술 위력 +12%)`, e: `mas:${p.id}+1`, tag: '능력' }); }
-    else pool.push({ l: '인간의 기술', d: '급소 찌르기 위력 +10%, 힘·속도 +1', e: 'mas+1 str+1 spd+1', tag: '성장' });
+    if (S.pw.length) { const p = pick(S.pw); if ((p.mas || 1) < 5) pool.push({ l: '숙련', d: `${POWERS[p.id].n} 숙련 +1 (기술이 더 강해진다)`, e: `mas:${p.id}+1`, tag: '능력' }); }
+    else pool.push({ l: '인간의 기술', d: '급소 찌르기가 날카로워진다, 힘·속도 +1', e: 'mas+1 str+1 spd+1', tag: '성장' });
     const it = pick(BATTLE_ITEMS);
     pool.push({ l: ITEMS[it].n, d: ITEMS[it].d, e: `it:${it}` + (big ? ` it:${pick(BATTLE_ITEMS)}` : ''), tag: '물건' });
     const opts = shuffle(pool).slice(0, 3);
@@ -319,11 +319,11 @@ const Flow = (() => {
   function restOpts() {
     const ms = mainStat();
     const o = [
-      { l: '푹 잔다', d: '체력 55% 회복', e: 'cur+55' },
+      { l: '푹 잔다', d: '체력을 크게 회복한다', e: 'cur+55' },
       { l: '수련한다', d: `${STAT_N[ms]} +3, 의지 +1`, e: `${ms}+3 wil+1` }
     ];
     if (S.pw.length) { const p = S.pw.reduce((a, b) => ((a.mas || 1) <= (b.mas || 1) ? a : b)); if ((p.mas || 1) < 5) o.push({ l: '능력을 갈고닦는다', d: `${POWERS[p.id].n} 숙련 +1`, e: `mas:${p.id}+1` }); }
-    if (S.allies.length) { const a = ALLIES[pick(S.allies)]; o.push({ l: `${a.n.split(' ').pop()}와(과) 이야기한다`, d: '의지 +3, 체력 25% 회복', e: 'wil+3 cur+25' }); }
+    if (S.allies.length) { const a = ALLIES[pick(S.allies)]; o.push({ l: `${a.n.split(' ').pop()}와(과) 이야기한다`, d: '의지 +3, 체력을 조금 회복한다', e: 'wil+3 cur+25' }); }
     return o;
   }
   function rest(i) {

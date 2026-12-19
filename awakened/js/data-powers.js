@@ -1,7 +1,7 @@
 /* 각성 연대기 — 능력 자료
-   [이름, 등급(1 일반·2 희귀·3 영웅·4 전설·5 신화), 원소, 계열(str 힘·psy 초능·int 지능·mix 복합),
+   [이름, 등급(1 일반·2 희귀·3 영웅·4 전설·5 신화·6 초월), 원소, 계열(str 힘·psy 초능·int 지능·mix 복합),
     얻는 길(inn 선천·fruit 열매·tech 기술·div 신의 축복·pact 계약·relic 유물·train 수련·mut 변이·bond 유대·
-    inh 계승·stone 원초석·sys 시스템·past 회귀/환생·blood 혈통·food 음식·steal 강탈),
+    inh 계승·stone 원초석·sys 시스템·past 회귀/환생·blood 혈통·food 음식·steal 강탈·curse 저주·dream 꿈·graft 이식),
     세계, 얻을 때 능력치, 설명, 기술1, 기술2, 궁극기]
    기술: '이름|배율|에너지|효과...'  (궁극기는 각성 뒤 리미트 100으로 쓴다) */
 'use strict';
@@ -11,19 +11,22 @@ const RARITY = [null,
   { n: '희귀', c: '#2f7fd8', w: 30 },
   { n: '영웅', c: '#8a3ad8', w: 14 },
   { n: '전설', c: '#e0901a', w: 5 },
-  { n: '신화', c: '#e5322d', w: 1 }
+  { n: '신화', c: '#e5322d', w: 1 },
+  { n: '초월', c: '#f3d36b', w: .2 }
 ];
 
 const ROUTES = {
   inn: '선천', fruit: '마해의 열매', tech: '과학 기술', div: '신의 축복', pact: '계약', relic: '유물', train: '수련',
   mut: '돌연변이', bond: '유대', inh: '계승', stone: '원초석', sys: '시스템', past: '회귀·환생', blood: '혈통 각성',
-  food: '신비한 음식', steal: '강탈'
+  food: '신비한 음식', steal: '강탈', curse: '저주', dream: '꿈', graft: '이식'
 };
 
 const WORLDS = {
   gen: '보편', norse: '북유럽 신화', greek: '그리스·로마 신화', bible: '성서', hero: '히어로 코믹스', sea: '해적 모험',
   acad: '히어로 아카데미', east: '동방', egypt: '이집트 신화', india: '인도 서사시', celt: '켈트·아서왕', aztec: '아즈텍 신화',
-  slav: '슬라브 민담', meso: '메소포타미아', cthulhu: '크툴루 신화', gate: '헌터 웹툰', cyber: 'SF·사이버펑크'
+  slav: '슬라브 민담', meso: '메소포타미아', cthulhu: '크툴루 신화', gate: '헌터 웹툰', cyber: 'SF·사이버펑크',
+  finn: '핀란드 신화', persia: '페르시아 신화', poly: '폴리네시아 신화', africa: '아프리카 신화', genre: '장르의 원형',
+  legend: '괴담·도시 전설', beyond: '초월'
 };
 
 const POWERS_RAW = {
@@ -252,7 +255,7 @@ const POWERS_RAW = {
   railgun: ['레일건 팔', 3, 'thunder', 'int', 'tech', 'cyber', 'int+4 str+2', '팔에 내장한 전자기 가속포. 동전이 탄알이다.', '전자기탄|1.7|20|pierce', '충전|0|20|self en+40 atk+:.3:2', '초전자포|5.2|0|pierce stun@.4'],
   cloak: ['광학 위장', 2, 'tech', 'int', 'tech', 'cyber', 'spd+3 int+2', '빛을 굴절시키는 위장막. 투명화의 과학 버전.', '기습|1.6|20|crit+.4', '재위장|0|20|self dodge:2', '암살 프로토콜|4.4|0|exec'],
   quantum: ['양자 도약', 4, 'space', 'int', 'tech', 'cyber', 'int+5 spd+4', '양자 터널로 공간을 건너뛴다. 가끔 두 군데에 동시에 있다.', '양자 중첩 타격|1.5|20|hits:2', '관측 회피|0|25|self dodge:3', '파동 붕괴|5.0|0|true'],
-  aibond: ['인공지능 공생', 3, 'tech', 'int', 'bond', 'cyber', 'int+4 wil+2', '머릿속에 인공지능이 산다. 잔소리가 많다.', '전술 예측|1.4|20|crit+.4', '최적해 계산|0|25|self atk+:.35:3 dodge:1', '승률 100%|4.6|0|crit+1'],
+  aibond: ['인공지능 공생', 3, 'tech', 'int', 'bond', 'cyber', 'int+4 wil+2', '머릿속에 인공지능이 산다. 잔소리가 많다.', '전술 예측|1.4|20|crit+.4', '최적해 계산|0|25|self atk+:.35:3 dodge:1', '필승 공식|4.6|0|crit+1'],
   antimatter: ['반물질 코어', 5, 'cosmic', 'psy', 'tech mut', 'cyber', 'psy+8 hp+30', '심장 자리에 반물질 반응로가 있다. 감정이 격해지면 도시가 위험하다.', '쌍소멸 광선|2.0|25|true', '반물질 장벽|0|30|self shield:.45', '쌍소멸|6.4|0|true sac:.1'],
 
   /* ── 기타 혈통 ── */
@@ -261,12 +264,4 @@ const POWERS_RAW = {
   mermaid: ['인어의 살', 3, 'water', 'psy', 'food', 'east', 'hp+40 wil+3', '인어의 살을 먹고 늙지 않는 몸이 되었다.', '물의 노래|1.4|20|stun@.25', '불로의 몸|0|30|self regen:.07:3 heal:.2', '팔백 년의 바다|4.2|0|heal:.5'],
   peachimm: ['선도의 기운', 3, 'nature', 'psy', 'food', 'east', 'hp+30 psy+3', '삼천 년에 한 번 열리는 선도 복숭아를 먹었다.', '선기 장타|1.5|20|', '불로장생|0|30|self heal:.4 regen:.05:3', '선계의 문|4.4|0|heal:.3 weak:2']
 };
-
-// 무능력자가 쓰는 인간의 기술
-const HUMAN_KIT = { n: '인간의 기술', sk: ['급소 찌르기|1.5|20|crit+.3', '간파|0|20|self dodge:1 crit+.4 en+10'], u: '한계 돌파|4.8|0|true' };
-
-const POWERS = {};
-for (const [id, a] of Object.entries(POWERS_RAW)) {
-  const sk = s => { const [n, m, c, ...fx] = s.split('|'); return { n, m: +m, c: +c, fx: (fx.join('|') || '').trim() }; };
-  POWERS[id] = { id, n: a[0], r: a[1], e: a[2], t: a[3], src: a[4].split(' '), w: a[5], st: a[6], d: a[7], s1: sk(a[8]), s2: sk(a[9]), u: sk(a[10]) };
-}
+/* 능력 표는 data-powers2.js 끝에서 만든다 */

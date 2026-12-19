@@ -6,7 +6,7 @@ const STAT_K = ['str', 'psy', 'int', 'def', 'spd', 'wil'];
 const EL_N = { phys: '물리', fire: '불', ice: '얼음', thunder: '번개', water: '물', wind: '바람', earth: '대지', nature: '자연', light: '빛', dark: '어둠', mind: '정신', space: '시공', cosmic: '우주', tech: '기술' };
 const TYPE_N = { str: '힘 계열', psy: '초능력 계열', int: '지능 계열', mix: '복합 계열', best: '최고 능력치' };
 const SAVE_KEY = 'awakened.save.v1', META_KEY = 'awakened.meta.v1';
-const MAX_POWERS = 6;
+const MAX_POWERS = 8;
 
 const rnd = () => Math.random();
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -61,7 +61,7 @@ function rollBirth() {
   const got = [];
   const poolFn = fam.pool && FAM_POOL[fam.pool];
   for (let i = 0; i < cnt; i++) {
-    const rar = +wpick({ 1: 50, 2: 30, 3: 14, 4: 5, 5: 1 });
+    const rar = +wpick({ 1: 50, 2: 30, 3: 14, 4: 5, 5: 1, 6: .2 });
     let cands = [];
     if (poolFn && rnd() < .5) cands = Object.values(POWERS).filter(p => poolFn(p) && !p.src.includes('stone') && !p.src.includes('fruit') && !got.includes(p.id));
     if (!cands.length) cands = Object.values(POWERS).filter(p => (p.src.includes('inn') || p.src.includes('blood')) && !got.includes(p.id));
@@ -209,7 +209,9 @@ function cond1(t) {
   return true;
 }
 
-/* 판정 확률 */
+/* 판정 확률. 화면에는 숫자 대신 말로 보여 준다 */
+function oddsWord(p) { return p >= .85 ? '쉬움' : p >= .65 ? '해볼 만함' : p >= .45 ? '반반' : p >= .25 ? '어려움' : '무모함'; }
+function luckWord(p) { return p >= .85 ? '거의 확실' : p >= .65 ? '좋은 예감' : p >= .45 ? '반반' : p >= .25 ? '나쁜 예감' : '기적이 필요'; }
 function chance(chk) {
   const [k, tgt] = chk.split(':');
   const v = S.st[k] * (S.aw ? 1.15 : 1);

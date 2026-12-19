@@ -4,9 +4,10 @@
 'use strict';
 
 const Battle = (() => {
-  const DEBUFF = ['burn', 'poison', 'bleed', 'stun', 'freeze', 'weak', 'brk', 'slow', 'seal', 'fear'];
-  const BUFF_KEYS = ['regen', 'atk', 'def', 'crit', 'dodge', 'counter', 'shield'];
-  const ST_NAME = { burn: '화상', poison: '중독', bleed: '출혈', stun: '기절', freeze: '빙결', weak: '약화', brk: '방어 붕괴', slow: '둔화', seal: '봉인', fear: '공포', regen: '재생', atk: '공격 강화', def: '방어 강화', crit: '집중', dodge: '회피', counter: '반격', shield: '보호막', decay: '엔트로피', brood: '권속' };
+  const DEBUFF = ['burn', 'poison', 'bleed', 'stun', 'freeze', 'weak', 'brk', 'slow', 'seal', 'fear', 'curse'];
+  const BUFF_KEYS = ['regen', 'atk', 'def', 'crit', 'dodge', 'counter', 'shield', 'form', 'domain', 'reflect', 'clone', 'invuln']; // 강탈할 수 있는 것
+  const ST_NAME = { burn: '화상', poison: '중독', bleed: '출혈', stun: '기절', freeze: '빙결', weak: '약화', brk: '방어 붕괴', slow: '둔화', seal: '봉인', fear: '공포', curse: '저주', regen: '재생', atk: '공격 강화', def: '방어 강화', crit: '집중', dodge: '회피', counter: '반격', shield: '보호막', decay: '엔트로피', brood: '권속', summon: '소환수', tstop: '시간 정지', reflect: '반사', form: '변신', domain: '영역', clone: '분신', invuln: '무적' };
+  const DOT_K = { burn: .3, poison: .22, bleed: .25, curse: .14 };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rnd = () => Math.random();
   const R = Math.round;
@@ -22,12 +23,13 @@ const Battle = (() => {
       if (!tok) continue;
       let m;
       if ((m = tok.match(/^([a-z]+)@([\d.]+)(?::(\d+))?$/))) out.push({ k: m[1], p: +m[2], d: m[3] ? +m[3] : 1 });
-      else if ((m = tok.match(/^(burn|poison|bleed|stun|freeze|weak|brk|slow|seal|fear)(?::(\d+))?$/))) out.push({ k: m[1], p: 1, d: m[2] ? +m[2] : 1 });
+      else if ((m = tok.match(/^(burn|poison|bleed|stun|freeze|weak|brk|slow|seal|fear|curse)(?::(\d+))?$/))) out.push({ k: m[1], p: 1, d: m[2] ? +m[2] : 1 });
+      else if ((m = tok.match(/^(summon|form|domain)(?::(\d+))?$/))) out.push({ k: m[1], d: m[2] ? +m[2] : 3 });
       else if ((m = tok.match(/^(atk|def)\+:([\d.]+):(\d+)$/))) out.push({ k: m[1] + 'up', v: +m[2], d: +m[3] });
       else if ((m = tok.match(/^regen:([\d.]+):(\d+)$/))) out.push({ k: 'regen', v: +m[1], d: +m[2] });
       else if ((m = tok.match(/^crit\+([\d.]+)$/))) out.push({ k: 'critp', v: +m[1] });
       else if ((m = tok.match(/^(heal|shield|drain|sac|ad|fixed):([\d.]+)$/))) out.push({ k: m[1], v: +m[2] });
-      else if ((m = tok.match(/^(dodge|counter|hits)(?::(\d+))?$/))) out.push({ k: m[1], v: m[2] ? +m[2] : 1 });
+      else if ((m = tok.match(/^(dodge|counter|hits|reflect|clone)(?::(\d+))?$/))) out.push({ k: m[1], v: m[2] ? +m[2] : 1 });
       else if ((m = tok.match(/^(en|lim)\+(\d+)$/))) out.push({ k: m[1], v: +m[2] });
       else if ((m = tok.match(/^bane:(\w+)$/))) out.push({ k: 'bane', v: m[1] });
       else out.push({ k: tok });
@@ -124,14 +126,24 @@ const Battle = (() => {
     if (m.kind === 'c' && !e.charged) return { kind: 'c', text: `힘을 모으고 있다. 다음 차례에 '${m.n}'`, name: m.n };
     const est = m.m > 0 ? estimate(B, e, B.p, m.m * (m.big ? 1 : 1), m.kind === 'c' || m.big ? 1.6 : 1) : 0;
     const label = { a: '공격', h: '강공', m: '연타', d: '약화', b: '강화', r: '회복', c: '대공격' }[m.big ? 'c' : m.kind] || '공격';
-    return { kind: m.big ? 'c' : m.kind, text: `${label} '${m.n}'` + (est ? ` · 예상 피해 ${est}` : ''), name: m.n, est };
+    const lv = est ? threat(B, est) : 0;
+    return { kind: m.big ? 'c' : m.kind, text: `${label} '${m.n}'` + (lv ? ` · 위협 ${THREAT_N[lv]}` : ''), name: m.n, est, lv };
+  }
+  const THREAT_N = [null, '약함', '보통', '강함', '매우 강함', '치명적'];
+  function threat(B, est) { // 지금 체력에 견준 위협 정도 1~5
+    const p = B.p;
+    if (p.st.invuln) return 1;
+    if (est >= p.hp) return 5;
+    const r = est / p.maxhp;
+    return r < .08 ? 1 : r < .16 ? 2 : r < .28 ? 3 : 4;
   }
 
   /* ── 피해 계산 ── */
   function defOf(u) { let d = u.def; if (u.st.brk) d *= .6; return d; }
-  function dmgTakenMul(u) { let k = 1; if (u.st.brk) k *= 1.15; if (u.st.freeze) k *= 1.25; if (u.st.def) k *= (1 - u.st.def.v); if (u.defending) k *= .4; return k; }
+  function dmgTakenMul(u) { let k = 1; if (u.st.brk) k *= 1.15; if (u.st.freeze) k *= 1.25; if (u.st.def) k *= (1 - u.st.def.v); if (u.st.form) k *= .8; if (u.defending) k *= .4; return k; }
   function dmgDealtMul(u, B) {
     let k = 1; if (u.st.weak) k *= .7; if (u.st.atk) k *= 1 + u.st.atk.v;
+    if (u.st.form) k *= 1.3; if (u.st.domain) k *= 1.25;
     if (u.side === 'e' && B && B.mech.brood) k *= 1 + B.mech.brood * .08;
     if (u.side === 'e' && u.phase > 1) k *= 1 + (u.phase - 1) * .1;
     return k;
@@ -142,9 +154,11 @@ const Battle = (() => {
   }
 
   function hitRoll(B, a, d, sk, fx, events) {
-    // 회피
-    if (d.st.dodge && d.st.dodge.n > 0) { d.st.dodge.n--; if (!d.st.dodge.n) delete d.st.dodge; events.push({ t: 'miss', who: d.side }); return null; }
-    if (!has(fx, 'true')) {
+    // 분신이 대신 맞는다 → 회피 → 몸놀림. 영역 안에서는 피할 수 없다
+    if (d.st.clone && d.st.clone.n > 0) { d.st.clone.n--; if (!d.st.clone.n) delete d.st.clone; events.push({ t: 'miss', who: d.side, k: 'clone' }); return null; }
+    const dom = !!a.st.domain;
+    if (!dom && d.st.dodge && d.st.dodge.n > 0) { d.st.dodge.n--; if (!d.st.dodge.n) delete d.st.dodge; events.push({ t: 'miss', who: d.side }); return null; }
+    if (!has(fx, 'true') && !dom) {
       let ev = d.side === 'p' ? clamp(4 + (d.spd - a.spd) * .4, 0, 25) : 3;
       if (d.st.slow) ev *= .5;
       if (d.st.stun || d.st.freeze) ev = 0;
@@ -156,6 +170,7 @@ const Battle = (() => {
     let critCh = a.side === 'p' ? 5 + a.spd * .12 : 5;
     const cp = has(fx, 'critp'); if (cp) critCh += cp.v * 100;
     if (a.st.crit) critCh += a.st.crit.v * 100;
+    if (dom) critCh += 20;
     if (a.st.slow) critCh *= .6;
     critCh = clamp(critCh, 0, cp && cp.v >= 1 ? 100 : 75);
     let defv = defOf(d);
@@ -166,6 +181,7 @@ const Battle = (() => {
     const bane = has(fx, 'bane'); if (bane && (d.e === bane.v || (bane.v === 'dark' && ['dark', 'cosmic'].includes(d.e)))) mul *= 1.6;
     if (has(fx, 'giant')) mul *= 1 + clamp(d.maxhp / a.maxhp - 1, 0, 1.5);
     if (has(fx, 'luck')) mul *= .4 + rnd() * 2.2;
+    if (has(fx, 'rage')) mul *= 1 + .8 * clamp(1 - a.hp / a.maxhp, 0, 1);
     let total = 0, crits = 0;
     for (let i = 0; i < hits; i++) {
       let x = base * mul / hits * (.92 + rnd() * .16);
@@ -201,7 +217,7 @@ const Battle = (() => {
     if (DEBUFF.includes(f.k)) {
       if (rnd() > f.p) return;
       if (resist(B, d, f.k)) { events.push({ t: 'resist', who: d.side, k: f.k }); return; }
-      const v = ['burn', 'poison', 'bleed'].includes(f.k) ? R((srcAtk * 2.2 + 12) * { burn: .3, poison: .22, bleed: .25 }[f.k]) : 0;
+      const v = DOT_K[f.k] ? R((srcAtk * 2.2 + 12) * DOT_K[f.k]) : 0;
       const cur = d.st[f.k];
       d.st[f.k] = { t: Math.max(cur ? cur.t : 0, f.d), v: Math.max(cur ? cur.v || 0 : 0, v) };
       events.push({ t: 'status', who: d.side, k: f.k });
@@ -219,7 +235,22 @@ const Battle = (() => {
       case 'regen': u.st.regen = { t: f.d, v: f.v }; events.push({ t: 'buff', who: u.side, k: 'regen' }); break;
       case 'dodge': u.st.dodge = { n: (u.st.dodge ? u.st.dodge.n : 0) + f.v }; events.push({ t: 'buff', who: u.side, k: 'dodge' }); break;
       case 'counter': u.st.counter = { n: (u.st.counter ? u.st.counter.n : 0) + f.v }; events.push({ t: 'buff', who: u.side, k: 'counter' }); break;
-      case 'cleanse': { let c = 0; for (const k of DEBUFF) if (u.st[k]) { delete u.st[k]; c++; } if (u.side === 'p' && B.mech.decay) { B.mech.decay = 0; c++; } if (c) events.push({ t: 'cleanse', who: u.side }); break; }
+      case 'cleanse': {
+        let c = 0; for (const k of DEBUFF) if (u.st[k]) { delete u.st[k]; c++; }
+        if (u.side === 'p' && B.mech.decay) { // 엔트로피로 식은 능력치를 되돌린다
+          const back = Math.pow(.97, B.mech.decay); for (const s of ['str', 'psy', 'int', 'def', 'spd']) u[s] /= back;
+          u.best = Math.max(u.str, u.psy, u.int); B.mech.decay = 0; c++;
+        }
+        if (c) events.push({ t: 'cleanse', who: u.side }); break;
+      }
+      case 'form': case 'domain': u.st[f.k] = { t: f.d }; events.push({ t: 'buff', who: u.side, k: f.k }); devour(B, u, f.k, events); break;
+      case 'invuln': u.st.invuln = { t: 2 }; events.push({ t: 'buff', who: u.side, k: 'invuln' }); break;
+      case 'reflect': case 'clone': u.st[f.k] = { n: (u.st[f.k] ? u.st[f.k].n : 0) + f.v }; events.push({ t: 'buff', who: u.side, k: f.k }); break;
+      case 'rewind': { // 지난 적 차례에 잃은 만큼 되돌리고 상태 이상을 지운다
+        const h = Math.max(R(u.maxhp * .1), u.side === 'p' ? B.lastTaken || 0 : 0);
+        u.hp = Math.min(u.maxhp, u.hp + h); events.push({ t: 'heal', who: u.side, v: h, k: 'rewind' });
+        applySelf(B, u, { k: 'cleanse' }, events); break;
+      }
       case 'drain': if (dealt) { const h = R(dealt * f.v); u.hp = Math.min(u.maxhp, u.hp + h); events.push({ t: 'heal', who: u.side, v: h }); } break;
       case 'sac': { const l = R(u.maxhp * f.v); u.hp = Math.max(1, u.hp - l); events.push({ t: 'sac', who: u.side, v: l }); break; }
       case 'en': if (u.side === 'p') { u.en = clamp(u.en + f.v, 0, 100); events.push({ t: 'en', v: f.v }); } break;
@@ -243,14 +274,23 @@ const Battle = (() => {
     const isSelf = has(fx, 'self') || sk.m <= 0;
     events.push({ t: 'use', who: a.side, n: sk.n, ult: sk.ult, kind: sk.kind });
     let dealt = 0;
-    if (!isSelf) {
+    if (!isSelf && d.st.invuln) events.push({ t: 'miss', who: d.side, k: 'invuln' });
+    else if (!isSelf) {
       const r = hitRoll(B, a, d, sk, fx, events);
-      if (r) {
+      if (r && d.st.reflect && d.st.reflect.n > 0) { // 반사: 피해를 그대로 돌려준다
+        d.st.reflect.n--; if (!d.st.reflect.n) delete d.st.reflect;
+        applyDamage(B, a, r.dmg, events, d.side);
+        events.push({ t: 'reflect', who: a.side, v: r.dmg });
+      } else if (r) {
         dealt = applyDamage(B, d, r.dmg, events, a.side);
         events.push({ t: 'dmg', who: d.side, v: r.dmg, crit: r.crit, hits: r.hits });
         if (a.side === 'p' && B.mech.type === 'doom' && r.dmg >= d.maxhp * .07) { B.mech.doom++; events.push({ t: 'mech', text: '강한 일격이 아자토스의 각성을 늦췄다. 남은 시간 +1' }); }
         if (a.side === 'p' && B.mech.brood && r.hits > 1) { const rm = Math.min(B.mech.brood, r.hits - 1); B.mech.brood -= rm; if (rm) events.push({ t: 'mech', text: `연타가 권속 ${rm}을(를) 쓸어냈다` }); }
         if (a.side === 'p' && B.mech.charging) { B.mech.chargeDmg += r.dmg; }
+        if (has(fx, 'echo') && d.hp > 0) { // 메아리: 같은 공격이 절반 힘으로 한 번 더
+          const x = Math.max(1, R(r.dmg * .5)); dealt += applyDamage(B, d, x, events, a.side);
+          events.push({ t: 'dmg', who: d.side, v: x, echo: 1 });
+        }
         const atkv = atkOf(a, sk.t || 'best');
         for (const f of fx) applyStatus(B, a, d, f, events, atkv);
         // 반격
@@ -267,17 +307,40 @@ const Battle = (() => {
     for (const f of fx) {
       if (DEBUFF.includes(f.k)) continue;
       if (f.k === 'critp' && isSelf) { a.st.crit = { t: 2, v: f.v }; events.push({ t: 'buff', who: a.side, k: 'crit' }); continue; }
+      if (f.k === 'summon') { a.st.summon = { t: f.d, ty: sk.t || 'best', n: sk.n }; events.push({ t: 'buff', who: a.side, k: 'summon' }); continue; }
+      if (f.k === 'tstop') { timeStop(B, d, events); continue; }
+      if (f.k === 'rob') { robBuffs(B, a, d, events); continue; }
       applySelf(B, a, f, events, dealt);
     }
     return dealt;
   }
 
+  function timeStop(B, d, events) { // 저항할 수 없지만, 한 번 멈춘 적은 한동안 다시 멈추지 않는다
+    if (d.st.immune || d.st.tstop) { events.push({ t: 'resist', who: d.side, k: 'tstop' }); return; }
+    d.st.tstop = { on: 1 }; events.push({ t: 'status', who: d.side, k: 'tstop' });
+  }
+  function robBuffs(B, a, d, events) {
+    let n = 0;
+    for (const k of BUFF_KEYS) if (d.st[k]) { a.st[k] = d.st[k]; delete d.st[k]; n++; }
+    events.push({ t: 'rob', who: a.side, n });
+  }
+  function summonStrike(B, ev) { // 소환수는 내 행동마다 따라서 덤빈다
+    const p = B.p, e = B.e, s = p.st.summon;
+    if (!s || e.hp <= 0 || B.over) return;
+    ev.push({ t: 'sum', n: s.n });
+    const r = hitRoll(B, p, e, { m: .45, t: s.ty }, [], ev);
+    if (!r) return;
+    applyDamage(B, e, r.dmg, ev, 'p');
+    ev.push({ t: 'dmg', who: 'e', v: r.dmg, crit: r.crit, hits: 1 });
+  }
+
   /* ── 차례 진행 ── */
   function dot(B, u, events) { // 차례 시작: 지속 피해·회복
-    for (const k of ['burn', 'poison', 'bleed']) if (u.st[k]) {
+    for (const k of ['burn', 'poison', 'bleed', 'curse']) if (u.st[k]) {
       let v = u.st[k].v || 5;
       if (u.side === 'e' && (u.k === 'boss' || u.k === 'cosmic' || u.k === 'herald')) v = R(v * .8);
       u.hp -= v; events.push({ t: 'dot', who: u.side, k, v });
+      if (k === 'curse') u.st.curse.v = R((u.st.curse.v || 5) * 1.5); // 저주는 갈수록 깊어진다
     }
     if (u.st.regen) { const h = R(u.maxhp * u.st.regen.v); u.hp = Math.min(u.maxhp, u.hp + h); events.push({ t: 'heal', who: u.side, v: h }); }
     if (u.side === 'p' && B.mech.type === 'phase' && B.mech.phaseEl === 'fire') { const v = R(u.maxhp * .04); u.hp -= v; events.push({ t: 'dot', who: 'p', k: 'burn', v }); }
@@ -332,6 +395,7 @@ const Battle = (() => {
       if (rnd() < ch) { ev.push({ t: 'flee' }); B.over = true; B.result = 'flee'; return ev; }
       ev.push({ t: 'fleefail' });
     }
+    if (e.hp > 0 && p.hp > 0) summonStrike(B, ev);
     if (e.hp <= 0) foeDown(B, ev);
     if (p.hp <= 0 && !B.over) playerDown(B, ev);
     decay(p);
@@ -355,7 +419,9 @@ const Battle = (() => {
   function enemyTurn(B) {
     const ev = [], e = B.e;
     if (B.over) return ev;
+    const hp0 = B.p.hp;
     enemyAct(B, ev);
+    B.lastTaken = Math.max(0, hp0 - B.p.hp);
     decay(e);
     return ev;
   }
@@ -369,6 +435,7 @@ const Battle = (() => {
       B.mech.charging = false;
       if (B.mech.chargeDmg >= e.maxhp * .12) { ev.push({ t: 'mech', text: '오메가의 포식이 끊겼다!' }); e.charged = null; return; }
     }
+    if (e.st.tstop) { delete e.st.tstop; ev.push({ t: 'skip', who: 'e', k: 'tstop' }); e.st.immune = { t: 3 }; return; }
     if (stunned) { ev.push({ t: 'skip', who: 'e', k: e.st.freeze ? 'freeze' : 'stun' }); delete e.st.stun; delete e.st.freeze; e.st.immune = { t: 3 }; e.charged = null; return; }
     if (scared) { ev.push({ t: 'skip', who: 'e', k: 'fear' }); return; }
     let m = B.intent;
@@ -382,7 +449,8 @@ const Battle = (() => {
     const selfish = m.kind === 'b' || ((m.kind === 'r' || m.kind === 'd') && !m.m);
     const sk = { n: m.n, m: selfish ? 0 : m.m * (m.big ? 1.6 : 1), fx: m.fx + (selfish ? ' self' : ''), t: 'best', kind: m.kind };
     perform(B, e, p, sk, ev);
-    if (p.hp <= 0) playerDown(B, ev);
+    if (e.hp <= 0 && !B.over) foeDown(B, ev); // 반격·반사로 쓰러질 수 있다
+    if (p.hp <= 0 && !B.over) playerDown(B, ev);
   }
 
   function endRound(B) {
@@ -409,7 +477,7 @@ const Battle = (() => {
       const k = 1 - .03;
       for (const s of ['str', 'psy', 'int', 'def', 'spd']) p[s] *= k;
       p.best = Math.max(p.str, p.psy, p.int);
-      ev.push({ t: 'mech', text: `엔트로피가 당신을 식힌다. 모든 능력치 -3% (누적 ${M.decay}, 정화로 되돌린다)` });
+      ev.push({ t: 'mech', text: `엔트로피가 당신을 식힌다. 모든 능력치가 조금씩 떨어진다 (누적 ${M.decay}, 정화로 되돌린다)` });
     }
     if (!(M.type === 'charge' && B.intent && B.intent.kind === 'c' && B.round % 4 === 0)) pickIntent(B);
     return ev;
@@ -422,7 +490,7 @@ const Battle = (() => {
       ev.push({ t: 'phase', n: e.phase });
       const p = B.p, h = R(p.maxhp * .25);
       p.hp = Math.min(p.maxhp, p.hp + h); p.lim = clamp(p.lim + 40, 0, 100);
-      ev.push({ t: 'mech', text: '지금까지 만난 이들의 목소리가 들린다. 체력 25% 회복, 리미트 +40' }, { t: 'heal', who: 'p', v: h });
+      ev.push({ t: 'mech', text: '지금까지 만난 이들의 목소리가 들린다. 체력이 돌아오고 리미트가 차오른다' }, { t: 'heal', who: 'p', v: h });
       if (B.mech.type === 'doom') B.mech.doom = Math.max(B.mech.doom, 10);
       return;
     }

@@ -61,7 +61,7 @@ const REALMS = {
 
 // 동료: 세계에서 만나 합류. as=전투 지원(전투당 1회), pa=상시 보정
 const ALLIES = {
-  brunhild: { n: '발키리 브륀힐드', r: 'norse', img: 'a_brunhild', d: '전사자의 영혼을 고르는 방패 처녀. 당신을 ‘쓸 만한 영혼’이라고 불렀다.', as: ['전사의 축복', 'heal:.3 up:str:.3:3'], pa: 'str+3', p: { g: 'f', hair: { s: 'long', c: '#f0d27a' }, eye: '#7fdcff', out: { t: 'armor', c: '#c8ccd4', a: '#e2b84a' }, acc: ['wings', 'vhelm'], el: 'light' } },
+  brunhild: { n: '발키리 브륀힐드', r: 'norse', img: 'a_brunhild', d: '전사자의 영혼을 고르는 방패 처녀. 당신을 ‘쓸 만한 영혼’이라고 불렀다.', as: ['전사의 축복', 'heal:.3 atk+:.3:3'], pa: 'str+3', p: { g: 'f', hair: { s: 'long', c: '#f0d27a' }, eye: '#7fdcff', out: { t: 'armor', c: '#c8ccd4', a: '#e2b84a' }, acc: ['wings', 'vhelm'], el: 'light' } },
   heracles: { n: '헤라클레스', r: 'greek', img: 'a_heracles', d: '열두 과업을 끝낸 반신. 이번엔 열세 번째라며 웃었다.', as: ['열두 과업의 일격', 'ad:2.6 stun@.4'], pa: 'str+4 hp+20', p: { g: 'm', hair: { s: 'wild', c: '#3a2416' }, beard: { s: 'full', c: '#3a2416' }, eye: '#6b4a2f', out: { t: 'toga', c: '#e8dcc2', a: '#c8a040' }, acc: ['laurel'], skin: '#c98e62', el: 'phys' } },
   michael: { n: '대천사 미카엘', r: 'bible', img: 'a_michael', d: '불의 검을 든 천군의 장수. 말수가 적고 검이 빠르다.', as: ['심판의 검', 'ad:2.4 cleanse true'], pa: 'wil+4', p: { g: 'm', hair: { s: 'long', c: '#c8642a' }, eye: '#ffd84d', out: { t: 'armor', c: '#e2b84a', a: '#ffffff' }, acc: ['wings', 'halo'], el: 'light', glow: true } },
   atlas: { n: '캡틴 아틀라스', r: 'hero', img: 'a_atlas', d: '파라곤 이니셔티브의 리더. 육각 에너지 방패 하나로 도시를 지켜 왔다.', as: ['방패 전개', 'shield:.45 counter:2'], pa: 'def+4', p: { g: 'm', hair: { s: 'short', c: '#e8c35a' }, eye: '#3a7ad8', out: { t: 'suit', c: '#22406e', a: '#e8eef6' }, el: 'phys' } },
@@ -82,20 +82,20 @@ const ALLIES = {
 
 // 물건. b=전투 중 사용, p=먹으면 영구 효과, pa=소지 효과
 const ITEMS = {
-  potion: { n: '회복약', d: '체력 40% 회복', fx: 'heal:.4', b: 1, price: 40 },
-  hipotion: { n: '고급 회복약', d: '체력 75% 회복', fx: 'heal:.75', b: 1, price: 90 },
+  potion: { n: '회복약', d: '체력을 꽤 회복한다', fx: 'heal:.4', b: 1, price: 40 },
+  hipotion: { n: '고급 회복약', d: '체력을 크게 회복한다', fx: 'heal:.75', b: 1, price: 90 },
   elixir: { n: '엘릭서', d: '체력 전부 회복, 상태 이상 해제', fx: 'heal:1 cleanse', b: 1, price: 200 },
   ether: { n: '에너지 드링크', d: '에너지 60 회복', fx: 'en+60', b: 1, price: 40 },
   bomb: { n: '능력자용 수류탄', d: '적에게 큰 고정 피해', fx: 'fixed:1', b: 1, price: 60 },
   smoke: { n: '연막탄', d: '다음 공격 두 번 회피', fx: 'dodge:2', b: 1, price: 40 },
   limit: { n: '한계 돌파약', d: '리미트 게이지 +60', fx: 'lim+60', b: 1, price: 120 },
-  ankh: { n: '생명의 열쇠', d: '체력 60% 회복, 상태 이상 해제', fx: 'heal:.6 cleanse', b: 1, price: 150 },
-  antidote: { n: '해독제', d: '상태 이상 해제, 체력 15% 회복', fx: 'cleanse heal:.15', b: 1, price: 30 },
+  ankh: { n: '생명의 열쇠', d: '체력을 크게 회복하고 상태 이상을 푼다', fx: 'heal:.6 cleanse', b: 1, price: 150 },
+  antidote: { n: '해독제', d: '상태 이상을 풀고 체력을 조금 회복한다', fx: 'cleanse heal:.15', b: 1, price: 30 },
   ambrosia: { n: '암브로시아', d: '신들의 음식. 최대 체력 +40', fx: 'hp+40', p: 1, price: 300 },
   apple: { n: '이둔의 황금 사과', d: '모든 능력치 +3', fx: 'str+3 psy+3 int+3 def+3 spd+3 wil+3', p: 1, price: 400 },
   peach: { n: '반도 복숭아', d: '삼천 년에 한 번 열리는 복숭아. 최대 체력 +30, 의지 +3', fx: 'hp+30 wil+3', p: 1, price: 350 },
   manual: { n: '비급서', d: '가진 능력 하나의 숙련도 +1', fx: 'mas+1', p: 1, price: 250 },
-  phoenix: { n: '불사조의 깃털', d: '소지 시: 전투에서 한 번 쓰러져도 30% 체력으로 일어난다(사용하면 사라짐)', pa: 'revive', price: 500 },
+  phoenix: { n: '불사조의 깃털', d: '소지 시: 전투에서 한 번 쓰러져도 다시 일어난다(사용하면 사라짐)', pa: 'revive', price: 500 },
   needle: { n: '코셰이의 바늘', d: '불사신 코셰이의 죽음이 담긴 바늘. 이것이 있으면 그는 되살아나지 못한다.', pa: 'needle', price: 0 },
   stone: { n: '원초석 파편', d: '우주가 처음 생길 때 떨어져 나온 조각. 쥐면 손이 떨린다.', pa: 'shard', price: 0 }
 };

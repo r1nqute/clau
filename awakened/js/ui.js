@@ -59,37 +59,47 @@ function chipsHtml(chips) {
 }
 const FX_T = {
   burn: '화상', poison: '중독', bleed: '출혈', stun: '기절', freeze: '빙결', weak: '약화', brk: '방어 붕괴', slow: '둔화', seal: '봉인', fear: '공포',
-  pierce: '방어 관통', true: '방어 무시·필중', exec: '처형', cleanse: '정화', luck: '운 시험', gold: '금화 획득', giant: '거인 특효', foeatk: '적의 힘 역이용'
+  curse: '저주', pierce: '방어 관통', true: '방어 무시·필중', exec: '처형', cleanse: '정화', luck: '운 시험', gold: '금화 획득', giant: '거인 특효', foeatk: '적의 힘 역이용',
+  tstop: '시간 정지', rage: '분노(다칠수록 강함)', echo: '메아리(한 번 더)', rob: '강화 강탈', rewind: '되감기', invuln: '무적 1턴'
 };
+/* 숫자 대신 말: 위력 등급, 확률, 양 */
+const powWord = m => m < 1.25 ? '약' : m < 1.75 ? '중' : m < 2.4 ? '강' : m < 3.6 ? '극강' : m < 5.5 ? '궁극' : '초월';
+const oftWord = p => p >= 1 ? '' : p >= .65 ? '대개 ' : p >= .4 ? '자주 ' : '가끔 ';
+const amtWord = (v, a, b) => v < a ? '소' : v < b ? '중' : '대';
 function fxText(fx) {
   const out = [];
   for (const f of Battle.parseFx(fx)) {
     if (f.k === 'self' || f.k === 'brood') continue;
-    if (Battle.DEBUFF.includes(f.k)) { out.push(`${FX_T[f.k]}${f.p < 1 ? ` ${Math.round(f.p * 100)}%` : ''}${f.d > 1 ? ` ${f.d}턴` : ''}`); continue; }
+    if (Battle.DEBUFF.includes(f.k)) { out.push(`${oftWord(f.p)}${FX_T[f.k]}${f.d > 1 ? ` ${f.d}턴` : ''}`); continue; }
     switch (f.k) {
-      case 'atkup': out.push(`공격 +${Math.round(f.v * 100)}% ${f.d}턴`); break;
-      case 'defup': out.push(`받는 피해 -${Math.round(Math.min(.7, f.v) * 100)}% ${f.d}턴`); break;
-      case 'regen': out.push(`재생 ${Math.round(f.v * 100)}% ${f.d}턴`); break;
-      case 'critp': out.push(f.v >= 1 ? '반드시 치명타' : `치명 +${Math.round(f.v * 100)}%`); break;
-      case 'heal': out.push(`회복 ${Math.round(f.v * 100)}%`); break;
-      case 'shield': out.push(`보호막 ${Math.round(f.v * 100)}%`); break;
-      case 'drain': out.push(`흡혈 ${Math.round(f.v * 100)}%`); break;
-      case 'sac': out.push(`체력 소모 ${Math.round(f.v * 100)}%`); break;
+      case 'atkup': out.push(`공격 ${f.v >= .5 ? '대폭 ' : ''}강화 ${f.d}턴`); break;
+      case 'defup': out.push(`방어 ${f.v >= .5 ? '대폭 ' : ''}강화 ${f.d}턴`); break;
+      case 'regen': out.push(`재생 ${f.d}턴`); break;
+      case 'critp': out.push(f.v >= 1 ? '반드시 치명타' : f.v >= .5 ? '치명 대폭 강화' : '치명 강화'); break;
+      case 'heal': out.push(`회복(${amtWord(f.v, .2, .4)})`); break;
+      case 'shield': out.push(`보호막(${amtWord(f.v, .2, .4)})`); break;
+      case 'drain': out.push(`흡혈(${amtWord(f.v, .3, .5)})`); break;
+      case 'sac': out.push(`체력 소모(${amtWord(f.v, .06, .12)})`); break;
       case 'fixed': out.push('고정 피해'); break;
       case 'ad': break;
       case 'dodge': out.push(`회피 ${f.v}회`); break;
       case 'counter': out.push(`반격 ${f.v}회`); break;
+      case 'reflect': out.push(`반사 ${f.v}회`); break;
+      case 'clone': out.push(`분신 ${f.v}회`); break;
       case 'hits': out.push(`${f.v}연타`); break;
       case 'en': out.push(`에너지 +${f.v}`); break;
       case 'lim': out.push(`리미트 +${f.v}`); break;
       case 'bane': out.push(`${EL_N[f.v] || f.v} 특효`); break;
+      case 'summon': out.push(`소환 ${f.d}턴`); break;
+      case 'form': out.push(`변신 ${f.d}턴`); break;
+      case 'domain': out.push(`영역 전개 ${f.d}턴`); break;
       default: if (FX_T[f.k]) out.push(FX_T[f.k]);
     }
   }
   return out.join(' · ');
 }
 function skLine(sk, label) {
-  const pow = sk.m > 0 ? `위력 ${Math.round(sk.m * 100)}%` : '';
+  const pow = sk.m > 0 ? `위력 ${powWord(sk.m)}` : '';
   const cost = label === 'u' ? '리미트' : sk.c ? `에너지 ${sk.c}` : '';
   return [pow, cost, fxText(sk.fx)].filter(Boolean).join(' · ');
 }
@@ -162,7 +172,7 @@ function titleHtml() {
       <div class="tp tp3">${heroPic('m2')}</div>
       <div class="tp tp4">${heroPic('f3')}</div>
     </div>
-    <div class="t-logo"><div class="t-sub">초능력 연대기 RPG</div><h1>각성 연대기</h1><div class="t-line">태어날 때 다섯 명 중 넷은 능력을 가진다.<br>당신은 어느 쪽일까.</div></div>
+    <div class="t-logo"><div class="t-sub">초능력 연대기 RPG</div><h1>각성 연대기</h1><div class="t-line">누군가는 능력을 안고 태어나고, 누군가는 빈손으로 태어난다.<br>당신은 어느 쪽일까.</div></div>
     <div class="t-btns">
       <button class="btn primary big" data-a="new">새로운 생</button>
       ${has ? '<button class="btn big" data-a="cont">이어서 하기</button>' : ''}
@@ -196,13 +206,13 @@ function birthHtml() {
   const b = S.scr.b, fam = FAMILIES.find(f => f.id === b.fam), C = COUNTRIES[S.nat];
   const n = b.pw.length;
   const head = n === 0 ? '무능력' : n === 1 ? '능력자' : `다중 능력자 · ${n}개`;
-  const odds = n === 0 ? '20%의 확률' : n === 1 ? '68%의 확률' : n === 2 ? '9.6%의 확률' : n === 3 ? '2%의 확률' : '0.4%의 확률';
+  const odds = n === 0 ? '흔치 않은 운명' : n === 1 ? '흔한 축복' : n === 2 ? '드문 재능' : n === 3 ? '아주 드문 재능' : '전설적인 탄생';
   return `<div class="birth">
     <div class="scene">${World.scene({ bg: 'comet', seed: hseed(S.name) })}</div>
     <p class="b-lead">${C.city}, ${C.n}. 붉은 혜성이 하늘을 가르던 밤, ${jo(esc(S.name), '이가')} 태어났다.</p>
     <div class="panel fam"><div class="k">가문</div><b>${fam.n}</b><p>${fam.d}</p></div>
     <div class="b-roll ${n === 0 ? 'zero' : n > 1 ? 'multi' : ''}"><div class="k">선천 능력 판정</div><div class="b-head">${head}</div><small>${odds}</small></div>
-    ${n === 0 ? `<div class="panel zero-card"><b>측정기가 조용하다.</b><p>다섯 명 중 한 명. 하지만 이야기는 여기서 끝나지 않는다. 능력은 열매로, 유물로, 계약으로, 수련으로도 얻을 수 있다. 끝까지 맨몸으로 간다면 그것도 전설이다.</p><ul class="perk"><li>모든 능력치 +2, 최대 체력 +20</li><li>성장 보너스: 능력치 상승 +20%</li><li>근성: 전투마다 두 번까지 체력 1로 버틴다</li></ul></div>` : b.pw.map(id => powerCard(id, { open: 1 })).join('')}
+    ${n === 0 ? `<div class="panel zero-card"><b>측정기가 조용하다.</b><p>측정기는 끝내 아무것도 잡지 못했다. 하지만 이야기는 여기서 끝나지 않는다. 능력은 열매로, 유물로, 계약으로, 수련으로도 얻을 수 있다. 끝까지 맨몸으로 간다면 그것도 전설이다.</p><ul class="perk"><li>모든 능력치 +2, 최대 체력 +20</li><li>성장 보너스: 능력치가 더 크게 오른다</li><li>근성: 전투마다 두 번까지 체력 1로 버틴다</li></ul></div>` : b.pw.map(id => powerCard(id, { open: 1 })).join('')}
     <div class="b-stats">${statGrid()}</div>
     <div class="b-btns">
       <button class="btn primary big" data-a="live">이 운명으로 산다</button>
@@ -211,7 +221,7 @@ function birthHtml() {
   </div>`;
 }
 function statGrid() {
-  return `<div class="stats">${['hp', ...STAT_K].map(k => `<div class="st"><span>${STAT_N[k]}</span><b>${Math.round(S.st[k])}${S.aw && k !== 'hp' ? `<small>+15%</small>` : ''}</b></div>`).join('')}</div>`;
+  return `<div class="stats">${['hp', ...STAT_K].map(k => `<div class="st"><span>${STAT_N[k]}</span><b>${Math.round(S.st[k])}${S.aw && k !== 'hp' ? `<small title="각성 보정">▲</small>` : ''}</b></div>`).join('')}</div>`;
 }
 
 function evHtml() {
@@ -378,7 +388,7 @@ function statusHtml() {
       <div class="ent"><b>하늘 너머의 것</b><p>${S.flags.knowent || S.act >= 2 ? `${COSMIC[S.entity].n} · ${COSMIC[S.entity].t}. ${COSMIC[S.entity].d}` : '아직 이름을 모른다. 혜성이 올 때마다 꿈이 무거워진다.'}</p></div>`;
   if (UI.sheetTab === 'pw') body = S.pw.length ? S.pw.map(p => powerCard(p.id, { open: 1 })).join('') : `<div class="panel zero-card"><b>능력 없음</b><p>인간의 기술: 급소 찌르기, 간파. ${S.aw ? '각성으로 한계 돌파를 쓸 수 있다.' : '각성하면 한계 돌파를 쓸 수 있다.'}</p></div>`;
   if (UI.sheetTab === 'it') { const ks = Object.keys(S.items).filter(k => S.items[k] > 0); body = ks.length ? `<ul class="list">${ks.map(k => `<li><b>${ITEMS[k].n} × ${S.items[k]}</b><small>${ITEMS[k].d}</small></li>`).join('')}</ul>` : '<p class="empty">가진 물건이 없다.</p>'; }
-  if (UI.sheetTab === 'al') body = S.allies.length ? `<ul class="list al">${S.allies.map(a => { const A = ALLIES[a]; return `<li><div class="al-pic">${pic(A.img, () => World.face(A.p, a))}</div><div><b>${A.n}</b><small>${A.d}</small><em>지원 · ${A.as[0]} (${fxText(A.as[1].replace(/ad:([\d.]+)/, ''))}${/ad:/.test(A.as[1]) ? ` 위력 ${Math.round(+A.as[1].match(/ad:([\d.]+)/)[1] * 100)}%` : ''})</em></div></li>`; }).join('')}</ul>` : '<p class="empty">아직 동료가 없다. 세계를 여행하다 보면 만난다.</p>';
+  if (UI.sheetTab === 'al') body = S.allies.length ? `<ul class="list al">${S.allies.map(a => { const A = ALLIES[a]; return `<li><div class="al-pic">${pic(A.img, () => World.face(A.p, a))}</div><div><b>${A.n}</b><small>${A.d}</small><em>지원 · ${A.as[0]} (${[/ad:/.test(A.as[1]) ? `위력 ${powWord(+A.as[1].match(/ad:([\d.]+)/)[1])}` : '', fxText(A.as[1].replace(/ad:([\d.]+)/, ''))].filter(Boolean).join(' · ')})</em></div></li>`; }).join('')}</ul>` : '<p class="empty">아직 동료가 없다. 세계를 여행하다 보면 만난다.</p>';
   return `<div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${UI.sheetTab === k ? 'on' : ''}" data-a="stab" data-id="${k}">${n}</button>`).join('')}</div>${body}
     <div class="sh-foot"><button class="btn" data-a="codex">도감</button><button class="btn" data-a="settings">설정</button><button class="btn" data-a="quit">타이틀로</button></div>`;
 }
