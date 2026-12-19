@@ -1,0 +1,6 @@
+out_h/
+rev/
+rejected/
+blacklist.json
+*.log
+__pycache__/

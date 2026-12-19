@@ -131,14 +131,30 @@ const NPC_HAIR = { m: ['spiky', 'wild', 'slick', 'short', 'undercut'], f: ['long
 const NPC_HC = ['#1b1a21', '#3a2416', '#5a3a24', '#c8a060', '#d8dbe2', '#c83a2a', '#3a6ad8', '#8a5ad0', '#2f8a5a', '#e8c35a'];
 const NPC_OUT = ['hoodie', 'coat', 'school', 'suit', 'martial', 'military'];
 // 일반 능력자 초상: 성별과 원소로 고른다
+// 능력 계열 → 초상 무리. '|' 뒤는 앞 무리 그림이 없거나 다 썼을 때 빌려 쓸 비슷한 무리
 const NPC_IMG = {
-  m: { fire: 'fire', ice: 'ice', water: 'ice', thunder: 'thunder', tech: 'thunder', dark: 'dark', cosmic: 'dark', space: 'dark', mind: 'dark', earth: 'earth', phys: 'earth', wind: 'wind', nature: 'wind', light: 'wind' },
-  f: { fire: 'fire', phys: 'fire', water: 'water', ice: 'water', light: 'light', cosmic: 'light', mind: 'mind', dark: 'mind', space: 'mind', nature: 'nature', earth: 'nature', wind: 'nature', tech: 'tech', thunder: 'tech' }
+  m: { fire: 'fire', ice: 'ice', water: 'ice', thunder: 'thunder', tech: 'thunder', dark: 'dark', cosmic: 'dark', space: 'dark', mind: 'mind|dark', earth: 'earth|phys', phys: 'phys|earth', wind: 'wind', nature: 'nature|wind', light: 'light|wind' },
+  f: { fire: 'fire|phys', phys: 'phys|fire', water: 'water', ice: 'water', light: 'light', cosmic: 'light', mind: 'mind', dark: 'dark|mind', space: 'mind', nature: 'nature', earth: 'nature', wind: 'wind|nature', tech: 'tech', thunder: 'tech' }
 };
 const NPC_N = 24;
-
+// 같은 판에서 같은 얼굴이 겹치지 않게 고른다: 제 무리의 안 쓴 그림 → 비슷한 무리의 안 쓴 그림 → 제 무리의 그림
+// 무리마다 g_m_fire, g_m_fire2, g_m_fire3 처럼 여러 장이 있을 수 있다
+function npcImg(g, e, usedImg) {
+  const has = k => typeof IMGS === 'undefined' || IMGS.has(k);
+  const names = (NPC_IMG[g][e] || 'fire').split('|');
+  const groups = names.map(gr => ['', '2', '3'].map(n => `g_${g}_${gr}${n}`).filter(has));
+  const fresh = list => list.filter(k => !usedImg.has(k));
+  const own = fresh(groups[0]), near = fresh(groups.slice(1).flat()), any = groups.find(x => x.length);
+  let k;
+  if (own.length) k = pick(own);
+  else if (near.length) k = pick(near);
+  else if (any) k = pick(any);
+  else k = `g_${g}_${names[0]}`; // 그림이 하나도 없으면 그린 초상으로 대신한다
+  usedImg.add(k);
+  return k;
+}
 function genNpcs() {
-  const L = [], used = new Set([S.name, S.fr && S.fr.n]);
+  const L = [], used = new Set([S.name, S.fr && S.fr.n]), usedImg = new Set();
   const nats = Object.keys(COUNTRIES);
   const byR = {}; for (const P of Object.values(POWERS)) if (P.w !== 'beyond' && !P.src.includes('stone')) (byR[P.r] = byR[P.r] || []).push(P.id);
   for (let i = 0; i < NPC_N; i++) {
@@ -147,7 +163,7 @@ function genNpcs() {
     do { n = (pick(C.s) + pick(C[g])).trim(); } while (used.has(n) && ++tries < 12);
     used.add(n);
     const pw = pick(byR[+wpick({ 1: 34, 2: 36, 3: 21, 4: 8, 5: 1 })]);
-    L.push({ id: 'npc' + i, n, nat, g, pw, tr: pick(Object.keys(NPC_TR)), job: pick(NPC_JOB), img: `g_${g}_${NPC_IMG[g][POWERS[pw].e] || 'fire'}`, hs: pick(NPC_HAIR[g]), hc: pick(NPC_HC), out: pick(NPC_OUT) });
+    L.push({ id: 'npc' + i, n, nat, g, pw, tr: pick(Object.keys(NPC_TR)), job: pick(NPC_JOB), img: npcImg(g, POWERS[pw].e, usedImg), hs: pick(NPC_HAIR[g]), hc: pick(NPC_HC), out: pick(NPC_OUT) });
   }
   return L;
 }

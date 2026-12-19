@@ -277,6 +277,13 @@ button:disabled { cursor: default; }
 .end-who { font-size: 13px; color: var(--ink2); }
 .end .chips { justify-content: center; }
 .e-fallen .end-pic { box-shadow: 6px 6px 0 var(--ink3); }
+/* 결말 그림: 결말마다 다른 장면, 오른쪽 아래에 주인공 초상 */
+.end-art { margin: 6px 0 12px; box-shadow: 6px 6px 0 var(--red); }
+.end-art .end-k { z-index: 1; }
+.end-hero { position: absolute; right: 8px; bottom: 8px; width: 30%; aspect-ratio: 3 / 4; border: 3px solid var(--ink); overflow: hidden; background: #222; box-shadow: 4px 4px 0 rgba(0, 0, 0, .45); }
+.end-hero > img, .end-hero > svg { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 16%; }
+.e-fallen .end-art { box-shadow: 6px 6px 0 var(--ink3); }
+.e-fallen .end-art > img { filter: saturate(.6); }
 
 /* 덧창 */
 #sheet { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: center; align-items: flex-end; }

@@ -49,6 +49,17 @@ function rawBg(sc) {
   if (b === '@realm') return REALMS[S.realm].bg;
   return b;
 }
+/* 그림 미리 받기: 세계 지도에 들어서면 그 세계의 적과 동료 그림을 미리 불러 두어, 전투와 지원 장면이 바로 뜬다 */
+const WARM = new Set();
+function warm(keys) {
+  for (const k of keys) if (k && IMGS.has(k) && !WARM.has(k)) { WARM.add(k); const im = new Image(); im.decoding = 'async'; im.src = `img/${k}.webp`; }
+}
+function warmNext() {
+  if (UI.scr !== 'game' || !S || !S.scr || !['map', 'chapter'].includes(S.scr.k) || !REALMS[S.realm]) return;
+  const R = REALMS[S.realm];
+  warm([...R.mob, R.elite, R.boss].map(id => FOES[id] && FOES[id].img));
+  warm(['b_camp', 'b_market', ...battleParty().map(a => ALLIES[a] && ALLIES[a].img)]);
+}
 function sceneFor(sc, seedKey) {
   const raw = rawBg(sc);
   if (raw === '@realm' || (sc && sc.bg === '@realm')) { const R = REALMS[S.realm]; if (IMGS.has(R.img)) return pic(R.img); }
@@ -244,6 +255,7 @@ function render() {
   UI.rolled = 0;
   side();
   if (UI.scr === 'game' && S.scr.k === 'battle') BUI.start();
+  warmNext();
 }
 
 /* ── PC: 옆 상태판 ── */
@@ -449,7 +461,7 @@ function shopHtml() {
 
 function restHtml() {
   return `<div class="rest">
-    <div class="scene short">${World.scene({ bg: REALMS[S.realm].bg, fx: 'fire', seed: hseed('rest' + S.age), tint: '#3a1a08' })}</div>
+    <div class="scene short">${pic('b_camp', () => World.scene({ bg: REALMS[S.realm].bg, fx: 'fire', seed: hseed('rest' + S.age), tint: '#3a1a08' }))}</div>
     <div class="col-r">
     <div class="ev-body"><h2 class="ev-t">모닥불</h2><p class="ev-x">세계의 틈에서 안전한 곳을 찾았다. 불꽃이 탁탁 튄다. 무엇을 할까.</p></div>
     <div class="choices">${Flow.restOpts().map((o, i) => `<button class="choice" data-a="rest" data-i="${i}">${kb(i)}<span>${o.l}</span><em>${o.d}</em></button>`).join('')}</div>
@@ -522,7 +534,7 @@ function endingHtml() {
   const fam = FAMILIES.find(f => f.id === S.fam);
   return `<div class="end e-${e}">
     <div class="col-l">
-    <div class="end-pic">${heroPic(S.hero)}<div class="end-k">결말</div></div>
+    ${IMGS.has('e_' + e) ? `<div class="scene end-art">${pic('e_' + e)}<div class="end-k">결말</div><div class="end-hero">${heroPic(S.hero)}</div></div>` : `<div class="end-pic">${heroPic(S.hero)}<div class="end-k">결말</div></div>`}
     <h1>${EN.n}</h1><h3>${EN.t}</h3>${S.opUsed ? '<span class="op-b big">OP 모드로 본 결말</span>' : ''}
     </div>
     <div class="col-r">
