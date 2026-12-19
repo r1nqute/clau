@@ -205,5 +205,8 @@ Object.assign(FOES, {
   keyfriend: { n: '소꿉친구', t: '혜성의 열쇠', k: 'ev', e: 'cosmic', a: { p: CAST.friend.p }, m: [1.45, 1, 1.1, 1], mv: ['별꽃 가시|a|1.1|bleed@.3:2|3', '붉은 별빛|d|0|weak:2 curse@.5:3|1', '혜성의 개화|c|2.4||1', '흐느낌|r|0|heal:.1|1'], d: '…도와줘.' }
 });
 
-/* 지배자·전령·강적 그림 열쇠: f_<적 이름> */
-for (const [id, f] of Object.entries(FOES)) if (['boss', 'herald', 'elite'].includes(f.k) && !(f.img && /^[cn]_/.test(f.img))) f.img = 'f_' + id;
+/* 열다섯 살의 라이벌은 레이다 */
+Object.assign(FOES.rival, { n: '아마츠 레이', t: '번개의 전학생', img: 'n_rei', a: { p: CAST.rei.p } });
+
+/* 적 그림 열쇠: f_<적 이름>. 우주적 존재(c_)와 인물 초상(n_)은 그대로 */
+for (const [id, f] of Object.entries(FOES)) if (f.k !== 'cosmic' && !(f.img && /^[cn]_/.test(f.img))) f.img = 'f_' + id;

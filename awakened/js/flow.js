@@ -59,6 +59,7 @@ const Flow = (() => {
       { k: 'herald' },
       { k: 'ev', id: 'i_final' },
       { k: 'cosmic' },
+      { k: 'ev', id: 's_reunion' },
       { k: 'ev', id: 'i_victory' },
       { k: 'ending' }
     ]);
@@ -72,7 +73,7 @@ const Flow = (() => {
     switch (st.k) {
       case 'ev': {
         const id = st.id || pickEv(st.pool, st.to);
-        if (!id || !EV[id]) return next();
+        if (!id || !EV[id] || (st.id && EV[id].q && !cond(EV[id].q))) return next(); // 조건이 맞지 않는 이야기는 건너뛴다
         enterEvent(id, 'q');
         break;
       }
