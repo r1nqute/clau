@@ -54,8 +54,8 @@ evs({
 /* 마지막 두 싸움에 조각이 남긴 흔적 */
 function shardsOf() { return Object.assign({ b: 0, a: 0, i: 0 }, S.shards || {}); }
 function heraldMods() {
-  const s = shardsOf(), o = {};
-  if (s.i) { o.hpMul = 1 - .07 * s.i; o.intro = `관리국이 모은 혜성 조각 ${s.i}개로 결계를 펼쳤다. 전령의 몸이 무겁게 가라앉는다.`; }
+  const s = shardsOf(), o = { hpMul: 1.15, atkMul: 1.1 }; // 전령은 마지막 관문: 4장의 지배자보다 버거워야 한다
+  if (s.i) { o.hpMul *= 1 - .07 * s.i; o.intro = `관리국이 모은 혜성 조각 ${s.i}개로 결계를 펼쳤다. 전령의 몸이 무겁게 가라앉는다.`; }
   return o;
 }
 function cosmicMods() {

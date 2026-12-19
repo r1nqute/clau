@@ -186,7 +186,7 @@ const Flow = (() => {
 
   function resDone() {
     const sc = S.scr;
-    if (S.pwOffer && POWERS[S.pwOffer.id] && !hasPw(S.pwOffer.id)) { S.scr = { k: 'pwswap', id: S.pwOffer.id, how: S.pwOffer.how, from: sc }; return; }
+    if (S.pwOffer && POWERS[S.pwOffer.id] && !hasPw(S.pwOffer.id)) { S.scr = { k: 'pwswap', id: S.pwOffer.id, how: S.pwOffer.how, acq: S.pwOffer.acq, from: sc }; return; }
     S.pwOffer = null;
     if (sc.endNow || S.ending) { finishRun(); return; }
     if (sc.back === 'node') nodeDone();
@@ -207,7 +207,7 @@ const Flow = (() => {
       const np = S.pw.find(p => p.id === sc.id);
       chips.push({ t: `${O.n} → ${P.n}`, c: 'power', r: P.r, id: sc.id });
       if (np && keep > 0) { chips.push(...gainMas(np, keep)); chips.push({ t: `싸움의 감각이 남았다 · 숙련 경험 +${keep}`, c: 'up' }); }
-      text = `${jo(O.n, '이가')} 몸에서 빠져나갔다. 빈자리를 ${P.n}의 힘이 채운다. 손에 익은 감각이 아쉽지만, 새 힘은 낯설고 크다.`;
+      text = `${jo(O.n, '이가')} 몸에서 빠져나갔다. 빈자리를 ${P.n}의 힘이 채운다. 손에 익은 감각이 아쉽지만, 새 힘은 낯설고 크다.` + (sc.acq ? ' ' + sc.acq : '');
       jr(`${jo(O.n, '을를')} 내려놓고 ${jo(P.n, '을를')} 받아들였다.`, 'pw');
       if (r && !r.got) text = '';
     } else {
@@ -355,14 +355,15 @@ const Flow = (() => {
     M.path.push(i);
     const tier = tierAt(M.row);
     switch (node.t) {
-      case 'battle': S.scr = battleScr(node.foe, tier, 'node', { kind: 'mob' }); break;
-      case 'elite': S.scr = battleScr(node.foe, tier + .2, 'node', { kind: 'elite' }); break;
+      // 4장: 혜성의 기운이 짙어져 적들도 한층 단단하고 사납다 (숙련이 무르익은 주인공에 맞춘다)
+      case 'battle': S.scr = battleScr(node.foe, tier, 'node', Object.assign({ kind: 'mob' }, S.act >= 4 ? { hpMul: 1.15, atkMul: 1.12 } : {})); break;
+      case 'elite': S.scr = battleScr(node.foe, tier + .2, 'node', Object.assign({ kind: 'elite' }, S.act >= 4 ? { hpMul: 1.15, atkMul: 1.12 } : {})); break;
       case 'boss': {
         // 마지막 조각을 품은 지배자는 앞의 셋보다 조금 더 단단하다(4장의 긴장감)
         const last = S.act >= 4, fn = FOES[node.foe].n;
         // 이 세계의 사건에서 지배자의 약점을 알아냈다면 그만큼 약해진 채로 싸운다
         const wk = typeof BOSS_WEAK !== 'undefined' && BOSS_WEAK[node.foe], weak = wk && S.flags[wk.f];
-        S.scr = battleScr(node.foe, tier, 'node', { kind: 'boss', hpMul: (last ? 1.1 : 1) * (weak ? wk.hp : 1), atkMul: last ? 1.05 : 1,
+        S.scr = battleScr(node.foe, tier, 'node', { kind: 'boss', hpMul: (last ? 1.22 : 1) * (weak ? wk.hp : 1), atkMul: last ? 1.12 : 1,
           intro: (last ? `마지막 혜성 조각. ${fn}의 몸에서 앞선 지배자들보다 훨씬 짙은 붉은 기운이 흘러넘친다.` : `${fn}의 몸 깊은 곳에서 붉은 혜성 조각이 맥박친다. 저 조각이 이 세계를 무너뜨리고 있다.`) + (weak ? ' ' + wk.t : '') });
         break;
       }

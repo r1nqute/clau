@@ -185,7 +185,7 @@ const NPC_IMG = {
   m: { fire: 'fire', ice: 'ice', water: 'ice', thunder: 'thunder', tech: 'thunder', dark: 'dark', cosmic: 'dark', space: 'dark', mind: 'mind|dark', earth: 'earth|phys', phys: 'phys|earth', wind: 'wind', nature: 'nature|wind', light: 'light|wind' },
   f: { fire: 'fire|phys', phys: 'phys|fire', water: 'water', ice: 'water', light: 'light', cosmic: 'light', mind: 'mind', dark: 'dark|mind', space: 'mind', nature: 'nature', earth: 'nature', wind: 'wind|nature', tech: 'tech', thunder: 'tech' }
 };
-const NPC_N = 24;
+const NPC_N = 30;
 // 같은 판에서 같은 얼굴이 겹치지 않게 고른다: 제 무리의 안 쓴 그림 → 비슷한 무리의 안 쓴 그림 → 제 무리의 그림
 // 무리마다 g_m_fire, g_m_fire2, g_m_fire3 처럼 여러 장이 있을 수 있다
 function npcImg(g, e, usedImg) {

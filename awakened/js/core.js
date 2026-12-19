@@ -117,20 +117,36 @@ function addPower(id, how) {
 }
 
 // 'pw:@route>2<5?.6' · 'pw:@w:norse' · 'pw:@el:fire'
+// '~el1,el2': 상황에 맞는 원소를 먼저 고른다 · '~fam': 가문의 피에 맞는 능력을 먼저 고른다 (없으면 그냥 길에서 고른다)
+function famPool() { const f = FAMILIES.find(f => f.id === S.fam); return f && f.pool && FAM_POOL[f.pool] ? FAM_POOL[f.pool] : null; }
 function rollPower(spec) {
-  let m = spec.match(/^@([a-z]+)(?::([a-z]+))?(?:>(\d))?(?:<(\d))?$/);
+  let m = spec.match(/^@([a-z]+)(?::([a-z]+))?(?:>(\d))?(?:<(\d))?(?:~([a-z,]+))?$/);
   if (!m) return null;
-  const [, a, b, lo, hi] = m;
+  const [, a, b, lo, hi, pref] = m;
   let cands = Object.values(POWERS).filter(p => !hasPw(p.id));
   if (a === 'w') cands = cands.filter(p => p.w === b && !p.src.includes('stone'));
   else if (a === 'el') cands = cands.filter(p => p.e === b);
   else cands = cands.filter(p => p.src.includes(a));
   if (lo) cands = cands.filter(p => p.r >= +lo);
   if (hi) cands = cands.filter(p => p.r < +hi);
+  if (pref) {
+    const fp = pref === 'fam' ? famPool() : null, els = pref.split(',');
+    const fit = cands.filter(p => pref === 'fam' ? fp && fp(p) : els.includes(p.e));
+    if (fit.length) cands = fit;
+  }
   if (!cands.length) return null;
   const w = {}; for (const p of cands) w[p.r] = RARITY[p.r].w;
   const r = +wpick(w);
   return pick(cands.filter(p => p.r === r)).id;
+}
+
+// 힘이 깃드는 순간: 원소의 징후 + 얻은 길의 방식. 피로 깨어난 힘이 가문의 피와 맞으면 가문의 이름이 울린다
+function acqLine(id, how) {
+  const P = POWERS[id]; if (!P) return '';
+  const sign = EL_SIGN[P.e] ? pick(EL_SIGN[P.e]) + '. ' : '';
+  let h = ACQ_HOW[how] || '';
+  if (how === 'blood') { const fp = famPool(), f = FAMILIES.find(f => f.id === S.fam); if (fp && fp(P) && f) h = `잠들어 있던 피가 깨어났다. 그것은 ${f.n}의 피였다.`; }
+  return sign + h;
 }
 
 /* ── 효과 적용: 결과 칩 목록을 돌려준다 ── */
@@ -164,7 +180,7 @@ function applyFx(str, o = {}) {
       chips.push({ t: m[1] === 'kar' ? `${n} ${Math.abs(v)}` : `${n} ${v > 0 ? '+' : ''}${v}`, c: m[1] === 'kar' ? (v > 0 ? 'good' : 'evil') : (v > 0 ? 'up' : 'down') });
       continue;
     }
-    if ((m = tok.match(/^pw:([@a-zA-Z:]+[a-zA-Z0-9<>]*)(?:\?([\d.]+))?$/))) {
+    if ((m = tok.match(/^pw:([@a-zA-Z:]+[a-zA-Z0-9<>~,]*)(?:\?([\d.]+))?$/))) {
       if (m[2] && rnd() > +m[2]) { chips.push({ t: '아무 힘도 깃들지 않았다', c: 'dim' }); continue; }
       let id = m[1];
       if (id[0] === '@') {
@@ -174,11 +190,14 @@ function applyFx(str, o = {}) {
         id = rollPower(id);
         if (!id) { applyFx('all+1', { quiet: 1 }); chips.push({ t: '모든 능력치 +1', c: 'up' }); continue; }
       }
-      const how = /^@(\w+)/.test(m[1]) ? m[1].match(/^@(\w+)/)[1] : (POWERS[id] ? POWERS[id].src[0] : 'inn');
-      const r = addPower(id, how === 'w' || how === 'el' ? (POWERS[id] ? POWERS[id].src[0] : 'inn') : how);
-      if (r && r.got) { chips.push({ t: `능력 획득: ${r.got.n}`, c: 'power', r: r.got.r, id }); if (S.phase !== 'birth') jr(`새 능력 ${jo(r.got.n, '을를')} 얻었다.`, 'pw'); }
+      const rolled = m[1][0] === '@', how0 = rolled ? m[1].match(/^@(\w+)/)[1] : (POWERS[id] ? POWERS[id].src[0] : 'inn');
+      const how = how0 === 'w' || how0 === 'el' ? (POWERS[id] ? POWERS[id].src[0] : 'inn') : how0;
+      const r = addPower(id, how);
+      // 무작위로 깃든 힘은, 그 힘이 처음 드러나는 순간을 한 줄 덧붙여 상황과 잇는다
+      const acq = rolled && (r && (r.got || r.full)) ? acqLine(id, how) : '';
+      if (r && r.got) { chips.push({ t: `능력 획득: ${r.got.n}`, c: 'power', r: r.got.r, id, acq }); if (S.phase !== 'birth') jr(`새 능력 ${jo(r.got.n, '을를')} 얻었다.`, 'pw'); }
       else if (r && r.mas) chips.push(...(r.chips.length ? r.chips : [{ t: `${r.mas} 숙련 경험 +6`, c: 'up' }]));
-      else if (r && r.full) chips.push({ t: `새 힘 「${r.full.n}」 · 능력 칸이 가득 찼다`, c: 'power', r: r.full.r, id });
+      else if (r && r.full) { chips.push({ t: `새 힘 「${r.full.n}」 · 능력 칸이 가득 찼다`, c: 'power', r: r.full.r, id, acq }); if (S.pwOffer) S.pwOffer.acq = acq; }
       continue;
     }
     if ((m = tok.match(/^it:(\w+)$/))) { const it = ITEMS[m[1]]; if (!it) continue; if (it.p) { applyFx(it.fx, { quiet: 1 }); chips.push({ t: `${it.n} 섭취: ${it.d}`, c: 'up' }); } else { S.items[m[1]] = (S.items[m[1]] || 0) + 1; chips.push({ t: `획득: ${it.n}`, c: 'item' }); } continue; }

@@ -25,7 +25,7 @@ const COUNTRIES = {
 const FAMILIES = [
   { id: 'plain', n: '평범한 가정', w: 30, d: '평범한 부모님. 대신 사랑은 넘쳤다.', fx: 'wil+3 hp+10' },
   { id: 'orphan', n: '보육원 출신', w: 10, d: '기댈 곳은 자신뿐. 그래서 더 단단해졌다.', fx: 'wil+5 spd+2' },
-  { id: 'hero', n: '히어로 가문', w: 8, d: '부모 둘 다 현역 히어로. 기대가 무겁다.', fx: 'fame+10 str+2 psy+2', pool: 'hero acad' },
+  { id: 'hero', n: '히어로 가문', w: 8, d: '부모 둘 다 현역 히어로. 기대가 무겁다.', fx: 'fame+10 str+2 psy+2', pool: 'hero' },
   { id: 'villain', n: '빌런의 자식', w: 6, d: '아버지는 수배 중인 빌런이다. 학교에서 다들 안다.', fx: 'kar-8 int+3 spd+1', pool: 'dark' },
   { id: 'lab', n: '연구소 태생', w: 6, d: '인공 자궁에서 태어났다. 이름 대신 번호로 불렸다.', fx: 'int+4 psy+2', pool: 'mut tech' },
   { id: 'rich', n: '재벌가', w: 6, d: '돈으로 살 수 있는 건 다 있다. 능력만 빼고.', fx: 'gold+300 int+2', pool: 'tech' },

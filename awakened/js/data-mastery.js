@@ -4,7 +4,7 @@
 'use strict';
 
 const MAS_MAX = 5;
-const MAS_NEED = [0, 10, 16, 24, 32]; // 지금 단계 → 다음 단계에 드는 숙련 경험
+const MAS_NEED = [0, 10, 18, 28, 40]; // 지금 단계 → 다음 단계에 드는 숙련 경험
 const MAS_STEP = { 2: '응용기', 3: '비기', 4: '개량', 5: '극의' };
 const MAS_STEP_D = {
   2: '능력을 다른 방식으로 쓰는 법을 깨친다',

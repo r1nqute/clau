@@ -85,7 +85,11 @@ button:disabled { cursor: default; }
 .chip.c-ally { background: var(--ink); color: #fff; }
 .chip.c-dim { color: var(--ink3); }
 .chip.c-power { background: var(--rc, var(--red)); color: #fff; }
+.chip.c-mas { background: linear-gradient(100deg, #ffe7a0, #ffc84a); box-shadow: 2px 2px 0 var(--ink); }
 .got { margin-top: 14px; font-family: var(--disp); color: var(--red); font-size: 15px; letter-spacing: .05em; }
+.acq { margin: 6px 0 8px; padding: 6px 10px; border-left: 3px solid var(--red); background: rgba(0, 0, 0, .04); font-size: 14px; line-height: 1.6; color: #3a3640; }
+.b-omen { margin: -4px 0 12px; font-size: 14px; line-height: 1.65; color: #4a4650; }
+.b-omen.rolled { animation: rise .4s cubic-bezier(.2, .8, .3, 1) both .1s; }
 
 /* 능력 카드 */
 .pcard { position: relative; margin: 10px 0; padding: 12px 14px 10px; background: var(--card); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--rc); }

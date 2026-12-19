@@ -111,8 +111,9 @@ function bar(cls, v, max, label) {
 }
 function chipsHtml(chips) {
   if (!chips || !chips.length) return '';
-  return `<div class="chips">${chips.filter(c => c.c !== 'power').map(c => `<span class="chip c-${c.c}">${esc(c.t)}</span>`).join('')}</div>` +
-    chips.filter(c => c.c === 'power').map(c => `<div class="got">새 능력</div>` + powerCard(c.id, { open: 1 })).join('');
+  const card = c => c.c === 'power' && c.id && !c.mas; // 새 능력은 카드로, 숙련 상승은 금빛 칩으로
+  return `<div class="chips">${chips.filter(c => !card(c)).map(c => `<span class="chip c-${c.mas ? 'mas' : c.c}">${esc(c.t)}</span>`).join('')}</div>` +
+    chips.filter(card).map(c => `<div class="got">새 능력</div>` + (c.acq ? `<p class="acq">${esc(c.acq)}</p>` : '') + powerCard(c.id, { open: 1 })).join('');
 }
 const FX_T = {
   burn: '화상', poison: '중독', bleed: '출혈', stun: '기절', freeze: '빙결', weak: '약화', brk: '방어 붕괴', slow: '둔화', seal: '봉인', fear: '공포',
@@ -342,6 +343,16 @@ function randomName() {
   return (sur + first).trim();
 }
 
+// 태어나던 밤의 징조: 선천 능력의 원소와 가문의 피를 잇는다
+function birthOmen(b) {
+  if (!b.pw.length) return BIRTH_OMEN0;
+  const P1 = POWERS[b.pw[0]], P2 = b.pw[1] && POWERS[b.pw[1]];
+  let s = BIRTH_OMEN[P1.e] || '';
+  if (P2 && P2.e !== P1.e && BIRTH_OMEN[P2.e]) s += ' 징조는 그것만이 아니었다. ' + BIRTH_OMEN[P2.e];
+  const f = FAMILIES.find(f => f.id === b.fam), fp = f && f.pool && FAM_POOL[f.pool];
+  if (fp && b.pw.some(id => fp(POWERS[id])) && FAM_OMEN[f.id]) s += ' ' + FAM_OMEN[f.id];
+  return s;
+}
 function birthHtml() {
   const b = S.scr.b, fam = FAMILIES.find(f => f.id === b.fam), C = COUNTRIES[S.nat];
   const n = b.pw.length;
@@ -351,6 +362,7 @@ function birthHtml() {
     <div class="col-l">
     <div class="scene">${pic('b_comet', () => World.scene({ bg: 'comet', seed: hseed(S.name) }))}</div>
     <p class="b-lead">${C.city}, ${C.n}. 붉은 혜성이 하늘을 가르던 밤, ${jo(esc(S.name), '이가')} 태어났다.</p>
+    <p class="b-omen${UI.rolled ? ' rolled' : ''}">${birthOmen(b)}</p>
     <div class="panel fam"><div class="k">가문</div><b>${fam.n}</b><p>${fam.d}</p></div>
     <div class="b-roll ${n === 0 ? 'zero' : n > 1 ? 'multi' : ''}${UI.rolled ? ' rolled' : ''}"><div class="k">선천 능력 판정</div><div class="b-head">${head}</div><small>${odds}</small></div>
     </div>
