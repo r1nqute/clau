@@ -1,6 +1,6 @@
 # AI Horde 익명 큐로 그림을 여러 장 동시에 요청하고, 끝나는 대로 받는다.
 # 사용: python3 horde.py jobs.tsv outdir [동시 요청 수]
-# jobs.tsv: key \t kind(p=세로 인물, s=가로 장면, q=정사각) \t prompt(태그) \t negative(생략 가능)
+# jobs.tsv: key \t kind(p=세로 인물, s=가로 장면, q=정사각) \t prompt(태그) \t negative(생략 가능) \t 모델(쉼표로, 생략 가능)
 import subprocess, sys, os, time, json
 jobs_f, out = sys.argv[1], sys.argv[2]
 MAXC = int(sys.argv[3]) if len(sys.argv) > 3 else 6
@@ -10,7 +10,7 @@ state = json.load(open(state_f)) if os.path.exists(state_f) else {}
 H = ['-H', 'Client-Agent: awakened-game:1.0:none']
 SIZE = {'p': (832, 1024), 's': (1024, 768), 'q': (896, 896)}
 NEG = 'lowres, worst quality, bad anatomy, bad hands, extra fingers, text, watermark, signature, logo, username, blurry, jpeg artifacts, nsfw, nude, cleavage, revealing clothes, open shirt, midriff, bare thighs, gore'
-ANI = ["AlbedoBase XL (SDXL)", "AlbedoBase XL 3.1", "NTR MIX IL-Noob XL", "Animagine XL", "Nova Anime XL", "Hassaku XL", "Nova Flat XL"]  # 일러스트리어스·애니 계열. 노출 쪽으로 치우쳐 검열에 자주 걸리는 모델은 뺐다. 검열만 하는 일꾼은 blacklist.json으로 뺀다
+ANI = ["AlbedoBase XL (SDXL)", "AlbedoBase XL 3.1", "Animagine XL", "Nova Anime XL", "Hassaku XL", "Nova Flat XL"]  # 일러스트리어스·애니 계열. 노출 쪽으로 치우쳐 검열에 자주 걸리는 모델은 뺐다. 검열만 하는 일꾼은 blacklist.json으로 뺀다
 MODELS = [ANI, ANI, ANI]
 BL_F = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blacklist.json')
 CEN, OKW = {}, {}
@@ -29,14 +29,15 @@ def load():
         parts = ln.rstrip('\n').split('\t')
         k, kind, p = parts[0], parts[1], parts[2]
         neg = parts[3] if len(parts) > 3 and parts[3] else ''
-        L.append((k, kind, p, neg))
+        mods = [m.strip() for m in parts[4].split(',') if m.strip()] if len(parts) > 4 else []  # 이 그림만 쓸 모델
+        L.append((k, kind, p, neg, mods))
     return L
 def done(k): return os.path.exists(os.path.join(out, k + '.webp'))
-def submit(k, kind, p, neg, tries):
+def submit(k, kind, p, neg, mods, tries):
     w, h = SIZE.get(kind, SIZE['s'])
     body = {"prompt": f"{p}, masterpiece, best quality, very aesthetic, absurdres ### {NEG}{', ' + neg if neg else ''}",
             "params": {"sampler_name": "k_euler_a", "cfg_scale": 6, "width": w, "height": h, "steps": 26, "n": 1, "karras": True},
-            "nsfw": False, "censor_nsfw": True, "models": MODELS[min(tries, len(MODELS) - 1)], "r2": True, "trusted_workers": False, "slow_workers": True}
+            "nsfw": False, "censor_nsfw": True, "models": mods or MODELS[min(tries, len(MODELS) - 1)], "r2": True, "trusted_workers": False, "slow_workers": True}
     try: bl = json.load(open(BL_F))
     except Exception: bl = []
     if bl: body["workers"] = bl[-5:]; body["worker_blacklist"] = True  # Horde는 일꾼 목록을 5개까지만 받는다: 최근에 막은 5개

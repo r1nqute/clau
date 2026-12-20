@@ -53,7 +53,7 @@ evs({
     ]
   },
   c_grandma: {
-    age: 9, t: '할머니의 굿', q: 'fam:shaman', sc: { bg: 'shrine', fig: { p: { g: 'f', hair: { s: 'bob', c: '#d6d6dc' }, out: { t: 'hanbok', c: '#f4f1ea', a: '#c0392b' }, mouth: 'smile' } } },
+    age: 9, t: '할머니의 굿', q: 'fam:shaman', sc: { bg: 'gutdang', fig: { p: { g: 'f', hair: { s: 'bob', c: '#d6d6dc' }, out: { t: 'hanbok', c: '#f4f1ea', a: '#c0392b' }, mouth: 'smile' } } },
     x: '할머니가 큰굿을 하는 날. 방울 소리 사이로 당신 눈에만 보이는 것들이 마당에 줄을 섰다. 할머니가 당신을 보며 말했다. "{n}아, 너도 보이지?"',
     o: [
       { l: '할머니 곁에서 방울을 흔든다', c: 'wil:12', e: 'pw:shaman wil+2', x: '조상신 하나가 당신 어깨에 손을 얹었다. 그날부터 당신 곁엔 늘 누군가 있었다.', f: 'wil+3 int+1', fx: '아직은 이르다며 할머니가 당신을 방으로 들여보냈다. 문틈으로 본 것을 당신은 잊지 못했다.' },

@@ -35,11 +35,15 @@ function resolveSc(sc, seedKey) {
 /* 장면 그림: 사건 전용 그림 → 배경 그림(b_) → 세계 그림(r_) → 그린 그림 */
 const BG_IMG = { city: 'r_hero', olympus: 'r_greek', hades: 'r_greek', labyrinth: 'r_greek', ghat: 'r_india', wuxia: 'r_east', bamboo: 'r_east', jeoseung: 'r_east', mictlan: 'r_aztec', aztec: 'r_aztec', avalon: 'r_celt', celtic: 'r_celt', duat: 'r_egypt', jotun: 'r_norse', asgard: 'r_norse', yggdrasil: 'r_norse', muspel: 'r_norse', heaven: 'r_bible', abyss: 'r_bible', vatican: 'r_bible', ocean: 'r_sea', gate: 'r_gate', cyber: 'r_cyber', darkwood: 'r_slav', cedar: 'r_meso', babylon: 'r_meso', rlyeh: 'r_cthulhu', innsmouth: 'r_cthulhu', jungle: 'r_aztec', wild: 'b_forest', hanokv: 'b_village', classroom: 'b_school', labin: 'b_lab' };
 // 그린 그림에 없는 배경 이름은 비슷한 것으로
-const BG_ALIAS = { office: 'city', cafe: 'street', park: 'forest', lab: 'labin', church: 'vatican', ruins: 'city', dojo: 'bamboo', market: 'street', temple: 'shrine', library: 'classroom' };
-function bgImg(bg) {
+const BG_ALIAS = { office: 'city', cafe: 'street', park: 'forest', lab: 'labin', church: 'vatican', ruins: 'city', dojo: 'bamboo', market: 'street', temple: 'shrine', library: 'classroom', gutdang: 'shrine' };
+// 같은 배경에 그림이 여러 장(b_street, b_street2, b_street3)이면 사건마다 정해진 한 장을 고른다
+function bgImg(bg, seed = 0) {
   if (!bg) return null;
   if (COUNTRIES[bg] && IMGS.has(COUNTRIES[bg].img)) return COUNTRIES[bg].img; // 고향 풍경
-  if (IMGS.has('b_' + bg)) return 'b_' + bg;
+  for (const b of [bg, BG_ALIAS[bg]]) {
+    const vs = b ? ['b_' + b, 'b_' + b + '2', 'b_' + b + '3'].filter(k => IMGS.has(k)) : [];
+    if (vs.length) return vs[seed % vs.length];
+  }
   const k = BG_IMG[bg] || BG_IMG[BG_ALIAS[bg]];
   return k && IMGS.has(k) ? k : null;
 }
@@ -63,7 +67,7 @@ function warmNext() {
 function sceneFor(sc, seedKey) {
   const raw = rawBg(sc);
   if (raw === '@realm' || (sc && sc.bg === '@realm')) { const R = REALMS[S.realm]; if (IMGS.has(R.img)) return pic(R.img); }
-  const k = bgImg(raw);
+  const k = bgImg(raw, hseed(seedKey || 'x'));
   if (k) return pic(k);
   const o = Object.assign({}, sc || {}, { bg: World.BG[raw] ? raw : (BG_ALIAS[raw] || raw) });
   return World.scene(resolveSc(o, seedKey));
@@ -79,7 +83,7 @@ function whoOverlay(id) {
   return `<div class="who" style="--wc:${Art.ec(el)}"><div class="who-pic">${pic(whoImg(id), () => portraitSvg(whoSpec(id), id))}</div><div class="who-n"><b>${esc(whoName(id))}</b><small>${sub}${r && r.s && !r.dead ? ' · ' + bondWord(r.b) : ''}</small></div></div>`;
 }
 function realmScene(rid, extra = {}) { const R = REALMS[rid]; return pic(R.img, () => World.scene(Object.assign({ bg: R.bg, seed: hseed(rid) }, extra))); }
-function bgScene(bg, seed, extra = {}) { const k = bgImg(bg); return k ? pic(k) : World.scene(Object.assign({ bg: World.BG[bg] ? bg : (BG_ALIAS[bg] || 'plain'), seed: hseed(seed) }, extra)); }
+function bgScene(bg, seed, extra = {}) { const k = bgImg(bg, hseed(seed)); return k ? pic(k) : World.scene(Object.assign({ bg: World.BG[bg] ? bg : (BG_ALIAS[bg] || 'plain'), seed: hseed(seed) }, extra)); }
 function foeScene(id, bgKey) {
   const F = FOES[id];
   const bgk = F.k === 'cosmic' ? 'void' : F.k === 'herald' ? 'title' : (bgKey || REALMS[S.realm].bg);
