@@ -10,6 +10,7 @@ state = json.load(open(state_f)) if os.path.exists(state_f) else {}
 H = ['-H', 'Client-Agent: awakened-game:1.0:none']
 SIZE = {'p': (832, 1024), 's': (1024, 768), 'q': (896, 896)}
 NEG = 'lowres, worst quality, bad anatomy, bad hands, extra fingers, text, watermark, signature, logo, username, blurry, jpeg artifacts, nsfw, nude, cleavage, revealing clothes, open shirt, midriff, bare thighs, gore'
+ANIME_ONLY = {"Animagine XL", "Hassaku XL", "Nova Anime XL", "Nova Flat XL"}  # 이 모델들만 쓰는 그림은 clip skip 2로 그린다
 ANI = ["AlbedoBase XL (SDXL)", "AlbedoBase XL 3.1", "Animagine XL", "Nova Anime XL", "Hassaku XL", "Nova Flat XL"]  # 일러스트리어스·애니 계열. 노출 쪽으로 치우쳐 검열에 자주 걸리는 모델은 뺐다. 검열만 하는 일꾼은 blacklist.json으로 뺀다
 MODELS = [ANI, ANI, ANI]
 BL_F = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blacklist.json')
@@ -36,11 +37,11 @@ def done(k): return os.path.exists(os.path.join(out, k + '.webp'))
 def submit(k, kind, p, neg, mods, tries):
     w, h = SIZE.get(kind, SIZE['s'])
     body = {"prompt": f"{p}, masterpiece, best quality, very aesthetic, absurdres ### {NEG}{', ' + neg if neg else ''}",
-            "params": {"sampler_name": "k_euler_a", "cfg_scale": 6, "width": w, "height": h, "steps": 26, "n": 1, "karras": True},
+            "params": {"sampler_name": "k_euler_a", "cfg_scale": 6, "width": w, "height": h, "steps": 26, "n": 1, "karras": True, **({"clip_skip": 2} if mods and all(m in ANIME_ONLY for m in mods) else {})},
             "nsfw": False, "censor_nsfw": True, "models": mods or MODELS[min(tries, len(MODELS) - 1)], "r2": True, "trusted_workers": False, "slow_workers": True}
     try: bl = json.load(open(BL_F))
     except Exception: bl = []
-    if bl: body["workers"] = bl[-5:]; body["worker_blacklist"] = True  # Horde는 일꾼 목록을 5개까지만 받는다: 최근에 막은 5개
+    if bl and not mods: body["workers"] = bl[-5:]; body["worker_blacklist"] = True  # Horde는 일꾼 목록을 5개까지만 받는다: 최근에 막은 5개. 모델을 정한 그림은 그 모델을 가진 일꾼이 적어서 막지 않는다
     r = curl(['-X', 'POST', 'https://aihorde.net/api/v2/generate/async', '-H', 'Content-Type: application/json', '-H', 'apikey: 0000000000'] + H + ['--data', json.dumps(body)])
     try: d = json.loads(r)
     except Exception: log('submit-bad', k, r[:200]); return None
