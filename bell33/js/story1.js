@@ -254,7 +254,7 @@
 
   // ═════════════ 4화 ═════════════
   E[4] = {
-    n: 4, t: '여섯 번째 매듭', d: '12월 23일', at: '을지로 지하, 안쪽', cov: 'm_many', tone: 'red', amb: 'cave', rew: { coin: 140, rice: 66 },
+    n: 4, t: '여섯 번째 매듭', d: '12월 23일', at: '을지로 지하, 안쪽', cov: 'm_many2', tone: 'red', amb: 'cave', rew: { coin: 140, rice: 66 },
     next: '필리핀에서 엽서가 왔다. ‘8월 31일을 찾습니다.’',
     s: [
       S('우두둑', { tone: 'red', r: 5, rip: 0, quake: 1, snd: 'tear:1' }),

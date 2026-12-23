@@ -81,7 +81,8 @@
     B.load(); B.wearLoss(); if (d && d.G && d.G.v === 2 && (d.G.ts || 0) >= (B.G.ts || 0)) B.G = Object.assign(B.fresh(), d.G);
     if (d && d.here && B.ROOM[d.here.name] && d.here.name !== 'fight') B.go(d.here.name, d.here.arg || {}); else B.go('title');
     const got = await B.cloud.open(); if (!got) return;                  // 다른 기기에서 더 나중에 저장한 것이 있을 때
-    if (await B.confirm('다른 기기에서 하던 것', `${got.ep}화까지 읽은 진행이 계정에 있다. 이것으로 이어서 할까?`, '이어서 한다', '지금 것으로')) { B.G = Object.assign(B.fresh(), got); B.save(); B.wearLoss(); B.go('lobby'); } else { B.G.ts = Date.now(); B.cloud.push(); }
+    const blank = !B.G.ep && !B.G.at;                                   // 이 기기에서 아직 아무것도 안 했으면 묻지 않고 잇는다
+    if (blank || await B.confirm('다른 기기에서 하던 것', `${got.ep}화까지 읽은 진행이 계정에 있다. 이것으로 이어서 할까?`, '이어서 한다', '지금 것으로')) { B.G = Object.assign(B.fresh(), got); B.save(); B.wearLoss(); B.go(blank ? 'title' : 'lobby'); } else { B.G.ts = Date.now(); B.cloud.push(); }
   };
   B.boot = function () {
     const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => { const c = B.here(); let arg = {}; try { arg = JSON.parse(JSON.stringify((c && c.arg) || {})); } catch (e) { /* 싸움처럼 옮길 수 없는 것 */ } return { G: B.G, here: c ? { name: c.name, arg } : null }; });

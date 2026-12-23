@@ -137,9 +137,11 @@
   }
 
   // 깔리는 소리
+  // 곡마다 크기가 고르게 들리도록 곱하는 값 (20초씩 미리 그려서 재고 맞췄다)
+  const LV = { story: 2.3, sad: 2, lobby: 1.6, bell: 1.25, final: 1.35, battle: 0.76, boss: 0.6 };
   const AMB = {
-    title(g) { return melody(g, 0.12); },
-    hub(g) { wind(g, 0.05, 500); return melody(g, 0.09); },
+    title(g) { return melody(g, 0.42); },
+    hub(g) { wind(g, 0.09, 500); return melody(g, 0.3); },
     subway(g) { hum(g, 55, 0.05); hum(g, 110.4, 0.016); wind(g, 0.025, 260); },
     sea(g) { swell(g, 0.12); hum(g, 73, 0.022); },
     snow(g) { wind(g, 0.12, 700); wind(g, 0.05, 1500); },
@@ -221,7 +223,7 @@
       if (amb && amb.g) { const o = amb.g, t = now(); if (o._stop) o._stop(); o.gain.cancelScheduledValues(t); o.gain.setTargetAtTime(0, t, 0.5); setTimeout(() => { for (const n of o._n) try { n.stop(); } catch (e) { /* 이미 멈춤 */ } o.disconnect(); }, 2600); }
       amb = { name };
       if (!name || !AMB[name]) return;
-      const g = ac.createGain(); g._n = []; g.gain.value = 0; g.connect(master); g.gain.setTargetAtTime(1, now(), 1.1); AMB[name](g); amb.g = g;
+      const g = ac.createGain(); g._n = []; g.gain.value = 0; g.connect(master); g.gain.setTargetAtTime(LV[name] || 1, now(), 1.1); AMB[name](g); amb.g = g;
     },
     // js/music.js가 가락을 짜는 데 쓰는 연장
     kit() { return { ac, wet, tone, noise, env, osc, hum, wind, swell, pluckBuf }; },

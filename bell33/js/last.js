@@ -130,7 +130,7 @@
     }
     function result(all) {
       const near = tally.on + tally.fr, k = all ? 'all' : near >= 22 ? 'next' : 'small'; G.end = { k, on: tally.on, fr: tally.fr, me: tally.me }; G.ends = (G.ends || 0) + 1; if (all) G.crown = 1; B.save();
-      look(all ? 'c_all' : 'b_dawn'); B.audio.amb('final'); const T = { all: ['모두의 소리', '서른세 자리가 빠짐없이 제 번호를 쳤다. 이름은 하나도 남지 않고 모두 불렸다.'], next: ['다음 종', `나머지 이름은 종이 지구를 한 바퀴 도는 동안 하나씩 불렸다. 서른세 시간이 걸렸다.`], small: ['작은 종', '종은 작게 울렸다. 그래도 울렸다. 사람들이 따라 부르는 동안 조금씩 커졌다.'] }[k];
+      look({ all: 'c_all', next: 'b_dawn', small: 'c_few' }[k]); B.audio.amb('final'); const T = { all: ['모두의 소리', '서른세 자리가 빠짐없이 제 번호를 쳤다. 이름은 하나도 남지 않고 모두 불렸다.'], next: ['다음 종', `나머지 이름은 종이 지구를 한 바퀴 도는 동안 하나씩 불렸다. 서른세 시간이 걸렸다.`], small: ['작은 종', '종은 작게 울렸다. 그래도 울렸다. 사람들이 따라 부르는 동안 조금씩 커졌다.'] }[k];
       B.clear(body); B.put(body, [h('h2', T[0]), h('p.lq', T[1]), seats, h('p.lk', B.T(`제 자리에서 친 사람 ${tally.on}명` + (tally.fr ? `, 대신 친 길동무 ${tally.fr}명` : '') + (tally.me ? `, 새벽이 대신 채운 자리 ${tally.me}곳` : '') + ', 그리고 아무도 기억하지 못하는 한 사람')), all ? null : h('p.lk', '빈자리는 종 치기와 대리인 대전에서 채울 수 있다. 종은 언제든 다시 친다.'), B.btn('main', () => arg.done ? arg.done() : B.go('lobby'), arg.done ? '아침이 온다' : '보신각으로')]);
     }
     function names(c) {

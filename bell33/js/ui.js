@@ -114,7 +114,7 @@
     } catch (e) { cloud.doc = null; }
   };
   cloud.push = async function () {
-    if (!cloud.doc) return; if (cloud.busy) { cloud.again = true; return; } cloud.busy = true;
+    if (!cloud.doc || !B.G.ts) return; if (cloud.busy) { cloud.again = true; return; } cloud.busy = true;
     try { await cloud.doc.set({ v: 2, ts: B.G.ts || 0, json: JSON.stringify(B.G) }); } catch (e) { /* 다음에 다시 */ }
     cloud.busy = false; cloud.last = Date.now(); if (cloud.again) { cloud.again = false; cloud.later(); }
   };

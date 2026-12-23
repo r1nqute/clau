@@ -21,13 +21,13 @@
     const letters = def.letters ? [...def.letters] : null, song = def.amb !== undefined ? def.amb : def.boss ? 'boss' : 'battle';
 
     // ───── 틀 ─────
-    const foeIm = B.fill(def.img, 'foe', def.king ? 'king' : 'sky' + (def.y || '')), cv = h('canvas.fx'), floats = h('div.floats'), msg = h('div.fmsg', { 'aria-live': 'polite' }), bubble = h('div.foesay');
+    const foeIm = B.fill(def.img, def.scene ? 'foe.scene' : 'foe', def.king ? 'king' : def.scene ? '' : 'sky' + (def.y || '')), cv = h('canvas.fx'), floats = h('div.floats'), msg = h('div.fmsg', { 'aria-live': 'polite' }), bubble = h('div.foesay');
     const nameEl = h('h2.fname', letters ? '' : def.n), pips = h('div.pips'), fbar = h('i'), fnum = h('span.num'), fwall = h('span.fwall'), chips = h('div.chips'), intent = h('button.intent', { type: 'button', onclick: () => explain('intent') }), bell = h('button.bellc', { type: 'button', onclick: () => explain('bell') });
     const obar = h('i'), onum = h('span.num'), owall = h('span.owall'), ost = h('div.ost'), beats = h('div.beats'), info = h('div.info'), hand = h('div.hand'), breath = h('div.breath', { 'aria-live': 'polite' });
     const endB = B.btn('endturn', () => endTurn(), '숨 고르기'), autoB = B.btn('fsw', () => { auto = !auto; B.setOpt('auto', auto ? 1 : 0); sw(); if (auto && !busy) loop(); }, '자동'), fastB = B.btn('fsw', () => { B.setOpt('fast', B.opt.fast ? 0 : 1); B.speed = speed(); sw(); }, '빠르게');
     const sw = () => { autoB.classList.toggle('on', auto); autoB.setAttribute('aria-pressed', auto); fastB.classList.toggle('on', !!B.opt.fast); fastB.setAttribute('aria-pressed', !!B.opt.fast); };
     const cut = h('div.cutin', { 'aria-hidden': 'true' });
-    B.put(el, [h('div.fback', B.fill(def.bg || def.img)), h('div.fwrap',
+    B.put(el, [h('div.fback' + (def.scene ? '.far' : ''), B.fill(def.bg || def.img)), h('div.fwrap',
       h('div.arena', foeIm, cv, h('div.vig'), h('header.ftop', h('div.fhead', nameEl, B.icbtn('gear', '멈추기', () => menu())), pips, h('div.hpbar.foeb', fbar, fnum, fwall), chips), h('div.fside', bell, intent), floats, bubble, msg),
       h('div.desk', h('div.ours', h('div.hpbar.our', obar, onum), owall, ost), beats, info, hand, h('div.acts', breath, h('div.sws', autoB, B.lost('run') ? null : fastB), endB))), cut]);
     sw(); let fx = null;

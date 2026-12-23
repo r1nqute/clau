@@ -311,9 +311,12 @@ button:disabled { cursor: default; opacity: .45; }
 .fight { background: #060d0c; }
 .fback { position: absolute; inset: 0; opacity: .35; }
 .fback .im { position: absolute; inset: 0; }
+.fback.far { filter: blur(18px); }
 .fwrap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .arena { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .arena .foe { position: absolute; inset: 0; transform-origin: 50% 60%; }
+/* 순찰에서 만난 넋은 머리가 그림 위쪽에 있다. 체력 막대에 얼굴이 가리지 않게 내린다 */
+.arena .foe.scene { top: clamp(44px, 8vh, 66px); -webkit-mask-image: linear-gradient(transparent, #000 88px); mask-image: linear-gradient(transparent, #000 88px); }
 .foe.hit { animation: fh .16s; } .foe.hitb { animation: fb .34s; } .foe.lunge { animation: fl .42s; } .foe.fall { animation: ff 1.1s ease-in forwards; }
 @keyframes fh { 30% { transform: translateX(5px) scale(1.01); filter: brightness(1.6); } }
 @keyframes fb { 15% { transform: translateX(-10px) scale(1.03); filter: brightness(2.2); } 45% { transform: translateX(8px) scale(1.02); } }

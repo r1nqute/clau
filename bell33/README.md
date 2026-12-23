@@ -63,7 +63,9 @@ tools/          그림을 만들고 줄이는 스크립트와 프롬프트
 
 ```
 python3 tools/horde.py tools/people.tsv 받을폴더      # 그림 부탁하고 받기
+python3 tools/retouch.py 받을폴더                    # 간판에 섞인 엉터리 글자 고치기 (fontTools 필요)
 python3 tools/pack.py 받을폴더                        # 고른 그림을 줄여 img/에 넣기 (Pillow 필요)
+python3 tools/pack.py 받을폴더 c_club                 # 그 그림만 다시 만들기
 ```
 
 ## 소리
