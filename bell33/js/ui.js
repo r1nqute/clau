@@ -73,9 +73,16 @@
     B.closeAll(); const el = h('section.scr.' + name), old = cur && cur.el; cur = { name, arg, el };
     const r = B.ROOM[name](el, arg) || {}; Object.assign(cur, r);
     if (old) { old.classList.add('out'); old.inert = true; setTimeout(() => old.remove(), B.calm() ? 0 : 260); }
-    app().appendChild(el); B.wearLoss(); if (cur.enter) cur.enter(); return cur;
+    app().appendChild(el); B.wearLoss(); if (cur.enter) cur.enter(); B.tab.put(B.where()); return cur;
   };
   B.here = () => cur;
+  // 지금 있는 방. sub는 다른 방에서 잠깐 들른 방(돌아갈 길이 함수라 옮겨 적을 수 없다)
+  B.where = () => { if (!cur) return null; const a = cur.arg || {}, sub = cur.name === 'fight' || !!(a.back || a.done); let arg = {}; if (!sub) try { arg = JSON.parse(JSON.stringify(a)); } catch (e) { /* 옮길 수 없는 것은 두고 간다 */ } return { name: cur.name, arg, sub }; };
+  // 이 탭에서 있던 방. 새로고침하거나 새 판이 올라와 다시 켜져도 거기로 돌아온다. 꺼낼 때 지워서, 그 방이 탈이 나도 다음에는 표제가 뜬다
+  B.tab = {
+    put(v) { try { sessionStorage.setItem('bell33.here', JSON.stringify(v)); } catch (e) { /* 없어도 된다 */ } },
+    take() { try { const v = JSON.parse(sessionStorage.getItem('bell33.here')); sessionStorage.removeItem('bell33.here'); return v; } catch (e) { return null; } }
+  };
   // 내놓은 것이 화면에 남긴 자국
   B.wearLoss = () => { const c = document.documentElement.classList; c.toggle('nored', B.lost('red')); c.toggle('noecho', B.lost('echo')); B.audio.dry(B.lost('echo')); c.toggle('big', !!B.opt.big); c.toggle('calm', !!B.opt.calm); };
 
@@ -122,7 +129,10 @@
     try { await cloud.doc.set({ v: 2, ts, dev, json: JSON.stringify(B.G) }); cloud.ok = true; cloud.sent = ts; } catch (e) { cloud.ok = false; /* 다음에 다시 */ }
     cloud.busy = false; if (cloud.again) { cloud.again = false; cloud.later(); }
   };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) cloud.push(); });
   let tm = 0; cloud.later = () => { if (!cloud.doc || cloud.hold || tm) return; tm = setTimeout(() => { tm = 0; cloud.push(); }, 4000); };
-  B.save = () => { B.G.ts = Date.now(); B.store.set('run', B.G); cloud.later(); };
+  let soon = 0;
+  B.save = () => { clearTimeout(soon); soon = 0; B.G.ts = Date.now(); B.store.set('run', B.G); cloud.later(); };
+  B.saveSoon = () => { if (!soon) soon = setTimeout(B.save, 900); };                              // 읽는 동안처럼 잇달아 불릴 때
+  const flush = () => { if (soon) B.save(); cloud.push(); };                                     // 화면을 끄거나 떠날 때
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); addEventListener('pagehide', flush);
 })();

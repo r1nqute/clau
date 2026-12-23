@@ -183,7 +183,7 @@
     get ctx() { return ac; },
     get muted() { return muted; },
     wake() {
-      if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+      if (ac) { if (ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); return; }   // 아이폰은 전화가 오면 interrupted가 된다
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       try { ac = new C(); } catch (e) { ac = null; return; }
       this.setup(ac.destination);
@@ -234,5 +234,7 @@
     // 검사용: 미리 그려서 파형을 본다
     async render(sec, fn) { const keep = [ac, master, dry, wet, noiseBuf]; ac = new OfflineAudioContext(2, 44100 * sec, 44100); const m = muted; muted = false; this.setup(ac.destination); fn(S, out, bell, pluck); const b = await ac.startRendering();[ac, master, dry, wet, noiseBuf] = keep; muted = m; return b; }
   };
-  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume().catch(() => {}); });
+  // 손가락은 뗄 때만 소리를 켤 수 있다. 어디를 눌러도 깨어나게 한다
+  for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => A.wake(), { capture: true, passive: true });
 })();

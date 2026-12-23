@@ -27,9 +27,8 @@
     B.put(el, [h('div.rback', B.fill(ep.cov)), h('header.rbar', B.icbtn('back', '이야기 목록으로', () => B.go('story')), h('div.rtit', h('b', `${B.N(ep.n)}화`), h('span', ep.t)), autoB, B.icbtn('skip', '다음 갈림길까지 건너뛰기', () => skip()), h('div.rprog', prog)), sc]);
 
     // ───── 나타나기 ─────
-    const io = new IntersectionObserver(L => { for (const x of L) if (x.isIntersecting) { const t = x.target; io.unobserve(t); t.classList.add('on'); if (t._on) t._on(); if (t._n > (sees[0] || 0)) { sees[0] = t._n; if (G.ep < ep.n) { G.at = { e: ep.n, n: t._n }; later(); } } } }, { root: sc, rootMargin: '0px 0px -12% 0px' });
+    const io = new IntersectionObserver(L => { for (const x of L) if (x.isIntersecting) { const t = x.target; io.unobserve(t); t.classList.add('on'); if (t._on) t._on(); if (t._n > (sees[0] || 0)) { sees[0] = t._n; if (G.ep < ep.n) { G.at = { e: ep.n, n: t._n }; B.saveSoon(); } } } }, { root: sc, rootMargin: '0px 0px -12% 0px' });
     const near = new IntersectionObserver(L => { for (const x of L) if (x.isIntersecting) { near.unobserve(x.target); x.target._put(); } }, { root: sc, rootMargin: '900px 0px 1600px 0px' });
-    let sv = 0; const later = () => { clearTimeout(sv); sv = setTimeout(() => B.save(), 900); };
     function add(x, on) { x.classList.add('be'); x._n = ++n; if (on) x._on = on; sec.appendChild(x); io.observe(x); for (const m of x.querySelectorAll('.im')) if (m._put) near.observe(m); return x; }
     function gutter(t) { if (tone === t) return; const s = h('section.gut' + (LIGHT[t] ? '.light' : '') + (tone && !LIGHT[t] !== !LIGHT[tone] ? '.flip' : '')); s.style.setProperty('--bg', TONE[t]); s.style.setProperty('--prev', TONE[tone] || TONE[t]); tone = t; sec = s; art.appendChild(s); lastWho = ''; }
     const quiet = () => arg.past && n < arg.n;            // 다시 그리는 동안에는 소리를 내지 않는다
@@ -131,7 +130,7 @@
     go();
     return {
       enter() { B.audio.amb(ep.amb || null); sc.focus({ preventScroll: true }); if (arg.n) requestAnimationFrame(() => { const t = [...art.querySelectorAll('.be')].find(x => x._n >= arg.n) || art.lastElementChild; sc.scrollTop = Math.max(0, t.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - sc.clientHeight * 0.45); }); },
-      leave() { dead = true; autoOn = false; cancelAnimationFrame(raf); clearTimeout(sv); io.disconnect(); near.disconnect(); if (G.at) B.save(); }, el, sc, skip
+      leave() { dead = true; autoOn = false; cancelAnimationFrame(raf); io.disconnect(); near.disconnect(); if (G.at) B.save(); }, el, sc, skip
     };
   };
 })();

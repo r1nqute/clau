@@ -82,7 +82,12 @@
   // ───── 켜기 ─────
   B.start = async function (d) {
     B.load(); B.wearLoss(); if (d && d.G && d.G.v === 2 && (d.G.ts || 0) >= (B.G.ts || 0)) B.G = Object.assign(B.fresh(), d.G);
-    if (d && d.here && B.ROOM[d.here.name] && d.here.name !== 'fight') B.go(d.here.name, d.here.arg || {}); else B.go('title');
+    const w = (d && d.here) || B.tab.take(), at = left();                 // 새로고침했거나 하는 중에 새 판이 올라왔으면 있던 방으로
+    try {
+      if (!w || !B.ROOM[w.name] || w.name === 'title') B.go('title');
+      else if (at && (w.sub || (w.name === 'read' && w.arg.e === at.e))) B.go('read', at);
+      else B.go(w.sub ? 'lobby' : w.name, w.arg || {});
+    } catch (e) { B.go('title'); }
     const got = await B.cloud.open(); if (!got) return;                  // 다른 기기에서 하던 것이 계정에 있을 때
     const blank = !B.G.ep && !B.G.at;                                   // 이 기기에서 아직 아무것도 안 했으면 묻지 않고 잇는다
     const yes = blank || await B.confirm('다른 기기에서 하던 것', `계정에는 ${got.G.ep}화까지 읽은 진행이 있다. ${B.G.ep ? `이 기기에서는 ${B.G.ep}화까지 읽었다` : '이 기기에서는 막 시작했다'}. 어느 쪽으로 이어서 할까?`, '계정 것으로', '이 기기 것으로');
@@ -90,7 +95,7 @@
     else if (yes === false) B.cloud.settle(got.ts);                     // 창을 그냥 닫으면 계정의 것은 그대로 두고 다음에 다시 묻는다
   };
   B.boot = function () {
-    const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => { const c = B.here(); let arg = {}; try { arg = JSON.parse(JSON.stringify((c && c.arg) || {})); } catch (e) { /* 싸움처럼 옮길 수 없는 것 */ } return { G: B.G, here: c ? { name: c.name, arg } : null }; });
+    const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ G: B.G, here: B.where() }));
     if (hot && hot.ready) hot.ready(B.start); else B.start((hot && hot.data) || {});
   };
 })();
