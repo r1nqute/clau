@@ -72,7 +72,7 @@
       title: '설정', body: [h('div.opts',
         row('소리', !B.audio.muted, () => { B.audio.wake(); B.audio.toggle(); }), row('글자 크게', B.opt.big, v => { B.setOpt('big', v ? 1 : 0); B.wearLoss(); }), row('움직임 줄이기', B.opt.calm, v => { B.setOpt('calm', v ? 1 : 0); B.wearLoss(); }), row('고유 카드 연출 보기', B.opt.cut, v => B.setOpt('cut', v ? 1 : 0)), B.lost('run') ? null : row('싸움 빠르게', B.opt.fast, v => B.setOpt('fast', v ? 1 : 0))),
       h('div.two', B.btn('sub', () => { s.shut(); B.go('title'); }, '표제로'), B.btn('sub', async () => { s.shut(); if (await B.confirm('처음부터', '지금까지 읽은 이야기와 함께 온 사람들이 모두 사라진다.', '처음부터 한다')) { const o = B.G.ends; B.G = B.fresh(); B.G.ends = o; B.save(); B.wearLoss(); B.go('title'); } }, '처음부터')),
-      h('div.cred', h('p', B.cloud.doc ? '진행은 이 기기와 내 계정에 함께 저장된다.' : B.store.ok ? '진행은 이 기기에 저장된다.' : '이 브라우저가 저장을 막고 있다. 창을 닫으면 처음부터 시작한다.'), h('p', '그림: AI Horde에서 Anima Turbo로 만든 것을 골라 썼다. 소리: 녹음 없이 그때그때 합성한다. 글꼴: 송명, IBM Plex Sans KR, 검은고딕(모두 OFL).'))]
+      h('div.cred', h('p', B.cloud.doc && B.cloud.ok ? '진행은 이 기기와 내 계정에 함께 저장된다.' : B.store.ok ? '진행은 이 기기에 저장된다.' : '이 브라우저가 저장을 막고 있다. 창을 닫으면 처음부터 시작한다.'), h('p', '그림: AI Horde에서 Anima Turbo로 만든 것을 골라 썼다. 소리: 녹음 없이 그때그때 합성한다. 글꼴: 송명, IBM Plex Sans KR, 검은고딕(모두 OFL).'))]
     });
   };
 
@@ -80,9 +80,11 @@
   B.start = async function (d) {
     B.load(); B.wearLoss(); if (d && d.G && d.G.v === 2 && (d.G.ts || 0) >= (B.G.ts || 0)) B.G = Object.assign(B.fresh(), d.G);
     if (d && d.here && B.ROOM[d.here.name] && d.here.name !== 'fight') B.go(d.here.name, d.here.arg || {}); else B.go('title');
-    const got = await B.cloud.open(); if (!got) return;                  // 다른 기기에서 더 나중에 저장한 것이 있을 때
+    const got = await B.cloud.open(); if (!got) return;                  // 다른 기기에서 하던 것이 계정에 있을 때
     const blank = !B.G.ep && !B.G.at;                                   // 이 기기에서 아직 아무것도 안 했으면 묻지 않고 잇는다
-    if (blank || await B.confirm('다른 기기에서 하던 것', `${got.ep}화까지 읽은 진행이 계정에 있다. 이것으로 이어서 할까?`, '이어서 한다', '지금 것으로')) { B.G = Object.assign(B.fresh(), got); B.save(); B.wearLoss(); B.go(blank ? 'title' : 'lobby'); } else { B.G.ts = Date.now(); B.cloud.push(); }
+    const yes = blank || await B.confirm('다른 기기에서 하던 것', `계정에는 ${got.G.ep}화까지 읽은 진행이 있다. ${B.G.ep ? `이 기기에서는 ${B.G.ep}화까지 읽었다` : '이 기기에서는 막 시작했다'}. 어느 쪽으로 이어서 할까?`, '계정 것으로', '이 기기 것으로');
+    if (yes) { B.G = Object.assign(B.fresh(), got.G); B.cloud.settle(got.ts); B.wearLoss(); B.go(blank ? 'title' : 'lobby'); }
+    else if (yes === false) B.cloud.settle(got.ts);                     // 창을 그냥 닫으면 계정의 것은 그대로 두고 다음에 다시 묻는다
   };
   B.boot = function () {
     const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => { const c = B.here(); let arg = {}; try { arg = JSON.parse(JSON.stringify((c && c.arg) || {})); } catch (e) { /* 싸움처럼 옮길 수 없는 것 */ } return { G: B.G, here: c ? { name: c.name, arg } : null }; });

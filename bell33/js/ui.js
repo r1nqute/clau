@@ -90,7 +90,7 @@
   };
   B.closeAll = () => { while (stack.length) { const s = stack[stack.length - 1]; s.o.done = null; s.shut(); } };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length && stack[stack.length - 1].o.close !== false) stack[stack.length - 1].shut(); });
-  B.confirm = (title, text, yes, no) => new Promise(r => { let ans = false; const s = B.sheet({ title, body: h('p.lead', text), foot: [B.btn('sub', () => s.shut(), no || '그만둔다'), B.btn('main', () => { ans = true; s.shut(); }, yes)], done: () => r(ans) }); });
+  B.confirm = (title, text, yes, no) => new Promise(r => { let ans; const s = B.sheet({ title, body: h('p.lead', text), foot: [B.btn('sub', () => { ans = false; s.shut(); }, no || '그만둔다'), B.btn('main', () => { ans = true; s.shut(); }, yes)], done: () => r(ans) }); });
   B.toast = function (t, icon) { const box = B.$('#toast'), el = h('div.toast', icon && B.ic(icon), h('span', t)); box.appendChild(el); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 2300 + Math.min(1600, t.length * 30)); };
   // 처음 한 번만 뜨는 도움말
   B.tip = function (id, title, text) { const G = B.G; if (G.tips[id]) return Promise.resolve(); G.tips[id] = 1; B.save(); return new Promise(r => { const s = B.sheet({ title, cls: 'tip', body: [].concat(text).map(t => h('p', t)), foot: B.btn('main', () => s.shut(), '알았다'), done: r }); }); };
@@ -102,22 +102,27 @@
   B.ripple = function (box, n, cls) { if (B.calm() || B.lost('echo')) return; for (let i = 0; i < (n || 3); i++) { const r = h('i.rip' + (cls ? '.' + cls : ''), { style: { animationDelay: i * 0.22 + 's' } }); box.appendChild(r); setTimeout(() => r.remove(), 2600 + i * 220); } };
 
   // ───── 다른 기기에서도 이어 하기 (claude.ai에서 열었을 때만) ─────
-  const cloud = B.cloud = { doc: null, busy: false, again: false, last: 0 };
+  // 문서 하나에 { ts, dev, json }을 적는다. dev는 마지막으로 적은 기기. 다른 기기가 적은 것이 있으면
+  // 고르기 전까지(hold) 아무것도 올리지 않는다. 그래야 먼저 하던 진행을 덮어쓰지 않는다.
+  let dev = B.store.get('dev'); if (!dev) { dev = Math.random().toString(36).slice(2, 10); B.store.set('dev', dev); }
+  const cloud = B.cloud = { doc: null, busy: false, again: false, ok: true, hold: false, sent: 0 };
   cloud.open = async function () {
     try {
       if (!window.claude || !window.claude.use) return; const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!db || !user) return;
       const id = await user.id(); if (!id) return; const doc = db.doc('data/users/' + id + '/save'), s = await doc.get();
       if (s.metadata && s.metadata.fromCache && !s.exists) return;
-      cloud.doc = doc;
-      if (s.exists) { const d = s.data(); if (d && d.v === 2 && (d.ts || 0) > (B.G.ts || 0) && d.json) return JSON.parse(d.json); }
-      cloud.push();
+      const d = s.exists ? s.data() : null, far = d && d.v === 2 && d.json && d.dev !== dev && d.ts !== B.store.get('syn');
+      cloud.hold = !!far; cloud.doc = doc; if (far) return { ts: d.ts || 0, G: JSON.parse(d.json) };
+      if (d) cloud.sent = d.ts; cloud.push();
     } catch (e) { cloud.doc = null; }
   };
+  cloud.settle = ts => { cloud.hold = false; B.store.set('syn', ts); B.save(); cloud.push(); };       // 어느 쪽으로 이을지 골랐다
   cloud.push = async function () {
-    if (!cloud.doc || !B.G.ts) return; if (cloud.busy) { cloud.again = true; return; } cloud.busy = true;
-    try { await cloud.doc.set({ v: 2, ts: B.G.ts || 0, json: JSON.stringify(B.G) }); } catch (e) { /* 다음에 다시 */ }
-    cloud.busy = false; cloud.last = Date.now(); if (cloud.again) { cloud.again = false; cloud.later(); }
+    const ts = B.G.ts; if (!cloud.doc || cloud.hold || !ts || ts === cloud.sent) return; if (cloud.busy) { cloud.again = true; return; } cloud.busy = true;
+    try { await cloud.doc.set({ v: 2, ts, dev, json: JSON.stringify(B.G) }); cloud.ok = true; cloud.sent = ts; } catch (e) { cloud.ok = false; /* 다음에 다시 */ }
+    cloud.busy = false; if (cloud.again) { cloud.again = false; cloud.later(); }
   };
-  let tm = 0; cloud.later = () => { if (!cloud.doc || tm) return; tm = setTimeout(() => { tm = 0; cloud.push(); }, 4000); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cloud.push(); });
+  let tm = 0; cloud.later = () => { if (!cloud.doc || cloud.hold || tm) return; tm = setTimeout(() => { tm = 0; cloud.push(); }, 4000); };
   B.save = () => { B.G.ts = Date.now(); B.store.set('run', B.G); cloud.later(); };
 })();
