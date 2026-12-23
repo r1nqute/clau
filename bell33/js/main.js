@@ -3,16 +3,19 @@
 (function () {
   const B = window.B, h = B.h, $ = B.$, C = B.CAST;
 
+  // 읽다 만 곳. 다 읽은 화이면 없다
+  const left = () => { const at = B.G.at; return at && B.EPS[at.e] && at.e > B.G.ep ? { e: at.e, n: at.n, past: 1 } : null; };
+
   // ───── 표제 ─────
   B.ROOM.title = function (el) {
-    const saved = B.G.ep > 0 || B.G.at, num = h('b'), lab = h('span'); let tm = 0;
+    const saved = B.G.ep > 0 || B.G.at, on = left(), num = h('b'), lab = h('span'); let tm = 0;
     const tick = () => { const now = Date.now(), z = B.ZERO, first = now < z, t = first ? z : B.bellAt(B.bellNo(now) + 1), s = Math.max(0, Math.floor((t - now) / 1000)), p = n => String(n).padStart(2, '0'), d = Math.floor(s / 86400); lab.textContent = first ? '제야의 종까지' : '다음 종까지'; num.textContent = `${d ? d + '일 ' : ''}${p(Math.floor(s % 86400 / 3600))}:${p(Math.floor(s % 3600 / 60))}:${p(s % 60)}`; };
     tick(); tm = setInterval(tick, 1000);
     const start = () => { B.audio.wake(); B.audio.bell(0.9); B.audio.amb(null); B.go('read', { e: 1 }); };
     B.put(el, [B.fill('t_key'), h('div.tin',
       h('h1.tname', '서른세', h('br'), '번째 종'), h('p.tsub', '모든 신화가 사실인 지구. 해가 여섯 개 뜨기까지 열흘 남았다.'),
       h('div.count', lab, num),
-      h('div.tbtn' + (saved ? '.two' : ''), saved ? [B.btn('main', () => { B.audio.amb('lobby'); B.go('lobby'); }, B.G.at ? '이어서 읽는다' : '이어서'), B.btn('sub', async () => { if (await B.confirm('처음부터', '지금까지 읽은 이야기와 함께 온 사람들이 모두 사라진다.', '처음부터 한다')) { const o = B.G.ends; B.G = B.fresh(); B.G.ends = o; B.save(); B.wearLoss(); start(); } }, '처음부터')] : B.btn('main', start, '보신각으로 간다')),
+      h('div.tbtn' + (saved ? '.two' : ''), saved ? [B.btn('main', () => { B.audio.amb('lobby'); if (on) B.go('read', on); else B.go('lobby'); }, on ? '이어서 읽는다' : '이어서'), B.btn('sub', async () => { if (await B.confirm('처음부터', '지금까지 읽은 이야기와 함께 온 사람들이 모두 사라진다.', '처음부터 한다')) { const o = B.G.ends; B.G = B.fresh(); B.G.ends = o; B.save(); B.wearLoss(); start(); } }, '처음부터')] : B.btn('main', start, '보신각으로 간다')),
       h('p.fine', '이야기를 읽고, 종을 쳐서 사람을 부르고, 장단을 맞춰 싸운다. 돈은 게임 속 은화만 쓴다.'))]);
     return { enter() { B.audio.amb('title'); }, leave() { clearInterval(tm); } };
   };
@@ -34,8 +37,8 @@
     function due() { const n = G.ep ? B.bellDue() : 0; tag.className = 'belltag' + (n ? ' due' : ''); B.clear(tag); if (n) tag.append(icon('bell'), h('b', '종이 울렸다'), h('span', `은화 ${B.N(n * B.FARE)}닢 받기`)); else tag.append(h('span', '다음 종'), h('b', B.lost('time') ? '언젠가' : B.T(B.span(B.bellAt(B.bellNo() + 1) - Date.now())))); tag.hidden = !G.ep; }
     function take() { if (!B.bellDue() || !G.ep) { B.toast('종은 서른세 시간마다 운다. 진짜 시계로.'); return; } B.audio.wake(); const n = B.bellTake(); B.audio.bell(0.9); B.ripple(el, 5); B.toast(`은화 ${B.N(n * B.FARE)}닢을 받았다`, 'coin'); due(); purse.replaceWith(purse = B.purse()); }
     let purse = B.purse();
-    const nx = B.EPS[Math.min(G.ep + 1, B.EPS.length - 1)], fin = G.ep >= B.EPS.length - 1, at = G.at && B.EPS[G.at.e] && G.at.e > G.ep ? G.at : null, ep = at ? B.EPS[at.e] : nx;
-    const go = B.btn('go', () => fin ? B.go('last') : B.go('read', at ? { e: at.e, n: at.n, past: 1 } : { e: nx.n }), B.im(ep.cov, { a: 0.6 }), h('div', h('small', fin ? '마지막 밤' : B.T(`${ep.n}화`) + (at ? ' · 읽던 곳부터' : ' · ' + B.T(ep.d))), h('b', fin ? '종을 다시 친다' : ep.t)), B.ic('down'));
+    const nx = B.EPS[Math.min(G.ep + 1, B.EPS.length - 1)], fin = G.ep >= B.EPS.length - 1, at = left(), ep = at ? B.EPS[at.e] : nx;
+    const go = B.btn('go', () => fin ? B.go('last') : B.go('read', at || { e: nx.n }), B.im(ep.cov, { a: 0.6 }), h('div', h('small', fin ? '마지막 밤' : B.T(`${ep.n}화`) + (at ? ' · 읽던 곳부터' : ' · ' + B.T(ep.d))), h('b', fin ? '종을 다시 친다' : ep.t)), B.ic('down'));
     const T = [['bell', '종 치기', G.ep && (G.coin >= B.FARE * 10 || !G.ten)], ['people', '사람들', Object.values(G.own).some(o => o.s)], ['party', '편성', 0], ['pot', '밥상', G.ep && G.rice >= B.potCost(G.pot) && G.pot < B.POTMAX], ['patrol', '순찰', (G.ep >= B.OPEN.patrol[0] && !G.tips.n1) || (G.ep >= B.KINGEP && !G.tips.k1)], ['mirror', '업경', 0]];
     const nav = h('nav.tabs6', T.map(([k, t, dot]) => { const b = h('button' + (dot ? '.new' : ''), { type: 'button', onclick: () => { B.audio.wake(); B.tap(); if (B.isOpen(k)) B.go(k, {}); else B.toast(B.OPEN[k][1]); } }, icon(k), t); if (!B.isOpen(k)) b.style.opacity = 0.5; return b; }));
     const mid = h('button.lmid', { type: 'button', 'aria-label': `${B.nick(id)}에게 말을 건다`, onclick: () => { B.audio.wake(); B.tap(); talk(); } }, say), all = G.ep ? B.btn('all', () => B.go('story'), '지난 이야기 모두 보기') : null;
