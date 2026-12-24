@@ -354,6 +354,14 @@
     for (const [d, b] of later) d.insertAdjacentHTML('beforeend', overlay(b));
     el.classList.add('ready');
   }
+  /* 읽는 자리 앞쪽 그림을 미리 받는 함수를 만든다. 브라우저에 맡기면 한 화면 남짓만 앞서 받아, 빠르게 넘길 때 빈 칸이 보인다 */
+  function ahead(el) {
+    let left = [...el.querySelectorAll('img[loading=lazy]')], last = -1e9;
+    return () => {
+      if (!left.length || Math.abs(scrollY - last) < innerHeight / 3) return; last = scrollY;
+      left = left.filter(i => { const t = i.getBoundingClientRect().top, near = t > -innerHeight * 1.5 && t < innerHeight * 6; if (near) i.loading = 'eager'; return !near; });
+    };
+  }
   /* 글자를 재기 전에 글꼴부터 받는다 */
   const got = {};
   function fonts(blocks) {
@@ -365,5 +373,5 @@
       new Promise(r => setTimeout(r, 6000))]);
   }
 
-  window.STRIP = { W, T, mount, esc, lines, DRAW, fonts };
+  window.STRIP = { W, T, mount, ahead, esc, lines, DRAW, fonts };
 })();

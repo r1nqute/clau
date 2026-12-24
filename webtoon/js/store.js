@@ -16,7 +16,7 @@ window.STORE = (() => {
     read: d => ({ ep: { ...obj(obj(d).ep) } })
   };
   const mine = {}, dirty = {}, loaded = {}, busy = {}, again = {}, timer = {}, tries = {}, others = { votes: {}, talk: {} };
-  let gone = {}, db = null, user = null, uid = null, boss = false, mode = 'wait', names = {}, trouble = false;
+  let gone = {}, db = null, user = null, uid = null, boss = false, mode = 'wait', names = {}, trouble = false, sent = 0;
 
   const emit = what => bell.dispatchEvent(new CustomEvent('change', { detail: what }));
   let old = {}; try { old = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* 이 기기에 남길 수 없는 곳 */ }
@@ -25,8 +25,14 @@ window.STORE = (() => {
 
   const ref = s => db.doc(s === 'read' ? `data/users/${uid}/read` : `${s}/${uid}`);
   function change(s, fn) { fn(mine[s]); dirty[s] = true; keep(); emit(s); push(s); }
-  function push(s, now) { if (!db || !loaded[s]) return; clearTimeout(timer[s]); timer[s] = setTimeout(send, now ? 0 : WAIT[s], s); }
+  function push(s, now) {
+    if (!db || !loaded[s]) return;
+    /* 읽던 자리는 스크롤하는 내내 바뀐다. 미루기만 하면 끝내 못 보내므로, 걸어 둔 것이 있으면 그대로 두어 읽는 동안에도 7초마다 나간다 */
+    if (s === 'read' && !now) { if (!timer.read) timer.read = setTimeout(send, Math.max(1200, sent + WAIT.read - Date.now()), s); return; }
+    clearTimeout(timer[s]); timer[s] = setTimeout(send, now ? 0 : WAIT[s], s);
+  }
   async function send(s) {
+    timer[s] = 0; if (s === 'read') sent = Date.now();
     if (busy[s]) { again[s] = true; return; }
     busy[s] = true; again[s] = false;
     try { await ref(s).set(copy(mine[s])); tries[s] = 0; if (!again[s]) { dirty[s] = false; if (s === 'talk') gone = {}; } if (trouble) { trouble = false; emit('mode'); } }
@@ -75,7 +81,9 @@ window.STORE = (() => {
     } catch { db = null; mode = 'local'; emit('mode'); }
     clearTimeout(late);
   }
-  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && dirty.read) push('read', true); });
+  /* 창을 닫거나 다른 앱으로 넘어갈 때는 기다리지 않고 바로 보낸다. 시간을 재고 보내면 그 전에 페이지가 사라진다 */
+  const flush = () => { if (db) for (const s of SECT) if (dirty[s] && loaded[s]) { clearTimeout(timer[s]); send(s); } };
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); }); addEventListener('pagehide', flush);
 
   const ballots = () => [mine.votes, ...Object.values(others.votes)], good = n => Number.isFinite(n) && n >= 1 && n <= 10;
   return {

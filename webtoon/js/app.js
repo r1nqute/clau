@@ -119,16 +119,16 @@
       <section class="nt"><h2>작가의 말</h2><p>${esc(e.note)}</p></section>
       ${next ? `<a class="nx" href="#${key(w, next.n)}"><span class="pn th"><img src="${art(w, 't' + next.n)}" alt="" width="640" height="400" loading="lazy"></span><span><small>다음 화</small><b>${next.n}화 ${esc(next.title)}</b><span>${esc(next.about)}</span></span>${ic('next')}</a>`
         : `<div class="nx last"><span><small>지금은 여기까지</small><b>다음 화는 아직 올라오지 않았어요</b><span>새 회차가 올라오면 이 자리에서 바로 이어집니다.</span></span><a class="bt line" href="#${w.id}">회차 목록</a></div>`}
-      <section class="tk" id="talk"><h2>댓글 <b class="cn"></b></h2><form><textarea id="say" maxlength="300" rows="3" placeholder="이번 화 이야기를 남겨 보세요" aria-label="댓글 쓰기"></textarea><div class="row"><small class="where"></small><small class="ct-n">0/300</small><button class="bt" disabled>등록</button></div></form><div class="sw" role="group" aria-label="댓글 정렬" hidden><button type="button" data-s="new" aria-pressed="true">최신순</button><button type="button" data-s="hot" aria-pressed="false">좋아요순</button></div><ul class="cl"></ul></section></div>
+      <section class="tk" id="talk"><h2>댓글 <b class="cn"></b></h2><div class="wr"><textarea id="say" maxlength="300" rows="3" placeholder="이번 화 이야기를 남겨 보세요" aria-label="댓글 쓰기"></textarea><div class="row"><small class="where"></small><small class="ct-n">0/300</small><button type="button" class="bt" disabled>등록</button></div></div><div class="sw" role="group" aria-label="댓글 정렬" hidden><button type="button" data-s="new" aria-pressed="true">최신순</button><button type="button" data-s="hot" aria-pressed="false">좋아요순</button></div><ul class="cl"></ul></section></div>
     <div class="vb b"><button type="button" class="ib lk2" aria-pressed="false" aria-label="좋아요"></button><button type="button" class="ib" id="totalk" aria-label="댓글로 가기">${ic('talk')}<span class="cn"></span></button><button type="button" class="ib" id="auto" aria-pressed="false" aria-label="자동으로 넘기기">${ic('play')}<span></span></button><span class="sp"></span>
       <a class="ib tx" ${prev ? `href="#${key(w, prev.n)}"` : 'aria-disabled="true"'}>${ic('back')}이전 화</a><a class="ib tx" ${next ? `href="#${key(w, next.n)}"` : 'aria-disabled="true"'}>다음 화${ic('next')}</a></div>
     <div id="drawer" hidden><div class="dw" role="dialog" aria-modal="true" aria-label="회차 고르기"><header><b>${esc(w.title)}</b><button type="button" class="ib" aria-label="닫기">${ic('x')}</button></header><ol class="el">${w.eps.map(x => `<li><a href="#${key(w, x.n)}" ${x.n === n ? 'aria-current="true"' : ''}><span class="pn th"><img src="${art(w, 't' + x.n)}" alt="" width="640" height="400" loading="lazy">${bar(seen(w, x.n))}</span><span class="tx"><b>${x.n}화 ${esc(x.title)}</b><small>${x.n === n ? '지금 보는 화' : seen(w, x.n) >= 1 ? '읽음' : date(x.date)}</small></span></a></li>`).join('')}</ol></div></div>`;
-    const strip = $('#strip'), B = document.body, fill = $('.pr i'); let ready = false, live = true, lastY = scrollY, tick = 0, saved = S.read(k), auto = 0, speed = 1, raf = 0;
+    const strip = $('#strip'), B = document.body, fill = $('.pr i'); let ready = false, live = true, ahead = null, lastY = scrollY, tick = 0, saved = S.read(k), auto = 0, speed = 1, raf = 0, rest = 0;
 
     /* 원고 */
     const open = () => load(w, n).then(async blocks => {
       const el = document.createElement('div'), im = imgs[w.id] || {};
-      await STRIP.mount(el, blocks, { base: `works/${w.id}/img/`, meta: im.meta, alt: im.alt, title: b => cover(w, e, b, next) });
+      await STRIP.mount(el, blocks, { base: `works/${w.id}/img/`, meta: im.meta, alt: im.alt, title: b => cover(w, e, b, next) }); ahead = STRIP.ahead(el);
       if (!live) return; strip.replaceChildren(el); ready = true;
       const back = hot && hot.k === k ? hot.y : null; hot = null;
       if (back) scrollTo(0, back);
@@ -138,11 +138,13 @@
     const place = () => { const r = strip.getBoundingClientRect(); return Math.min(1, Math.max(0, (innerHeight * .6 - r.top) / r.height)); };
     const at = p => { const r = strip.getBoundingClientRect(); scrollTo(0, scrollY + r.top + r.height * p - innerHeight * .6); };
     function look() {
-      if (!ready) return; const p = place(), y = scrollY, down = y > lastY + 6, up = y < lastY - 6; fill.style.transform = `scaleX(${p})`;
+      if (!ready) return; ahead(); const p = place(), y = scrollY, down = y > lastY + 6, up = y < lastY - 6; fill.style.transform = `scaleX(${p})`;
       if (p >= .995 || y < 60) B.classList.remove('hush'); else if (down) B.classList.add('hush'); else if (up && !auto) B.classList.remove('hush');
       if (down || up) lastY = y;
-      if (Date.now() - tick > 1200) { tick = Date.now(); if (p > .01) S.mark(k, p, p > .97); }
+      clearTimeout(rest); if (Date.now() - tick > 1200) save(); else rest = setTimeout(save, 250);
     }
+    /* 읽는 동안 가끔, 그리고 멈출 때마다 자리를 적는다 */
+    function save() { if (!live || !ready) return; tick = Date.now(); const p = place(); if (p > .01) S.mark(k, p, p > .97); }
     let queued = false; const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; if (live) look(); }); } };
     addEventListener('scroll', onScroll, { passive: true });
     let down = null; strip.onpointerdown = ev => { down = [ev.clientX, ev.clientY, Date.now()]; };
@@ -165,7 +167,7 @@
     $('.lk').onclick = $('.lk2').onclick = () => S.like(k);
 
     /* 댓글 */
-    const box = $('#say'), send = $('.tk form .bt'); let sort = 'new';
+    const box = $('#say'), send = $('.tk .wr .bt'); let sort = 'new';
     const talk = () => {
       const L = S.talk(k); if (sort === 'hot') L.sort((a, b) => b.hearts - a.hearts || b.at - a.at); for (const c of $$('.cn')) c.textContent = L.length || ''; $('.tk .sw').hidden = L.length < 2;
       $('.cl').replaceChildren(...(L.length ? L.map(c => { const li = document.createElement('li'); li.innerHTML = `<p class="wh"><b></b>${c.my && c.name !== '나' ? '<i>내 댓글</i>' : ''}<time></time></p><p class="tt"></p><p class="row"><button type="button" class="hb" aria-pressed="${c.hearted}">${ic('heart', c.hearted ? 'fill' : '')}<span>${c.hearts || ''}</span><i class="vh">댓글 좋아요</i></button>${S.canDrop(c) ? '<button type="button" class="dl">지우기</button>' : ''}</p>`; $('.wh b', li).textContent = c.name; $('time', li).textContent = ago(c.at); $('.tt', li).textContent = c.t; $('.hb', li).onclick = () => S.heart(c.id); const d = $('.dl', li); if (d) d.onclick = () => { if (d.dataset.sure) { S.drop(c); return; } d.dataset.sure = 1; d.textContent = '정말 지울까요?'; setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = '지우기'; } }, 3500); }; return li; }) : [Object.assign(document.createElement('li'), { className: 'nil', textContent: '아직 댓글이 없어요.' })]));
@@ -173,7 +175,9 @@
     const where = () => { $('.where').textContent = S.trouble ? '저장소에 닿지 않아 이 기기에 먼저 담아 두었어요.' : S.mode === 'cloud' ? '이 페이지를 볼 수 있는 사람에게 보여요.' : S.mode === 'local' ? '이 기기에만 저장돼요.' : ''; };
     box.oninput = () => { $('.ct-n').textContent = `${box.value.length}/300`; send.disabled = !box.value.trim(); draft = box.value ? { k, t: box.value } : null; };
     if (draft && draft.k === k) { box.value = draft.t; box.oninput(); }
-    $('.tk form').onsubmit = ev => { ev.preventDefault(); const t = box.value.trim(); if (!t) return; S.say(k, t); box.value = ''; box.oninput(); box.focus(); };
+    /* form 을 쓰지 않고 단추로 바로 보낸다. 글상자에서는 Ctrl(⌘)+Enter 로도 보낸다 */
+    send.onclick = () => { const t = box.value.trim(); if (!t) return; S.say(k, t); box.value = ''; box.oninput(); box.focus(); };
+    box.onkeydown = ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && !ev.isComposing) { ev.preventDefault(); send.click(); } };
     $('.tk .sw').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; sort = b.dataset.s; for (const x of $$('.tk .sw button')) x.setAttribute('aria-pressed', x === b); talk(); };
     $('#totalk').onclick = () => $('#talk').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' });
 
@@ -190,7 +194,7 @@
     };
     addEventListener('keydown', keys);
     vote(); likes(); talk(); where(); open();
-    leave = () => { live = false; auto = 0; still(false); cancelAnimationFrame(raf); if (ready) { const p = place(); if (p > .01) S.mark(k, p, p > .97); } removeEventListener('scroll', onScroll); removeEventListener('wheel', halt); removeEventListener('touchmove', halt); removeEventListener('keydown', keys); B.classList.remove('reading', 'hush'); };
+    leave = () => { save(); clearTimeout(rest); live = false; auto = 0; still(false); cancelAnimationFrame(raf); removeEventListener('scroll', onScroll); removeEventListener('wheel', halt); removeEventListener('touchmove', halt); removeEventListener('keydown', keys); B.classList.remove('reading', 'hush'); };
     snap = () => ({ k, y: scrollY });
     return what => { if (what === 'votes') { vote(); likes(); } if (what === 'votes' || what === 'talk' || what === 'names' || what === 'mode') talk(); if (what === 'mode') where(); };
   }
@@ -205,7 +209,7 @@
   function my() {
     const draw = () => {
       const fav = works.filter(w => S.myFav(w.id)), reads = S.reads().map(r => { const m = r.k.match(/^(.+)-(\d+)$/), w = m && byId(m[1]), e = w && w.eps.find(x => x.n === +m[2]); return e && { r, w, e }; }).filter(Boolean), says = S.mine();
-      main.innerHTML = `<section class="sec my"><h1>내 서재</h1><p class="where">${S.mode === 'cloud' ? '읽던 자리와 관심 작품은 나만 보이고, 다른 기기에서도 이어집니다.' : S.mode === 'local' ? '지금은 이 기기에만 저장되고 있어요.' : '기록을 불러오는 중이에요.'}</p>
+      main.innerHTML = `<section class="sec my"><h1>내 서재</h1><p class="where">${S.trouble ? '저장소에 닿지 않아 지금은 이 기기에 먼저 담아 두고 있어요.' : S.mode === 'cloud' ? '읽던 자리와 관심 작품은 나만 보이고, 다른 기기에서도 이어집니다.' : S.mode === 'local' ? '지금은 이 기기에만 저장되고 있어요.' : '기록을 불러오는 중이에요.'}</p>
       <h2>최근에 본 회차</h2>${reads.length ? `<div class="rail">${reads.slice(0, 8).map(({ w, e }) => epCard(w, e)).join('')}</div><button type="button" class="bt line sm" id="forget">본 기록 지우기</button>` : `<div class="nil">아직 본 회차가 없어요. <a href="#${works[0].id}-1">첫 화부터 시작하기</a></div>`}
       <h2>관심 작품</h2>${fav.length ? `<div class="grid">${fav.map(workCard).join('')}</div>` : '<div class="nil">작품 화면에서 ‘관심 등록’을 누르면 여기에 모입니다.</div>'}
       <h2>내가 쓴 댓글</h2>${says.length ? `<ul class="cl mine">${says.map(c => { const m = c.k.match(/^(.+)-(\d+)$/), w = m && byId(m[1]); return `<li><a href="#${esc(c.k)}">${w ? esc(w.title) + ' ' + m[2] + '화' : ''}</a><p class="tt">${esc(c.t)}</p><time>${ago(c.at)}</time></li>`; }).join('')}</ul>` : '<div class="nil">아직 쓴 댓글이 없어요.</div>'}</section>`;
