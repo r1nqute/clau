@@ -304,7 +304,7 @@
   T.box = (h, im, it, o) => ({ h, im: im ? [].concat(im) : [], it: it || [], ...o });
   T.cut = (s, h, it, o) => ({ h, im: [T.im(s, { h, ...o })], it: it || [], bg: o && o.bg });
   T.gap = (h, it, o) => ({ h, im: [], it: it || [], ...o });
-  T.title = o => ({ h: 760, title: 1, im: [], it: [], ...o });
+  T.title = o => ({ h: 760, title: 1, im: [], it: [], bg: o.dark ? '#0a0c13' : '', ...o });
 
   /* ---------- 화면에 앉히기 ---------- */
   const pc = (n, d) => (n / d * 100).toFixed(3) + '%';

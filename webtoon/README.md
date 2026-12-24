@@ -38,7 +38,7 @@ claude.ai 에 올린 페이지에서는 별점과 댓글, 읽던 자리가 그�
 4. **싣는다.** `python3 tools/pack.py tools/oyeok/picks.tsv 받을폴더 works/oyeok/img works/oyeok/img.js`
 5. **원고** `works/oyeok/ep5.js` 를 쓰고 `work.js` 의 `eps` 에 한 줄 더한다.
 6. **글꼴을 다시 줄인다.** `python3 tools/fonts.py` (새 글자가 나왔을 때 꼭)
-7. **검사한다.** `node tools/check.js 'http://localhost:8000/tools/preview.html?work=oyeok&ep={n}' 5` 가 넘친 글자, 겹친 글자, 흐린 글자를 찾아 준다. 말풍선이 얼굴을 가리는지는 눈으로 본다.
+7. **검사한다.** `node tools/check.js 'http://localhost:8000/index.html#oyeok-{n}' 5` 가 실제 뷰어를 열어 넘친 글자, 겹친 글자, 흐린 글자, 빠진 그림을 찾아 준다. 말풍선이 얼굴을 가리는지는 눈으로 본다.
 
 ## 새 작품 더하기
 
