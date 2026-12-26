@@ -40,10 +40,10 @@ export class MotionDB {
   features() {
     const n = this.n, S = this.jp = new Float32Array(n * 15), G = new Float64Array(88), P = new Float64Array(66);
     for (let f = 0; f < n; f++) { this.fkGeneric(f, G, P); for (const [k, j] of [J.footL, J.footR, J.handL, J.handR, 0].entries()) for (let c = 0; c < 3; c++) S[f * 15 + k * 3 + c] = P[j * 3 + c]; }
-    const F = this.F = new Float32Array(n * 2 * NF), r = [0, 0, 0], r2 = [0, 0, 0]; this.hand = new Int8Array(n); this.nextRel = new Float32Array(n).fill(1e3); this.nextCat = new Float32Array(n).fill(1e3); this.cross = new Uint8Array(n); this.inHand = new Uint8Array(n); this.ok = new Uint8Array(n);
+    const F = this.F = new Float32Array(n * 2 * NF), r = [0, 0, 0], r2 = [0, 0, 0]; this.hand = new Int8Array(n); this.nextRel = new Float32Array(n).fill(1e3); this.nextCat = new Float32Array(n).fill(1e3); this.cross = new Uint8Array(n); this.inHand = new Uint8Array(n); this.ok = new Uint8Array(n); this.two = new Uint8Array(n); const HOLD = { '78_01': 1, '78_02': 1, '78_20': 1, '78_21': 1, '78_22': 1, '78_23': 1, '78_32': 1, '78_34': 1, '78_35': 1 };
     for (const c of this.clips) {
       for (let f = c.s; f <= c.e; f++) {
-        const o = f * 2 * NF, lf = f - c.s; for (let k = 0; k < 3; k++) { this.rel(f, f + TT[k], 0, r); F[o + FT + k * 2] = r[0]; F[o + FT + k * 2 + 1] = r[1]; F[o + FD + k * 2] = Math.sin(r[2]); F[o + FD + k * 2 + 1] = Math.cos(r[2]); }
+        const o = f * 2 * NF, lf = f - c.s; if (HOLD[c.n] && c.k === 'D' && lf < c.ev[0][2] - 6) this.two[f] = 1; for (let k = 0; k < 3; k++) { this.rel(f, f + TT[k], 0, r); F[o + FT + k * 2] = r[0]; F[o + FT + k * 2 + 1] = r[1]; F[o + FD + k * 2] = Math.sin(r[2]); F[o + FD + k * 2 + 1] = Math.cos(r[2]); }
         const a = Math.max(c.s, f - 1), b = Math.min(c.e, f + 1), dt = Math.max(1, b - a) / 30; this.rel(a, b, 0, r2); const vx = r2[0] / dt, vz = r2[1] / dt;
         for (let k = 0; k < 6; k++) { F[o + FF + k] = S[f * 15 + k]; F[o + FV + k] = (S[b * 15 + k] - S[a * 15 + k]) / dt + (k % 3 === 0 ? vx : k % 3 === 2 ? vz : 0); F[o + FA + k] = S[f * 15 + 6 + k]; }
         F[o + FH] = vx; F[o + FH + 1] = (this.py[b] - this.py[a]) / dt; F[o + FH + 2] = vz; F[o + FB] = this.py[f]; F[o + FS] = 0; F[o + FR] = r2[2] / dt * .1;

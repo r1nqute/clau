@@ -15,6 +15,7 @@ export class Handle {
     const P = this.s; db.sample(f, a.m, P); const L = P.L, q = [0, 0, 0, 1], cy = Math.cos(yaw), sy = Math.sin(yaw); qyaw(q, yaw); qmul(L, q, L.slice(0, 4), 0, 0, 0); this.ghost.pose(L, [x + (P.dx * cy + P.dz * sy) * k, P.y * k + a.rig.ankle - a.low * k * .6, z + (-P.dx * sy + P.dz * cy) * k]); const kk = h > 0 ? 'R' : 'L', n = this.ghost.palmNormal(kk); this.ghost.palmPos(kk, out); out[0] += n[0] * BR; out[1] += n[1] * BR; out[2] += n[2] * BR; out[1] = Math.max(out[1], .34); return out;
   }
   dribble() { if (this.mode === 'dribble') return; const a = this.an, i = Math.floor(a.f), db = a.db; this.mode = 'dribble'; const h = db.hand[i] * (a.m ? -1 : 1) || this.h; this.wLt = h > 0 ? 0 : 1; this.wRt = h > 0 ? 1 : 0; this.h = h; this.air = null; }
+  take(p) { this.p = p.slice(); this.mode = 'hold'; this.air = null; this.o = null; this.wL = this.wR = .5; this.wLt = this.wRt = 1; this.an.holding = true; }
   two() { this.catchTo(); this.mode = 'two'; this.wLt = this.wRt = 1; }
   one(h, other = 0) { this.catchTo(); this.mode = 'one'; this.h = h; this.wLt = h < 0 ? 1 : other; this.wRt = h > 0 ? 1 : other; }
   free() { this.mode = 'none'; this.air = null; this.wLt = this.wRt = 0; }
@@ -26,17 +27,19 @@ export class Handle {
   // 뼈대 계산이 끝난 뒤 매 프레임
   step(dt) {
     if (this.mode === 'none') { this.releaseHands(dt); return; } const a = this.an, db = a.db, rig = a.rig, i = clamp(Math.floor(a.f), 0, db.n - 1), pr = this.p.slice(), T = [0, 0, 0]; this.wL = lerp(this.wL, this.wLt, damp(.035, dt)); this.wR = lerp(this.wR, this.wRt, damp(.035, dt)); if (this.wL < .02 && !this.wLt) this.wL = 0; if (this.wR < .02 && !this.wRt) this.wR = 0; a.sync = 0;
-    if (this.mode === 'dribble') {
+    if (a.act && a.act.ball) { const w = a.act.ball(a.act.t); this.wLt = w.wL || 0; this.wRt = w.wR || 0; if (this.mode !== 'act') { this.mode = 'act'; if (!this.air) this.o = null; } } else if (this.mode === 'act') { this.mode = 'hold'; this.wLt = this.wRt = 1; }
+    if (this.mode === 'hold' && !a.act) { this.wLt = this.wRt = 1; a.holding = true; if (a.set === 'D' && !db.two[i] && db.clips[db.clipOf[i]].k === 'D') { this.mode = 'dribble'; a.holding = false; this.h = db.hand[i] * (a.m ? -1 : 1); this.wLt = this.h < 0 ? 1 : 0; this.wRt = this.h > 0 ? 1 : 0; this.held = .2; } } else a.holding = false;
+    if (this.mode === 'dribble' || this.air) {
       const h = db.hand[i] * (a.m ? -1 : 1);
       if (!this.air) { this.held = (this.held || 0) + dt;  // 손에 닿아 있음
         if (!db.inHand[i] || h !== this.h || db.nextRel[i] < .5) { if (h !== 0) { const e = this.next(i); this.release(e.t, e.h, this.route); this.route = null; } }
       } else {
-        const A = this.air; A.t += dt; const eta = A.T - A.t; const e = !db.inHand[i] && h ? db.nextCat[i] - (a.f - i) : null; if (e !== null && e < 40 && eta > .03) { a.sync = clamp(e / 30 / eta, .72, 1.45); if (h !== A.h && e > 1) A.h = h; } else if (e === null && eta > .05 && !a.act) a.sync = .75;
+        const A = this.air; A.t += dt; const eta = A.T - A.t; const e = this.mode === 'dribble' && !db.inHand[i] && h ? db.nextCat[i] - (a.f - i) : null; if (e !== null && e < 40 && eta > .03) { a.sync = clamp(e / 30 / eta, .72, 1.45); if (h !== A.h && e > 1) A.h = h; } else if (e === null && eta > .05 && !a.act) a.sync = .75;
         if (eta > .015) { const to = [0, 0, 0]; this.predict(Math.max(0, eta * 30 * a.rate), A.h, to); const q = damp(.03, dt); for (let c = 0; c < 3; c++) A.to[c] = lerp(A.to[c], to[c], q); }
         const y = bounceY(A, Math.min(A.t, A.T)), tb = A.t1; let gx = A.to[0], gz = A.to[2], rem = eta;
         if (A.via && A.t < tb) { const c = Math.cos(a.yaw), s = Math.sin(a.yaw), f = A.via === 'back' ? -.36 : A.via === 'legs' ? .02 : .30, u = tb / A.T, mx = lerp(A.from[0], A.to[0], u), mz = lerp(A.from[2], A.to[2], u), d = (mx - a.x) * s + (mz - a.z) * c; gx = mx + s * (f - d) * .8; gz = mz + c * (f - d) * .8; rem = tb - A.t; }
         const k = rem > dt ? dt / rem : 1; A.x += (gx - A.x) * k; A.z += (gz - A.z) * k; this.p[0] = A.x; this.p[1] = Math.max(BR, y); this.p[2] = A.z; if (!A.hit && A.t >= tb) { A.hit = true; this.on('bounce', this.p, A.v); }
-        if (eta <= 0) { this.h = A.h; this.air = null; this.held = 0; this.o = null; this.wLt = this.h < 0 ? 1 : 0; this.wRt = this.h > 0 ? 1 : 0; this.wL = this.wLt; this.wR = this.wRt; this.on('catch', this.p); }
+        if (eta <= 0) { this.h = A.h; this.air = null; this.held = 0; this.o = null; if (this.mode === 'dribble') { this.wLt = this.h < 0 ? 1 : 0; this.wRt = this.h > 0 ? 1 : 0; } this.wL = this.h < 0 ? 1 : 0; this.wR = this.h > 0 ? 1 : 0; this.on('catch', this.p); }
       }
     }
     // 손 IK: 잡기 직전에는 손이 공을 맞으러 간다
