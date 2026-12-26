@@ -34,9 +34,16 @@ def build(who, photo_path, skin, v, lp, target=None, R=2048):
     T = np.clip(S(phl), 1e-4, 1)
     # 기본 피부를 같은 UV로
     sk = cv2.cvtColor(cv2.imread(skin), cv2.COLOR_BGR2RGB); h0 = sk.shape[0]; x0, y0, x1, y1 = FC.CROP; gx, gy = np.meshgrid((np.arange(R)+.5)/R*(x1-x0)+x0, (np.arange(R)+.5)/R*(y1-y0)+y0); B = L(cv2.remap(sk, (gx*h0).astype(np.float32), (gy*h0).astype(np.float32), cv2.INTER_CUBIC)/255.)
+    bm = np.zeros(ph.shape[:2], np.float32)
+    for ids in ((70, 63, 105, 66, 107, 55, 65, 52, 53, 46), (300, 293, 334, 296, 336, 285, 295, 282, 283, 276)): cv2.fillPoly(bm, [cv2.convexHull(np.round(lp[list(ids), :2]).astype(np.int32))], 1.)
+    brow = np.clip(S(cv2.GaussianBlur(cv2.dilate(bm, np.ones((9, 9))), (0, 0), 6)), 0, 1)
     # 1) 번들거림 분리: 픽셀 = 확산(피부 고유 색조) + 반사(흰색). 반사 성분을 뺀다
     lumT = T.mean(-1); fm = w > .5; lo, hi_ = np.percentile(lumT[fm], [30, 60]); mid = fm & (lumT > lo) & (lumT < hi_); cd = np.median(T[mid]/lumT[mid][:, None], 0); cd /= cd.mean(); wh = np.ones(3)
-    Gm = np.array([[cd@cd, cd@wh], [cd@wh, wh@wh]]); sol = np.stack([T@cd, T@wh], -1)@np.linalg.inv(Gm).T; sp = np.clip(sol[..., 1], 0, None); sp = np.minimum(sp, lumT*.8); sp = cv2.GaussianBlur(sp.astype(np.float32), (0, 0), 1.2); T = np.clip(T-sp[..., None]*.92, 1e-4, 1)
+    Gm = np.array([[cd@cd, cd@wh], [cd@wh, wh@wh]]); sol = np.stack([T@cd, T@wh], -1)@np.linalg.inv(Gm).T; sp = np.clip(sol[..., 1], 0, None); sp = np.minimum(sp, lumT*.8); sp = cv2.GaussianBlur(sp.astype(np.float32), (0, 0), 1.2); ref = nblur(cv2.medianBlur((np.clip(lumT, 0, 1)*255).astype(np.uint8), 41).astype(np.float32)/255, np.maximum(w, 1e-3), 30); br = np.clip((lumT/np.maximum(ref, 1e-3)-.62)/.3, 0, 1)*(1-brow); sp = sp*br      # 눈썹·수염(주변보다 어두운 곳)은 반사로 보지 않는다
+    frac = sp/np.maximum(lumT, 1e-3); T = np.clip(T-sp[..., None]*.92, 1e-4, 1)
+    # 하얗게 날아간 자리는 주변의 깨끗한 피부로 메운다 (빼기만 하면 회색 얼룩이 남는다)
+    q = np.clip((cv2.GaussianBlur(frac.astype(np.float32), (0, 0), 5)-.10)/.22, 0, 1); q = q*q*(3-2*q)*cv2.GaussianBlur(br.astype(np.float32), (0, 0), 1.5); wd = np.maximum(w*(1-np.clip(frac/.30, 0, 1))**2, 1e-4).astype(np.float32); loc = nblur(T.astype(np.float32), wd, 26); far = nblur(T.astype(np.float32), wd, 60); cw = np.clip(cv2.GaussianBlur(wd, (0, 0), 26)/.06, 0, 1)[..., None]; loc = loc*cw+far*(1-cw)
+    fine = np.log(np.maximum(lumT, 1e-3)); fine = fine-cv2.GaussianBlur(fine.astype(np.float32), (0, 0), 6); fill = loc*np.exp(np.clip(fine, -.5, .12)*.6)[..., None]; T = T*(1-q[..., None])+fill*q[..., None]
     lumT = T.mean(-1); base = nblur(lumT.astype(np.float32), np.maximum(w, 1e-3), 42); hi = np.clip(lumT/np.maximum(base, 1e-4)-1.05, 0, 2); T = T/(1+hi*.9)[..., None]
     # 2) 넓은 명암은 기본 피부의 명암으로 바꾼다
     ww = np.maximum(w, 1e-3).astype(np.float32); face = w > .5; tone = np.median(T[face], 0); tone = tone if target is None else np.array(target); Bc = B*(tone/np.median(B[face], 0))
@@ -47,7 +54,7 @@ def build(who, photo_path, skin, v, lp, target=None, R=2048):
         ra, rf, rb_ = a0/a1, f0/f1, b0/b1; med = np.median(np.stack([ra, np.where(wf[..., None] > .3, rf, ra), rb_]), 0); T = np.clip(T*(med/ra)**k, 1e-4, 1)
     lt = nblur(T.astype(np.float32), ww, 34); lb = nblur(Bc.astype(np.float32), ww, 34); ll, lbl = lt.mean(-1, keepdims=True), lb.mean(-1, keepdims=True)
     flat = .35*lbl/lbl[face].mean()+.65; wantL = tone.mean()*flat; ct = tone/tone.mean(); lg = lambda x: np.log(np.maximum(x, 1e-4)); cp = T/np.maximum(T.mean(-1, keepdims=True), 1e-4); lc = lt/ll; bc_ = lb/lbl
-    lt2 = nblur(T.astype(np.float32), ww, 15).mean(-1, keepdims=True); lb2 = nblur(Bc.astype(np.float32), ww, 15).mean(-1, keepdims=True); fine = (lt2/ll)/np.maximum(lb2/lbl, .2); fine = np.clip(fine, .55, 1.25)**.55      # 중간 크기 얼룩은 절반만 남긴다
+    lt2 = nblur(T.astype(np.float32), ww, 15).mean(-1, keepdims=True); lb2 = nblur(Bc.astype(np.float32), ww, 15).mean(-1, keepdims=True); fine = (lt2/ll)/np.maximum(lb2/lbl, .2); fine = np.clip(fine, .55, 1.25)**(.55+.45*brow[..., None])      # 중간 크기 얼룩은 절반만 남긴다
     lum = T.mean(-1, keepdims=True)/lt2*fine*np.clip(lb2/lbl, .3, 1.5)*wantL
     chroma2 = np.exp(.15*lg(lc)+.35*lg(bc_)+.5*lg(ct)+.45*(lg(cp)-lg(lc))); D = lum*chroma2/chroma2.mean(-1, keepdims=True)
     D = np.clip(D, .002, .92); out = D*w[..., None]+Bc*(1-w[..., None])

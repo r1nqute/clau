@@ -1,0 +1,123 @@
+// 한 선수의 움직임: 모션 매칭 이동 + 정해진 동작(액션) + 관성 전환 + 발 고정 + 손 IK
+import { qmul, qmulinv, qinvmul, qrot, qirot, qyaw, qlog, qexp, qnorm, qslerp, qnlerp, qaxis, qarc, qpow, qlook, wrap, clamp, sat, lerp, smooth, damp, hypot2, PI } from '../core/math.js';
+import { J, JPAR } from './skel.js';
+import { NF, TT, FT, FD, FF, FV, FH, FA, FB, FP, FS, FR } from './db.js';
+const LN2 = Math.LN2, N = 22;
+export const HV = .13, HY = .11;          // 속도·방향이 목표로 다가가는 반감기(초). game/body.js와 같은 값을 쓴다
+const UP = new Float32Array(N); for (const [k, v] of Object.entries({ spineA: .25, spineB: .55, chest: .85, neck: 1, head: 1, clavL: 1, armL: 1, foreL: 1, handL: 1, clavR: 1, armR: 1, foreR: 1, handR: 1 })) UP[J[k]] = v;
+export const MASK = { up: UP, armR: Float32Array.from(UP, (v, i) => i >= 10 && i <= 13 ? 1 : 0), armL: Float32Array.from(UP, (v, i) => i >= 6 && i <= 9 ? 1 : 0), arms: Float32Array.from(UP, (v, i) => i >= 6 && i <= 13 ? 1 : 0) };
+const W0 = new Float32Array(NF).fill(1); { const s = (a, n, v) => { for (let i = 0; i < n; i++) W0[a + i] = v; }; s(FT, 6, 1.15); s(FD, 6, 1.0); s(FF, 6, .8); s(FV, 6, .75); s(FH, 3, .9); s(FA, 6, .28); s(FB, 1, .35); s(FP, 2, 1.5); s(FS, 1, 0); s(FR, 1, .25); }
+const W1 = W0.slice(); W1[FP] = W1[FP + 1] = 0;
+export class Animator {
+  constructor(db, rig) {
+    this.db = db; this.rig = rig; this.leg = rig.leg; this.f = 0; this.m = 0; this.rate = 1; this.set = 'N'; this.hand = 1; this.x = 0; this.z = 0; this.yaw = 0; this.tS = 0; this.act = null; this.time = 0;
+    this.P = { L: new Float64Array(88), y: 0, dx: 0, dz: 0, ct: 0 }; this.P2 = { L: new Float64Array(88), y: 0, dx: 0, dz: 0, ct: 0 }; this.pL = new Float64Array(88); this.O = new Float64Array(88); this.oq = new Float64Array(66); this.ov = new Float64Array(66); this.op = [0, 0, 0]; this.opv = [0, 0, 0];
+    this.lastL = new Float64Array(88); this.lastV = new Float64Array(66); this.lastH = [0, 0, 0]; this.lastHV = [0, 0, 0]; this.half = .085; this.lift = 0; this.liftV = 0; this.q = new Float32Array(NF); this.has = false;
+    this.feet = ['L', 'R'].map(k => ({ k, lock: false, p: [0, 0, 0], o: [0, 0, 0], v: [0, 0, 0], w: 0 })); this.low = 0; this.lowT = 0; this.lookW = 0; this.lookT = [0, 1.6, 0]; this.gaze = [0, 0]; this.lean = [0, 0]; this.leanV = [0, 0]; this.leanT = [0, 0]; this.drop = 0; this.req = null; this.commit = 0; this.switched = 0; this.twist = 0;
+    this.hik = { L: { w: 0, p: [0, 0, 0], q: null }, R: { w: 0, p: [0, 0, 0], q: null } }; this.stat = { search: 0, trans: 0 };
+  }
+  place(x, z, yaw, clip = '78_25', t = .2, m = 0) { this.x = x; this.z = z; this.yaw = yaw; this.f = this.db.at(clip, t); this.m = m; this.has = false; this.act = null; this.oq.fill(0); this.ov.fill(0); this.op = [0, 0, 0]; this.opv = [0, 0, 0]; for (const F of this.feet) { F.lock = false; F.o.fill(0); F.v.fill(0); } }
+  // 지금 틀고 있는 자세에서 (f,m)으로 끊김 없이 넘어간다
+  jump(f, m, half) {
+    this.f = f; this.m = m; this.stat.trans++; if (half) this.half = half; if (!this.has) return;
+    this._blendTo = 1;                                     // 다음 표본에서 차이를 관성 오프셋으로 넘긴다
+  }
+  inertia(P, dt) {
+    const L = P.L, O = this.O, a = [0, 0, 0, 1], v = [0, 0, 0], v2 = [0, 0, 0], h = [P.dx * this.leg, P.y * this.leg, P.dz * this.leg];
+    if (this._blendTo && this.has) {
+      const nv = this._nv || (this._nv = new Float64Array(66)); this.velOf(nv, dt);
+      for (let j = 0; j < N; j++) { for (let c = 0; c < 3; c++) v[c] = this.lastV[j * 3 + c] * dt; qexp(a, v); qmul(a, a, O, 0, 0, j * 4); qmulinv(a, a, L, 0, 0, j * 4); qlog(v, a); for (let c = 0; c < 3; c++) { this.oq[j * 3 + c] = v[c]; this.ov[j * 3 + c] = clamp(this.lastV[j * 3 + c] - nv[j * 3 + c], -14, 14); } }
+      for (let c = 0; c < 3; c++) { this.op[c] = this.lastH[c] + this.lastHV[c] * dt - h[c]; this.opv[c] = clamp(this.lastHV[c] - this._nh[c], -4, 4); }
+    }
+    this._blendTo = 0;
+    const y = 2 * LN2 / this.half, e = Math.exp(-y * dt); for (let i = 0; i < 66; i++) { const j1 = this.ov[i] + this.oq[i] * y; this.oq[i] = e * (this.oq[i] + j1 * dt); this.ov[i] = e * (this.ov[i] - j1 * y * dt); }
+    for (let c = 0; c < 3; c++) { const j1 = this.opv[c] + this.op[c] * y; this.op[c] = e * (this.op[c] + j1 * dt); this.opv[c] = e * (this.opv[c] - j1 * y * dt); }
+    for (let j = 0; j < N; j++) { qexp(a, this.oq, 0, j * 3); qmul(a, a, L, 0, 0, j * 4); qnorm(a); if (this.has) { const b = this._b || (this._b = [0, 0, 0, 1]); qmulinv(b, a, O, 0, 0, j * 4); qlog(v2, b); for (let c = 0; c < 3; c++) this.lastV[j * 3 + c] = lerp(this.lastV[j * 3 + c], v2[c] / Math.max(dt, 1e-3), .6); } for (let c = 0; c < 4; c++) O[j * 4 + c] = a[c]; }
+    for (let c = 0; c < 3; c++) { const n = h[c] + this.op[c]; if (this.has) this.lastHV[c] = lerp(this.lastHV[c], (n - this.lastH[c]) / Math.max(dt, 1e-3), .6); this.lastH[c] = n; } this.has = true;
+  }
+  velOf(o, dt) {                                           // 새 클립에서의 관절 각속도와 골반 속도
+    const A = this.P2, B = this._B || (this._B = { L: new Float64Array(88), y: 0, dx: 0, dz: 0, ct: 0 }), s = 1 / 30, a = [0, 0, 0, 1], v = [0, 0, 0]; this.raw(this.f, A); this.raw(this.f + 1, B); for (let j = 0; j < N; j++) { qmulinv(a, B.L, A.L, 0, j * 4, j * 4); qlog(v, a); for (let c = 0; c < 3; c++) o[j * 3 + c] = v[c] / s * this.rate; } this._nh = [(B.dx - A.dx) * this.leg / s, (B.y - A.y) * this.leg / s, (B.dz - A.dz) * this.leg / s];
+  }
+  raw(f, P) { this.db.sample(f, this.m, P); }
+  // ---- 이동: 모션 매칭 ----
+  query(ctl) {
+    const q = this.q, db = this.db, o = (clamp(Math.round(this.f), 0, db.n - 1) * 2 + (this.m ? 1 : 0)) * NF; for (let k = 0; k < NF; k++) q[k] = db.F[o + k]; const cs = Math.cos(this.yaw), sn = Math.sin(this.yaw), kv = LN2 / HV, ky = LN2 / HY;
+    for (let i = 0; i < 3; i++) { const t = TT[i] / 30, e = (1 - Math.exp(-kv * t)) / kv, x = ctl.x - this.x + ctl.dvx * t + (ctl.vx - ctl.dvx) * e, z = ctl.z - this.z + ctl.dvz * t + (ctl.vz - ctl.dvz) * e, y = wrap(ctl.dyaw + wrap(ctl.yaw - ctl.dyaw) * Math.exp(-ky * t) - this.yaw); q[FT + i * 2] = (x * cs - z * sn) / this.leg; q[FT + i * 2 + 1] = (x * sn + z * cs) / this.leg; q[FD + i * 2] = Math.sin(y); q[FD + i * 2 + 1] = Math.cos(y); }
+    q[FB] = lerp(q[FB], ctl.stance || .88, .6); return q;
+  }
+  locomote(dt, ctl) {
+    const db = this.db, c = db.clips[db.clipOf[Math.floor(this.f)]], D = ctl.set === 'D', W = D ? W0 : W1; this.tS -= dt; this.commit -= dt; const end = this.f > c.e - 3 || (D && !db.ok[Math.floor(this.f)]) || c.k !== ctl.set, turned = Math.hypot(ctl.dvx - (this._dx || 0), ctl.dvz - (this._dz || 0)) > 1.1 || Math.abs(wrap(ctl.dyaw - (this._dy || 0))) > .7; let force = end || this.set !== ctl.set || (this.req && !this.req.on);
+    if (turned) { this.tS = Math.min(this.tS, .03); this._dx = ctl.dvx; this._dz = ctl.dvz; this._dy = ctl.dyaw; }
+    if ((this.tS <= 0 && this.commit <= 0) || force) {
+      this.tS = .1; this.stat.search++; const q = this.query(ctl), hand = this.handle && this.handle.phase() ? this.handle.phase().h : this.hand, rq = this.req, i0 = Math.round(this.f), ph = this.handle && this.handle.phase(); if (D && ph) { q[FP] = Math.cos(ph.v * 6.2832); q[FP + 1] = Math.sin(ph.v * 6.2832); }
+      const spd = Math.hypot(ctl.dvx, ctl.dvz), pen = !D ? (f, m) => 0 : (f, m) => { const h = db.hand[f] * (m ? -1 : 1); if (h !== hand) return 1e9; if (ph && db.inHand[f] !== ph.inHand) return 3; if (ph) { if (ph.inHand) { const u = ph.held + db.nextRel[f] / 30; if (u < .13) return 5; } else { const u = Math.abs(db.nextCat[f] / 30 - ph.eta); if (u > .05) return 0 + u * 14; } } if (rq) { if (!db.cross[f] || db.nextRel[f] > 14 || db.nextRel[f] < 2) return 60; return 0; } let p = db.ok[f] === 2 ? 0 : .5; if (db.cross[f] && db.nextRel[f] < 16) p += spd > 1.2 ? 2.2 : .7; return p; };
+      const r = db.search(ctl.set, q, W, pen); let cur = 1e9; if (!force) cur = db.cost(i0, this.m, q, W) + pen(i0, this.m); if (r.f >= 0 && (force || r.c < cur * .84 - .12) && !(Math.abs(r.f - i0) < 4 && r.m === this.m && !end)) { this.jump(r.f, r.m, end && this.act ? .1 : undefined); this.lastCost = r.c; this.half = .085; }
+      this.set = ctl.set; if (rq && !rq.on && r.f >= 0) { rq.on = true; this.commit = Math.min(.75, (db.nextRel[r.f] + 9) / 30); rq.f = r.f; }
+    }
+    if (this.req && this.req.on && this.commit <= 0) this.req = null;
+  }
+  // 매 프레임. ctl: 시뮬레이션 몸의 상태와 목표
+  step(dt, ctl) {
+    this.time += dt; this.ctlRef = ctl; if (this.act) this.stepAction(dt, ctl); if (!this.act) { this.locomote(dt, ctl); this.pace(dt, ctl); const f1 = this.f + dt * 30 * this.rate, r = this._r || (this._r = [0, 0, 0]); this.db.rel(this.f, f1, this.m, r); this.moveRoot(r, this.leg); this.f = f1; this.pull(dt, ctl); this.raw(this.f, this.P); }
+    this.finish(dt, ctl);
+  }
+  pace(dt, ctl) {                                          // 보폭 속도가 어긋난 만큼 재생 속도를 살짝 바꾼다
+    const r = this._rp || (this._rp = [0, 0, 0]); this.db.rel(this.f - 3, this.f + 5, this.m, r); const vc = hypot2(r[0], r[1]) * this.leg / (8 / 30), vs = hypot2(ctl.vx, ctl.vz); let k = 1; if (vc > .7 && vs > .5) k = clamp(vs / vc, .86, 1.2); if (this.sync) k = clamp(this.sync, .72, 1.4); this.rate += (k - this.rate) * damp(.06, dt);
+  }
+  moveRoot(r, k) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.x += (r[0] * c + r[1] * s) * k; this.z += (-r[0] * s + r[1] * c) * k; this.yaw = wrap(this.yaw + r[2]); }
+  pull(dt, ctl) {                                          // 그림 몸을 판정 몸에 맞춰 끌어당긴다
+    let ex = ctl.x - this.x, ez = ctl.z - this.z; const d = hypot2(ex, ez), sp = hypot2(ctl.vx, ctl.vz), k = damp(.24, dt), mx = (.12 + sp * .3) * dt; let s = d > 1e-5 ? Math.min(d * k, mx) / d : 0; const lim = .17 + sp * .02; if (ctl.follow !== 0 && d > 1e-5) { const g = damp(.22, dt); ctl.x -= ex * g; ctl.z -= ez * g; } if (d * (1 - s) > lim) s = 1 - lim / d; this.x += ex * s; this.z += ez * s;
+    const ey = wrap(ctl.yaw - this.yaw); let sy = ey * damp(.14, dt); const my = 5 * dt; sy = clamp(sy, -my, my); if (Math.abs(ey - sy) > .6) sy = ey - Math.sign(ey) * .6; this.yaw = wrap(this.yaw + sy);
+  }
+  // ---- 액션 ----
+  // def: {clip, map:[[실제초, 클립초]...], m, half, root:'clip'|0~1, warp:{t,x,z,yaw}, y:'clip'|{t0,t1,h,…}, upper:{clip,map,mask,w}, ev:[[초, 이름]], on(이름), arms(anim,t)}
+  play(def) {
+    const a = this.act = { t: 0, ...def, i: 0, fired: 0 }; a.c = this.db.clip(a.clip); a.m = a.m || 0; a.len = a.map[a.map.length - 1][0]; const f = this.mapF(a.clip, a.map, 0); this.m = a.m; this.rate = this.slope(a.map, 0); this.jump(f, a.m, a.half || .1); this.half = a.half || .1; a.x0 = this.x; a.z0 = this.z; a.yaw0 = this.yaw; a.px = 0; a.pz = 0; a.py = 0; a.wx = 0; a.wz = 0; a.wy = 0; a.vy = 0; this.req = null; this.commit = 0; a.vx = a.vx || 0; a.vz = a.vz || 0;
+    if (a.warp) { const g = this.clipPath(a, a.warp.t, a.scale ?? 1), c = Math.cos(this.yaw), s = Math.sin(this.yaw); a.ex = a.warp.x - (this.x + g[0] * c + g[1] * s); a.ez = a.warp.z - (this.z - g[0] * s + g[1] * c); a.ey = a.warp.yaw === undefined ? 0 : wrap(a.warp.yaw - (this.yaw + g[2])); } return a;
+  }
+  mapF(clip, map, t) { let i = 0; while (i < map.length - 2 && t >= map[i + 1][0]) i++; const a = map[i], b = map[i + 1], u = (t - a[0]) / Math.max(1e-4, b[0] - a[0]); return this.db.at(clip, a[1] + (b[1] - a[1]) * u); }
+  slope(map, t) { let i = 0; while (i < map.length - 2 && t >= map[i + 1][0]) i++; return (map[i + 1][1] - map[i][1]) / Math.max(1e-4, map[i + 1][0] - map[i][0]); }
+  clipPath(a, t, k) { const o = [0, 0, 0], r = [0, 0, 0]; let f = this.mapF(a.clip, a.map, 0), y = 0; for (let i = 1; i <= 24; i++) { const g = this.mapF(a.clip, a.map, t * i / 24); this.db.rel(f, g, a.m, r); const c = Math.cos(y), s = Math.sin(y); o[0] += (r[0] * c + r[1] * s) * this.leg * k; o[1] += (-r[0] * s + r[1] * c) * this.leg * k; y += r[2]; f = g; } o[2] = y; return o; }
+  stepAction(dt, ctl) {
+    const a = this.act, r = this._r || (this._r = [0, 0, 0]); let rate = 1; if (a.hold && a.t >= a.hold.t && a.hold.on) { rate = 0; } const t0 = a.t, t1 = Math.min(a.len, t0 + dt * rate); a.t = t1;
+    const f0 = this.mapF(a.clip, a.map, t0), f1 = this.mapF(a.clip, a.map, t1), k = (a.scale ?? 1) * this.leg; this.db.rel(f0, f1, a.m, r); if (f1 < f0) this.db.rel(f0, f1, a.m, r); r[2] *= a.yawScale ?? 1; this.moveRoot(r, k); this.f = f1; this.rate = this.slope(a.map, t1);
+    if (a.vx || a.vz) { this.x += a.vx * dt; this.z += a.vz * dt; const d = Math.exp(-dt * (a.drag ?? 5)); a.vx *= d; a.vz *= d; }
+    if (a.warp) { const u0 = smooth(a.warp.t0 || 0, a.warp.t, t0), u1 = smooth(a.warp.t0 || 0, a.warp.t, t1), d = u1 - u0; this.x += a.ex * d; this.z += a.ez * d; this.yaw = wrap(this.yaw + a.ey * d); }
+    if (a.face) { const e = wrap(a.face() - this.yaw), g = clamp(e * damp(a.faceH || .12, dt), -9 * dt, 9 * dt) * (a.faceW ? a.faceW(t1) : 1); this.yaw = wrap(this.yaw + g); }
+    if (a.sim && !a.free) this.pull(dt, ctl);
+    this.raw(this.f, this.P); if (a.y) this.P.y = a.y(t1, this.P.y * this.leg, this) / this.leg;
+    const u = a.upper; if (u) { const w = u.w ? u.w(t1) : 1; if (w > .001) { const P2 = this.P2; this.db.sample(this.mapF(u.clip, u.map, t1), u.m ?? a.m, P2); const M = u.mask || UP, L = this.P.L; for (let j = 0; j < N; j++) if (M[j] > 0) qslerp(L, L, P2.L, M[j] * w, j * 4, j * 4, j * 4); } }
+    while (a.ev && a.fired < a.ev.length && t1 >= a.ev[a.fired][0]) { const e = a.ev[a.fired++]; a.on && a.on(e[1], this); if (this.act !== a) return; }
+    if (t1 >= a.len && !(a.hold && a.hold.on)) { this.act = null; this.tS = 0; this.set = '-'; a.on && a.on('end', this); }
+  }
+  // ---- 마무리: 관성 -> 뼈대 -> 발 고정 -> 덧붙임 ----
+  finish(dt, ctl) {
+    const P = this.P, a = this.act; this.inertia(P, dt); const O = this.O, L = this.out || (this.out = new Float64Array(88)), yq = [0, 0, 0, 1], rig = this.rig; L.set(O); qyaw(yq, this.yaw); qmul(L, yq, O, 0, 0, 0); qnorm(L);
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), h = this.lastH, air = a && a.air ? a.air(a.t) : 0; const root = this.root = [this.x + h[0] * c + h[2] * s, h[1] + rig.ankle, this.z - h[0] * s + h[2] * c];
+    this.additive(dt, L, yq, ctl); rig.pose(L, root);
+    // 발: 닿아 있는 동안 자리를 지킨다
+    const foot = this._foot || (this._foot = [{ t: [0, 0, 0], q: [0, 0, 0, 1] }, { t: [0, 0, 0], q: [0, 0, 0, 1] }]); let need = 0;
+    this.feet.forEach((F, i) => {
+      const B = rig.legb[F.k], A = rig.bp(B.f), T = rig.bp(B.t), g = foot[i]; rig.bq(B.f, g.q); const bits = P.ct >> (i * 2) & 3, con = bits && !air && !(a && a.noLock) ? 1 : 0, y = 2 * LN2 / .07, e = Math.exp(-y * dt);
+      const sx = F.pt ? (T[0] - F.pt[0]) / dt : 0, sz = F.pt ? (T[2] - F.pt[2]) / dt : 0, sv = hypot2(sx, sz); F.pt = [T[0], T[1], T[2]]; if (!con) F.broke = false;
+      if (con && !F.lock && !F.broke && sv < 1.1) { F.lock = true; F.p = [T[0] + F.o[0], rig.toeH, T[2] + F.o[2]]; F.age = 0; }
+      if (F.lock) { F.age += dt; const dx = F.p[0] - T[0], dz = F.p[2] - T[2], d = hypot2(dx, dz); if (!con || d > .20) { F.lock = false; F.broke = con;  F.o = [dx, F.o[1], dz]; F.v = [0, 0, 0]; } else { F.o[0] = dx; F.o[2] = dz; } }
+      if (!F.lock) for (const q of [0, 2]) { const j1 = F.v[q] + F.o[q] * y; F.o[q] = e * (F.o[q] + j1 * dt); F.v[q] = e * (F.v[q] - j1 * y * dt); }
+      g.t[0] = A[0] + F.o[0]; g.t[1] = A[1]; g.t[2] = A[2] + F.o[2];
+      // 바닥 뚫림 방지 + 접지: 발끝·뒤꿈치 높이
+      const up = [0, 0, 0], fw = [0, 0, 0]; qrot(up, g.q, [0, 1, 0]); qrot(fw, g.q, [0, 0, 1]); const hy = g.t[1] - rig.ankle * up[1] - .055 * fw[1], ty = g.t[1] - rig.ankle * up[1] + .19 * fw[1], lo = Math.min(hy, ty); let ty2 = 0; if (lo < 0) ty2 = -lo; else if (con && lo < .06) ty2 = -lo; F.w = lerp(F.w, ty2, damp(.03, dt)); if (lo + F.w < 0) F.w = -lo; g.t[1] += F.w; g.con = con; g.lo = lo;
+      if (con && bits & 2) { const q = [0, 0, 0, 1], w = [0, 0, 0, 1]; qarc(q, up, [0, 1, 0]); qpow(w, q, .6); const gq = g.q.slice(); qmul(g.q, w, gq); }
+    });
+    root[1] -= this.low * this.leg + this.drop; rig.pose(L, root); let over = 0; for (const [i, F] of this.feet.entries()) { const o = rig.legIK(F.k, foot[i].t, foot[i].q); if (foot[i].con || foot[i].lo < .02) over = Math.max(over, o); } this.drop = clamp(this.drop + (over > .001 ? over * .6 : -.25 * dt), 0, .09); this.footT = foot; this.low = lerp(this.low, this.lowT, damp(.12, dt));
+  }
+  additive(dt, L, yq, ctl) {
+    // 몸통 기울임(가속·충돌)과 시선
+    const k = 130, d = 17; for (const i of [0, 1]) { const acc = (this.leanT[i] - this.lean[i]) * k - this.leanV[i] * d; this.leanV[i] += acc * dt; this.lean[i] += this.leanV[i] * dt; } const lx = clamp(this.lean[0], -.5, .5), lz = clamp(this.lean[1], -.5, .5), a = [0, 0, 0, 1], b = [0, 0, 0, 1];
+    if (Math.abs(lx) + Math.abs(lz) > .002) { qaxis(a, 1, 0, 0, lx * .5); qaxis(b, 0, 0, 1, -lz * .5); qmul(a, a, b); for (const j of [J.spineA, J.spineB]) qmul(L, a, L.slice(j * 4, j * 4 + 4), j * 4, 0, 0); }
+    if (this.twist) { qaxis(a, 0, 1, 0, this.twist * .5); for (const j of [J.spineB, J.chest]) qmul(L, a, L.slice(j * 4, j * 4 + 4), j * 4, 0, 0); }
+    if (this.lookW > .001) {       // 목과 머리를 보는 곳으로
+      const rig = this.rig, g = [0, 0, 0, 1]; for (let j = 0; j <= 3; j++) qmul(g, g, L, 0, 0, j * 4); const hp = rig.GP, hi = rig.ix.head * 3, v = [this.lookT[0] - hp[hi], this.lookT[1] - hp[hi + 1] - .08, this.lookT[2] - hp[hi + 2]], u = [0, 0, 0]; qirot(u, g, v); const yw = clamp(Math.atan2(u[0], u[2]), -1.25, 1.25), pt = clamp(Math.atan2(-u[1], hypot2(u[0], u[2])), -.75, .7), kk = damp(.09, dt); if (hypot2(u[0], u[2]) > .15) { this.gaze[0] += (yw - this.gaze[0]) * kk; this.gaze[1] += (pt - this.gaze[1]) * kk; } const w = this.lookW, q = [0, 0, 0, 1], yaw = this.gaze[0], pit = this.gaze[1];
+      qaxis(a, 0, 1, 0, yaw * .42); qaxis(b, 1, 0, 0, pit * .35); qmul(q, a, b); qslerp(L, L, q, w * .85, J.neck * 4, J.neck * 4, 0); qaxis(a, 0, 1, 0, yaw * .52); qaxis(b, 1, 0, 0, pit * .6); qmul(q, a, b); qslerp(L, L, q, w * .85, J.head * 4, J.head * 4, 0);
+    }
+  }
+}
