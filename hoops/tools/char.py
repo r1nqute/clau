@@ -42,34 +42,48 @@ def soup(F, FT):
 def put(pk, pre, p, n, uv, tri, W, lo, hi, vi=None):
     pk.quant(pre+'.p', p, 16, lo, hi); pk.add(pre+'.n', np.round(np.c_[n, np.zeros(len(n))]*127).astype(np.int8)); pk.quant(pre+'.uv', uv, 16, (0, 0), (1, 1)); pk.add(pre+'.i', tri.astype(np.uint16 if len(p) < 65536 else np.uint32)); a, b = top4(W); pk.add(pre+'.si', a); pk.add(pre+'.sw', b)
     if vi is not None: pk.add(pre+'.vi', vi.astype(np.uint16))
+def subdiv(Q, nv):
+    """사각형 메시를 한 번 매끄럽게 나누는 행렬(원래 점을 지나도록 보정)과 새 면. 열린 가장자리는 그대로 둔다"""
+    import scipy.sparse as sp
+    used = np.unique(Q); ren = np.full(nv, -1); ren[used] = np.arange(len(used)); q = ren[Q]; n, m = len(used), len(q); E = np.sort(np.stack([q, np.roll(q, -1, 1)], -1).reshape(-1, 2), 1); ue, inv = np.unique(E, axis=0, return_inverse=True); inv = inv.reshape(m, 4); cnt = np.bincount(inv.ravel(), minlength=len(ue)); ne = len(ue)
+    fr = np.arange(m).repeat(4); Fp = sp.csr_matrix((np.full(4*m, .25), (fr, q.ravel())), (m, n)); Mid = sp.csr_matrix((np.full(2*ne, .5), (np.arange(ne).repeat(2), ue.ravel())), (ne, n)); EF = sp.csr_matrix((np.ones(4*m), (inv.ravel(), fr)), (ne, m)); inner = cnt == 2
+    Ep = sp.diags(np.where(inner, .5, 1.))@Mid+sp.diags(np.where(inner, .25, 0))@EF@Fp; bv = np.zeros(n, bool); bv[ue[~inner].ravel()] = True; val = np.bincount(ue.ravel(), minlength=n).astype(float); VF = sp.csr_matrix((np.ones(4*m), (q.ravel(), fr)), (n, m)); VE = sp.csr_matrix((np.ones(2*ne), (ue.ravel(), np.arange(ne).repeat(2))), (n, ne)); iv = 1/val
+    Vp = sp.diags(np.where(bv, 0, iv*iv))@VF@Fp+sp.diags(np.where(bv, 0, 2*iv*iv))@VE@Mid+sp.diags(np.where(bv, 1, (val-3)*iv)); S = sp.vstack([Vp, Ep, Fp]).tocsr(); I = sp.identity(n, format='csr'); C_ = I
+    for _ in range(3): C_ = C_+(I-Vp@C_)*.9
+    fc = n+ne+np.arange(m); ed = n+inv; nq = np.stack([np.stack([q[:, k], ed[:, k], fc, ed[:, k-1]], 1) for k in range(4)], 1).reshape(-1, 4); return used, (S@C_).tocsr(), S, nq
+def subuv(QT, vt):
+    """UV는 조각마다 곧게 나눈다"""
+    n, m = len(vt), len(QT); E = np.sort(np.stack([QT, np.roll(QT, -1, 1)], -1).reshape(-1, 2), 1); ue, inv = np.unique(E, axis=0, return_inverse=True); inv = inv.reshape(m, 4); V = np.concatenate([vt, vt[ue].mean(1), vt[QT].mean(1)]); fc = n+len(ue)+np.arange(m); ed = n+inv; return V, np.stack([np.stack([QT[:, k], ed[:, k], fc, ed[:, k-1]], 1) for k in range(4)], 1).reshape(-1, 4)
 def geo(who, out):
     p = P.PLAYERS[who]; v0, _ = H.fit_height(p['t'], p['height']); _, y0 = H.height(v0); v0[:, 1] -= y0; fd = np.load(f'{SP}/work/face/{who}.npz'); v = fd['v']; sk = K.Skel(v0); W = H.weights(); b = H.base(); pk = Pack(); lo, hi = np.array([-1.35, -.05, -.45]), np.array([1.35, 2.35, .55])
-    body = H.body_faces(); F = FC.quads(b['f'][body]); FT = FC.quads(b['ft'][body]); vt = b['vt']; N = FC.vnorm(v, F)
+    body = H.body_faces(); Q, QT = b['f'][body], b['ft'][body]; F = FC.quads(Q); FT = FC.quads(QT); vt = b['vt']; N = FC.vnorm(v, F); tri2 = lambda q: q[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
     # 머리 UV 조각
-    x0, y0_, x1, y1 = FC.CROP; uvf = vt[FT]; row = 1-uvf[..., 1]; head = (uvf[..., 0].min(1) > x0-.002) & (row.min(1) > y0_) & (row.max(1) < y1) & (v[F][..., 1].min(1) > sk.r['head']['head'][1]-.16)
+    x0, y0_, x1, y1 = FC.CROP; uvf = vt[QT]; row = 1-uvf[..., 1]; head = (uvf[..., 0].min(1) > x0-.002) & (row.min(1) > y0_) & (row.max(1) < y1) & (v[Q][..., 1].min(1) > sk.r['head']['head'][1]-.16)
     # 옷·신발 아래 가려지는 면 제거
-    bd, rt = BC.runtime_mesh(who); hide = np.zeros(13380, bool); vb = v[:13380]; nb_ = N[:13380]
+    bd, rt = BC.runtime_mesh(who); hide = np.zeros(13380, bool); vb = v[:13380]; nb_ = N[:13380]; cov = np.zeros(13380)
     for kind, pans in (('j', bd['pj']), ('s', bd['pan'])):
-        c = bd['cj'] if kind == 'j' else bd['cs']; open_ = {'j': {'hem': .17, 'neck': .055, 'armR': .06, 'armL': .06}, 's': {'hem': .13, 'waist': .02}}[kind]; dist = np.full(len(c.x), 9.); sc = D.scale(sk, who, v)['jersey' if kind == 'j' else 'shorts']
+        c = bd['cj'] if kind == 'j' else bd['cs']; open_ = {'j': {'hem': .17, 'neck': .055, 'armR': .06, 'armL': .06}, 's': {'hem': .13, 'waist': .02}}[kind]; dist = np.full(len(c.x), 9.); dop = dist.copy(); sc = D.scale(sk, who, v)['jersey' if kind == 'j' else 'shorts']
         for q in pans:
             Vp = q['V']*sc; nb = len(q['tag'])
             for name, marg in open_.items():
                 k = [i for i in range(nb) if q['tag'][i][0] == name]
-                if k: d, _ = cKDTree(Vp[k]).query(Vp); dist[q['gid']] = np.minimum(dist[q['gid']], d-marg)
-        deep = dist > 0; d, i = cKDTree(c.x).query(vb); out_ = ((c.x[i]-vb)*nb_).sum(1) > -.004; arm = W[:13380][:, [j for n, j in sk.ix.items() if any(z in n for z in ('lowerarm', 'wrist', 'finger', 'metacarpal'))]].sum(1) > .3; hide |= deep[i] & (d < .11) & out_ & ~arm
+                if k: d, _ = cKDTree(Vp[k]).query(Vp); dist[q['gid']] = np.minimum(dist[q['gid']], d-marg); dop[q['gid']] = np.minimum(dop[q['gid']], d)
+        deep = dist > 0; d, i = cKDTree(c.x).query(vb); out_ = ((c.x[i]-vb)*nb_).sum(1) > -.004; arm = W[:13380][:, [j for n, j in sk.ix.items() if any(z in n for z in ('lowerarm', 'wrist', 'finger', 'metacarpal'))]].sum(1) > .3; hide |= deep[i] & (d < .11) & out_ & ~arm; cov = np.maximum(cov, np.clip((dop[i]-.005)/.028, 0, 1)*((d < .07) & out_ & ~arm))
     sp, sw, sVT, sF, sFT = fit_clo(v0, W, f'{X}/shoes02_ccby/clothes/punkduck_tennis_shoes/punkduck_tennis_shoes.mhclo'); stop = sp[:, 1].max(); foot = W[:13380][:, [j for n, j in sk.ix.items() if n.startswith(('foot', 'toe', 'lowerleg'))]].sum(1) > .5; hide |= foot & (vb[:, 1] < stop-.022)
-    ground = sp[:, 1].min(); keep = ~hide[F].all(1); print(who, '신발 위', round(stop, 3), '바닥', round(ground, 4), '남긴 면', keep.sum(), '/', len(F))
-    for pre, sel in (('body', keep & ~head), ('head', keep & head)):
-        vi, ti, tri = soup(F[sel], FT[sel]); uv = vt[ti]; uv = np.stack([uv[:, 0], 1-uv[:, 1]], 1)
-        if pre == 'head': uv = (uv-[x0, y0_])/[x1-x0, y1-y0_]
-        put(pk, pre, v[vi], N[vi], uv.clip(0, 1), tri, W[vi], lo, hi, vi)
-        if pre == 'head': hv = np.unique(vi)
+    ground = sp[:, 1].min(); keep = ~hide[Q].all(1); print(who, '신발 위', round(stop, 3), '바닥', round(ground, 4), '남긴 면', keep.sum(), '/', len(Q))
+    # 옷에 덮인 피부는 안쪽으로 살짝 넣어 천을 뚫고 나오지 않게 한다
+    adj = [[] for _ in range(0)]; e_ = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); cv_ = np.zeros(len(v)); cv_[:13380] = cov
+    for _ in range(2): s_ = np.zeros(len(v)); c_ = np.zeros(len(v)); np.add.at(s_, e_[:, 0], cv_[e_[:, 1]]); np.add.at(s_, e_[:, 1], cv_[e_[:, 0]]); np.add.at(c_, e_.ravel(), 1); cv_ = np.minimum(cv_, .5*cv_+.5*s_/np.maximum(c_, 1))
+    vin = v-N*cv_[:, None]*.013
+    ring = np.isin(Q, np.unique(Q[~head & keep])).any(1) & head; sel = keep & (~head | ring); vi, ti, tri = soup(tri2(Q[sel]), tri2(QT[sel])); uv = vt[ti]; uv = np.stack([uv[:, 0], 1-uv[:, 1]], 1); inner = np.isin(vi, np.setdiff1d(np.unique(Q[ring]), np.unique(Q[~head]))); put(pk, 'body', vin[vi]-N[vi]*inner[:, None]*.0012, N[vi], uv.clip(0, 1), tri, W[vi], lo, hi)
+    # 머리는 한 번 더 나눠 윤곽을 매끄럽게 한다
+    used, SC, S0, nq = subdiv(Q[head], len(v)); hp = SC@v[used]; hW = S0@W[used]; uvN, nqt = subuv(QT[head], vt); hn = FC.vnorm(hp, tri2(nq)); bn = np.isin(np.arange(len(used)), np.where(np.isin(used, np.unique(Q[~head])))[0]); hn[:len(used)][bn] = N[used[bn]]; vi, ti, tri = soup(tri2(nq), tri2(nqt)); uv = uvN[ti]; uv = np.stack([(uv[:, 0]-x0)/(x1-x0), ((1-uv[:, 1])-y0_)/(y1-y0_)], 1); put(pk, 'head', hp[vi], hn[vi], uv.clip(0, 1), tri, hW[vi], lo, hi, vi); hv = used
     # 표정: 머리 정점만, 희소 저장
     hs = p['height']/1.75*.1; hi_ = []; nm = []
     for m, names in MORPH.items():
         dl = np.zeros((len(v), 3))
         for q in names: i, d = H.target('faceunits/'+q); np.add.at(dl, i, d*hs)
-        i = np.where((np.abs(dl).max(1) > 6e-5) & (np.arange(len(v)) < 13380) & np.isin(np.arange(len(v)), hv))[0]; pk.add('m.'+m+'.i', i.astype(np.uint16)); pk.quant('m.'+m+'.d', dl[i], 16, (-.045,)*3, (.045,)*3)
+        dn = SC@dl[used]; i = np.where(np.abs(dn).max(1) > 6e-5)[0]; pk.add('m.'+m+'.i', i.astype(np.uint16)); pk.quant('m.'+m+'.d', dn[i], 16, (-.045,)*3, (.045,)*3)
     # 속눈썹, 이, 혀
     A_ = X+'/makehuman_system_assets_cc0'
     for pre, path in (('lash', 'eyelashes/eyelashes01/eyelashes01.mhclo'), ('teeth', 'teeth/teeth_base/teeth_base.mhclo'), ('tongue', 'tongue/tongue01/tongue01.mhclo')):

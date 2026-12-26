@@ -11,6 +11,7 @@ export async function readPack(buf) {
     if (e.p) { b = new Uint8Array(e.n * w); for (let q = 0; q < w; q++) { const o = q * e.n; for (let i = 0, j = q; i < e.n; i++, j += w) b[j] = src[o + i]; } } else b = src.slice();
     out.a[k] = new C(b.buffer, 0, e.n);
   }
-  out.f32 = k => { const e = h.a[k], a = out.a[k]; if (!e.lo) return Float32Array.from(a); const c = e.lo.length, m = e.t === 'u2' ? 65535 : 255, r = new Float32Array(a.length); for (let i = 0; i < a.length; i++) { const j = i % c; r[i] = e.lo[j] + (e.hi[j] - e.lo[j]) * a[i] / m; } return r; };
+  const half = x => { const s = x & 0x8000 ? -1 : 1, e = x >> 10 & 31, f = x & 1023; return e === 0 ? s * f * 2 ** -24 : e === 31 ? s * 65504 : s * (1 + f / 1024) * 2 ** (e - 15); };
+  out.f32 = k => { const e = h.a[k], a = out.a[k]; if (e.t === 'f2') { const r = new Float32Array(a.length); for (let i = 0; i < a.length; i++) r[i] = half(a[i]); return r; } if (!e.lo) return Float32Array.from(a); const c = e.lo.length, m = e.t === 'u2' ? 65535 : 255, r = new Float32Array(a.length); for (let i = 0; i < a.length; i++) { const j = i % c; r[i] = e.lo[j] + (e.hi[j] - e.lo[j]) * a[i] / m; } return r; };
   return out;
 }

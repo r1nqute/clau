@@ -16,7 +16,10 @@ float F_S(float f0,float c){float x=1.-c,x2=x*x;return f0+(1.-f0)*x2*x2*x;}
 vec2 envBRDF(float r,float NoV){vec4 c0=vec4(-1.,-.0275,-.572,.022),c1=vec4(1.,.0425,1.04,-.04),q=r*c0+c1;float a4=min(q.x*q.x,exp2(-9.28*NoV))*q.x+q.y;return vec2(-1.04,1.04)*a4+q.zw;}
 // HDR를 멀티샘플 안에서 부드럽게 섞기 위한 가역 압축
 uniform float uRaw; vec3 enc(vec3 c){c=clamp(c,0.,6e4);return uRaw>.5?c:c/(1.+max(c.r,max(c.g,c.b)));}
+
+#ifndef VS
 vec3 perturb(vec3 N,vec3 P,vec2 uv,vec2 t){vec3 dp1=dFdx(P),dp2=dFdy(P);vec2 d1=dFdx(uv),d2=dFdy(uv);vec3 p2=cross(dp2,N),p1=cross(N,dp1),T=p2*d1.x+p1*d2.x,B=p2*d1.y+p1*d2.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));return normalize(N+(T*t.x+B*t.y)*m);}
+#endif
 `;
 export const LIGHT = `
 uniform vec3 uSunDir,uSunCol; uniform vec3 uSH[9]; uniform vec4 uLamp[8]; uniform vec4 uLampW; uniform vec3 uLampCol; uniform float uLampN; uniform float uGym;
@@ -52,7 +55,12 @@ float lampVis(int i,vec3 p,vec3 n,float mul){
  for(int k=0;k<6;k++){ float d=texture(uLampD,clamp(b+VG[k*2+1]*sr,lo,hi)).r; if(d<dR-.03){ z+=d; c+=1.; } } if(c<.5) return 1.; z/=c; float pen=max(.171*(dR-z)/z*uLampTx.y/dR*mul,uLampTx.x*1.1),v=0.; for(int k=0;k<NTAP;k++) v+=texture(uLampS,vec3(clamp(b+VG[k]*pen,lo,hi),u.z-.00012)); return v/float(NTAP); }
 // 선수 몸통에 가려진 정도를 넓게: 발밑 접촉 그림자
 uniform vec4 uCapA[28]; uniform vec4 uCapB[28]; uniform float uCapN;
-float capOcc(vec3 p,vec3 n){ float o=1.; for(int g=0;g<2;g++){ vec3 c=uCast[g].xyz-p; if(dot(c.xz,c.xz)>uCast[g].w) continue; for(int i=g*14;i<g*14+14;i++){ vec3 a=uCapA[i].xyz,ba=uCapB[i].xyz-a,pa=p-a; float h=sat(dot(pa,ba)/dot(ba,ba)); vec3 d=a+ba*h-p; float l2=dot(d,d),l=sqrt(l2),r=uCapA[i].w; float k=sat(dot(n,d)/l*.5+.5)*r*r/(l2+r*r*.15); o*=1.-min(k,.92)*.62; } } return o; }
+#ifndef CAPK
+#define CAPK 1.
+#endif
+// 나머지 천장등들이 몸에 가려 생기는 넓은 그늘
+float bodyOcc(vec3 p){ float o=1.; for(int g=0;g<2;g++){ vec3 c=uCast[g].xyz-p; float d2=dot(c.xz,c.xz),h=max(c.y,.3); o*=1.-.34*exp(-d2/(.16+.10*h*h))-.10*exp(-d2/1.1); } return o; }
+float capOcc(vec3 p,vec3 n){ float o=1.; for(int g=0;g<2;g++){ vec3 c=uCast[g].xyz-p; if(dot(c.xz,c.xz)>uCast[g].w) continue; for(int i=g*14;i<g*14+14;i++){ vec3 a=uCapA[i].xyz,ba=uCapB[i].xyz-a,pa=p-a; float h=sat(dot(pa,ba)/dot(ba,ba)); vec3 d=a+ba*h-p; float l2=dot(d,d),l=sqrt(l2),r=uCapA[i].w; float k=sat(dot(n,d)/l*.55+.45)*r*r*CAPK/(l2+r*r*.15); o*=1.-min(k,.95)*.72; } } return o; }
 `;
 export const ENV = `
 uniform samplerCube uEnv; uniform float uEnvK; uniform vec3 uEnvC,uEnvLo,uEnvHi;
