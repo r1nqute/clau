@@ -116,5 +116,8 @@ def build():
     hoop.goal(g, 'gym'); i1 = len(g.parts); hoop.goal(g, 'gym'); g.xform(i1, np.diag([-1., 1, -1]), (0, 0, 28.))
     for q in g.parts[i1:]: q['tag'] = 'far_'+(q['tag'] or '')
     return g, dict(balls=balls, lamps=[(x, LAMPY, z) for x in LAMPX for z in LAMPZ], win=WIN, sun=SUN)
+def direct(P, V):
+    """천장등의 직접광(방향별 복사조도/π). 등은 아래를 보는 원판"""
+    L = np.array([(x, LAMPY, z) for x in LAMPX for z in LAMPZ]); d = L[None]-P[:, None]; r2 = (d**2).sum(-1); d = d/np.sqrt(r2)[..., None]; k = 560*np.pi*.171**2*np.maximum(d[..., 1], 0)/(np.pi*r2); return np.einsum('pl,pln->pn', k, np.maximum(np.einsum('plc,nc->pln', d, V), 0))[..., None]*np.array([1, .93, .84])
 if __name__ == '__main__':
     g, m = build(); print('부품', len(g.parts), '정점', sum(len(q['p']) for q in g.parts), '삼각형', sum(len(q['t']) for q in g.parts)); print('라이트맵 채움', g.pack(4096, 58.)); import collections; c = collections.Counter(); [c.update({q['mat']: len(q['t'])}) for q in g.parts]; print(c.most_common(12))
