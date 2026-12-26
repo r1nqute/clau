@@ -38,6 +38,8 @@ def build(who, photo_path, skin, v, lp, target=None, R=2048):
     lumT = T.mean(-1); fm = w > .5; lo, hi_ = np.percentile(lumT[fm], [30, 60]); mid = fm & (lumT > lo) & (lumT < hi_); cd = np.median(T[mid]/lumT[mid][:, None], 0); cd /= cd.mean(); wh = np.ones(3)
     Gm = np.array([[cd@cd, cd@wh], [cd@wh, wh@wh]]); sol = np.stack([T@cd, T@wh], -1)@np.linalg.inv(Gm).T; sp = np.clip(sol[..., 1], 0, None); sp = np.minimum(sp, lumT*.8); sp = cv2.GaussianBlur(sp.astype(np.float32), (0, 0), 1.2); T = np.clip(T-sp[..., None]*.92, 1e-4, 1)
     lumT = T.mean(-1); base = nblur(lumT.astype(np.float32), np.maximum(w, 1e-3), 42); hi = np.clip(lumT/np.maximum(base, 1e-4)-1.05, 0, 2); T = T/(1+hi*.9)[..., None]
+    # 2) 넓은 명암은 기본 피부의 명암으로 바꾼다
+    ww = np.maximum(w, 1e-3).astype(np.float32); face = w > .5; tone = np.median(T[face], 0); tone = tone if target is None else np.array(target); Bc = B*(tone/np.median(B[face], 0))
     # 1.5) 좌우 비교: 한쪽에만 있는 그림자·반사를 지운다 (왼쪽, 오른쪽, 기본 피부 셋의 중앙값)
     fl = flip_rows(hd, R); Tf, wf, Bn = fl(T), fl(w), Bc
     for s0, s1, k in ((26, 90, .9), (9, 26, .75), (3.5, 9, .35)):
