@@ -5,15 +5,16 @@ export const JPAR = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16
 export const J = Object.fromEntries(JOINTS.map((n, i) => [n, i]));
 const Tq = Array.from({ length: 12 }, () => new Float64Array(4)), Tv = Array.from({ length: 12 }, () => new Float64Array(3));
 export class Rig {
-  constructor(meta) {
+  constructor(meta, armK = 1) {
     const m = this.meta = meta, n = this.n = m.names.length; this.names = m.names; this.par = m.par; this.ix = Object.fromEntries(m.names.map((x, i) => [x, i]));
     this.p = Float64Array.from(m.p.flat()); this.qA = Float64Array.from(m.qA.flat()); this.hip = m.hip; this.off = new Float64Array(n * 3); this.b0 = Object.fromEntries(Object.entries(m.b0).map(([k, v]) => [k, Float64Array.from(v)]));
     for (let i = 0; i < n; i++) { const q = this.par[i], d = [0, 1, 2].map(k => this.p[i * 3 + k] - (q < 0 ? m.hip[k] : this.p[q * 3 + k])); if (q < 0) this.off.set(d, i * 3); else qirot(this.off, this.qA, d, i * 3, q * 4, 0); }
+    for (const k of 'LR') for (const b of ['upperarm02.', 'lowerarm01.', 'lowerarm02.', 'wrist.']) for (let c = 0; c < 3; c++) this.off[this.ix[b + k] * 3 + c] *= armK;   // 팔 길이(윙스팬) 보정
     this.LQ = new Float64Array(n * 4); this.GQ = new Float64Array(n * 4); this.GP = new Float64Array(n * 3); for (let i = 0; i < n; i++) this.LQ[i * 4 + 3] = 1;
     this.skin = new Float32Array(n * 12); const I = this.ix, P = i => [this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]], D = (a, b) => Math.hypot(...P(I[a]).map((x, k) => x - P(I[b])[k]));
     this.arm = {}; this.legb = {}; this.fing = {};
     for (const k of 'LR') {
-      this.arm[k] = { cl: I['clavicle.' + k], sh: I['shoulder01.' + k], u1: I['upperarm01.' + k], u2: I['upperarm02.' + k], f1: I['lowerarm01.' + k], f2: I['lowerarm02.' + k], w: I['wrist.' + k], j: J['clav' + k], l1: D('upperarm01.' + k, 'lowerarm01.' + k), l2: D('lowerarm01.' + k, 'wrist.' + k) };
+      this.arm[k] = { cl: I['clavicle.' + k], sh: I['shoulder01.' + k], u1: I['upperarm01.' + k], u2: I['upperarm02.' + k], f1: I['lowerarm01.' + k], f2: I['lowerarm02.' + k], w: I['wrist.' + k], j: J['clav' + k], l1: D('upperarm01.' + k, 'lowerarm01.' + k) * armK, l2: D('lowerarm01.' + k, 'wrist.' + k) * armK };
       this.legb[k] = { u1: I['upperleg01.' + k], u2: I['upperleg02.' + k], s1: I['lowerleg01.' + k], s2: I['lowerleg02.' + k], f: I['foot.' + k], t: I['toe1-1.' + k], j: J['thigh' + k], l1: D('upperleg01.' + k, 'lowerleg01.' + k), l2: D('lowerleg01.' + k, 'foot.' + k) };
       this.fing[k] = [1, 2, 3, 4, 5].map(i => ({ b: [1, 2, 3].map(j => I[`finger${i}-${j}.${k}`]), ax: m.finger[k + i].axis, n: m.finger[k + i].normal, d: m.finger[k + i].dir }));
     }

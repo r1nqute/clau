@@ -9,7 +9,7 @@ export const loc = (an, v) => { const c = Math.cos(an.yaw), s = Math.sin(an.yaw)
 export const airT = h => 2 * Math.sqrt(2 * Math.max(.02, h) / GV);
 // 공중 구간의 엉덩이 높이는 포물선
 export function flight(an, clip, map, t0, t1, m = 0) { const y = t => { const f = an.mapF(clip, map, t), i = Math.floor(f); return an.db.py[i] * an.leg; }, a = y(t0), b = y(t1), T = t1 - t0, v = GV * T / 2 + (b - a) / T; return (t, c) => { if (t <= t0) return c; if (t >= t1) return c + (b - y(t1)) * 0; const u = t - t0; return a + v * u - GV * u * u / 2; }; }
-export const armReach = rig => { const I = rig.ix, sh = rig.p[I['upperarm01.R'] * 3 + 1] - rig.hip[1]; return sh + rig.arm.R.l1 + rig.arm.R.l2; };
+export const armReach = rig => { const I = rig.ix, sh = rig.p[I['upperarm01.R'] * 3 + 1] - rig.hip[1]; return sh + rig.arm.R.l1 + rig.arm.R.l2 + .075; };   // 어깨가 따라 올라가는 몫 포함
 // 선 자세에서 골반 높이를 1로 볼 때 필요한 도약 높이
 export function needJump(rig, handY, bend = .97) { return handY - (rig.leg * .93 + rig.ankle) - armReach(rig) * bend; }
 

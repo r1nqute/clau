@@ -29,6 +29,7 @@ export class Ball {
     this.rimV += (-900 * this.rimA - 14 * this.rimV) * h; this.rimA += this.rimV * h;
   }
   box(x0, x1, y0, y1, z0, z1, e, mu, tag) { const p = this.p, cx = Math.min(Math.max(p[0], x0), x1), cy = Math.min(Math.max(p[1], y0), y1), cz = Math.min(Math.max(p[2], z0), z1); let nx = p[0] - cx, ny = p[1] - cy, nz = p[2] - cz; const l = Math.hypot(nx, ny, nz); if (l >= R) return; if (l < 1e-6) { this.hit([0, 0, 1], R, e, mu, tag); if (tag === 'board') this.touchedBoard = (this.touchedBoard || 0) + 1; return; } const q = this.hit([nx / l, ny / l, nz / l], R - l, e, mu, tag); if (q && tag === 'board') this.touchedBoard = (this.touchedBoard || 0) + 1; }
+  settle(dt) { const n = Math.min(12, Math.round(dt / H)); for (let i = 0; i < n; i++) { this.rimV += (-900 * this.rimA - 14 * this.rimV) * H; this.rimA += this.rimV * H; } }
   clone() { const b = new Ball(); b.p = this.p.slice(); b.v = this.v.slice(); b.w = this.w.slice(); b.bounds = this.bounds; b.rimA = this.rimA; b.rimV = this.rimV; return b; }
 }
 // 던질 속도: from에서 to를 높이 apex(림 위 여유)로 지나도록 (공기저항 포함, 반복 보정)
