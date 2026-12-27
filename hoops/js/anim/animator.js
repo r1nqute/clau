@@ -103,7 +103,7 @@ export class Animator {
     this.feet.forEach((F, i) => {
       const B = rig.legb[F.k], A = rig.bp(B.f), T = rig.bp(B.t), g = foot[i]; rig.bq(B.f, g.q); const bits = P.ct >> (i * 2) & 3, con = bits && !air && !(a && a.noLock) ? 1 : 0, y = 2 * LN2 / .07, e = Math.exp(-y * dt);
       const sx = F.pt ? (T[0] - F.pt[0]) / dt : 0, sz = F.pt ? (T[2] - F.pt[2]) / dt : 0, sv = hypot2(sx, sz); F.pt = [T[0], T[1], T[2]]; if (!con) F.broke = false;
-      if (con && !F.lock && !F.broke && sv < 1.1) { F.lock = true; F.p = [T[0] + F.o[0], rig.toeH, T[2] + F.o[2]]; F.age = 0; }
+      if (con && !F.lock && !F.broke && sv < 1.1) { F.lock = true; F.n = (F.n | 0) + 1; F.p = [T[0] + F.o[0], rig.toeH, T[2] + F.o[2]]; F.age = 0; }
       if (F.lock) { F.age += dt; const dx = F.p[0] - T[0], dz = F.p[2] - T[2], d = hypot2(dx, dz); if (!con || d > .20) { F.lock = false; F.broke = con;  F.o = [dx, F.o[1], dz]; F.v = [0, 0, 0]; } else { F.o[0] = dx; F.o[2] = dz; } }
       if (!F.lock) for (const q of [0, 2]) { const j1 = F.v[q] + F.o[q] * y; F.o[q] = e * (F.o[q] + j1 * dt); F.v[q] = e * (F.v[q] - j1 * y * dt); }
       g.t[0] = A[0] + F.o[0]; g.t[1] = A[1]; g.t[2] = A[2] + F.o[2];
