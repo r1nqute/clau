@@ -68,6 +68,8 @@ python3 -m http.server 8000      # http://localhost:8000
 | `node tools/grip.mjs dunker shooter 3` | 쥔 공과 손바닥 사이가 벌어지는 순간 |
 | `node tools/clip.mjs 2` | 팔다리가 상대 몸을 파고드는 순간 |
 | `node tools/sane.mjs 3` | 있을 수 없는 자세, 멈춘 동작, 숫자 오류 |
+| `node tools/rom.mjs 4 60` | 어깨, 팔꿈치, 손목이 사람의 가동 범위를 벗어나는 순간 |
+| `node tools/human.mjs 3 1 1 dunker,blocker shooter,dribbler rush` | 손이 느린 사람을 흉내 낸 봇의 공격당 득점. `rush`는 돌진만, `skill`은 기술과 덩크 타이밍까지, `shoot`는 빈 곳 슛까지 |
 
 `tools/app.mjs`는 헤드리스 크롬으로 실제 화면을 열어 조작합니다. `menus.mjs`는 메뉴를, `fullgame.mjs`는 경기 한 판을 끝까지 돌려 봅니다.
 
