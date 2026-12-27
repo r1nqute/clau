@@ -29,19 +29,29 @@ in vec4 vC;
 #endif
 #ifdef PARK
 #define OCK 6.
+#define DIRK .6
 #ifdef LM
 uniform sampler2D uLS;
 #endif
 #else
 #define OCK 1.6
-uniform sampler2D uBan; uniform int uBanM,uClkM; uniform vec3 uClk;
+#define DIRK 1.05
+uniform sampler2D uBan; uniform int uBanM,uClkM,uPadM; uniform ivec3 uWalM; uniform vec3 uClk;
+// 콘크리트 블록 벽(40x20cm)에 두껍게 칠한 페인트: 오목한 줄눈, 블록마다 조금씩 다른 면, 공 자국
+void cmu(vec3 Ng,inout vec3 N,inout vec3 al,inout float ro,inout float jo){ bool sx=abs(Ng.x)>.5; float u=sx?vP.z:vP.x; vec2 q=vec2(u/.4,vP.y/.2); q.x+=.5*mod(floor(q.y),2.); vec2 c=floor(q),f=fract(q); vec2 d=min(f,1.-f)*vec2(.4,.2); float fw=max(length(vec2(dFdx(u),dFdy(u))),length(vec2(dFdx(vP.y),dFdy(vP.y)))); const float J=.0058; float aa=max(fw*.75,.0009),k=min(1.,J*1.6/aa); vec2 m=(1.-smoothstep(vec2(J-aa),vec2(J+aa),d))*k; float jm=max(m.x,m.y); vec2 sl=(1.-smoothstep(J*.4,J*1.9,abs(d-J*.75)))*(1.-smoothstep(.0025,.011,fw)); vec2 t=sl*vec2(f.x<.5?-1.:1.,f.y<.5?-1.:1.)*.62; float id=hash12(c+3.1),i2=hash12(c.yx+11.7); t+=(vec2(id,i2)-.5)*.022; float pz=vnoise(vec2(u,vP.y)*310.)*.6+vnoise(vec2(u,vP.y)*140.)*.4,pn=1.-smoothstep(.0012,.006,fw); t+=(vec2(vnoise(vec2(u,vP.y)*230.+5.),vnoise(vec2(u,vP.y)*230.+71.))-.5)*.16*pn; vec3 T1=sx?vec3(0,0,1):vec3(1,0,0); N=normalize(N+T1*t.x+vec3(0,1,0)*t.y); al*=.965+.07*id; al*=1.-.07*smoothstep(.62,.9,pz)*pn; al*=1.-.30*jm; jo=1.-.34*jm; ro=clamp(ro+(i2-.5)*.07+jm*.12,.05,1.);
+ // 아래쪽 벽에는 공과 신발이 스친 자국
+ float y=vP.y; if(y<2.3){ float s1=smoothstep(.70,.90,vnoise(vec2(u*1.9,y*4.6)+3.))*smoothstep(.35,.7,vnoise(vec2(u*37.,y*31.))),s2=smoothstep(.80,.92,vnoise(vec2(u*5.+y*7.,y*2.2-u)*vec2(1.,6.))); al*=1.-(.17*s1+.12*s2)*smoothstep(2.0,.2,y); ro+=.06*s1; } }
 // 벽시계: 글자판 그림 위에 시침·분침·초침
 vec3 clk(vec2 q,vec3 al){ if(dot(q,q)>.99) discard; float aa=length(fwidth(q))*.6+.002; for(int i=0;i<3;i++){ float a=uClk[i],L=i==0?.50:i==1?.76:.82,w=i==0?.045:i==1?.030:.010; vec2 d=vec2(sin(a),cos(a)); float t=dot(q,d),c=abs(q.x*d.y-q.y*d.x),e=max(c-w*(1.-.35*sat(t/L)),max(t-L,-.16-t)); al=mix(al,i==2?vec3(.42,.03,.02):vec3(.015),1.-smoothstep(-aa,aa,e)); } return mix(al,vec3(.02),1.-smoothstep(.05-aa,.05+aa,length(q))); }
 #endif
 void main(){ if(uFlip<0.&&vP.y<.002) discard; vec4 m0=texelFetch(uMat,ivec2(0,vM),0),m1=texelFetch(uMat,ivec2(1,vM),0),m2=texelFetch(uMat,ivec2(2,vM),0); vec3 V=normalize(cameraPosition-vP),N=normalize(vN); vec2 uv=vUv*m1.x; vec3 al=m0.rgb; float ro=m1.y,ml=m1.w;
  if(m0.w>=0.){ vec3 t=texture(uTA,vec3(uv,m0.w)).rgb; float l=lum(t)/max(m2.w,.004); al*=mix(vec3(1.),m2.y>.5?t/max(m2.w,.004):vec3(l),m2.y>.5?1.:min(m2.z*2.,1.)); vec3 q=texture(uTN,vec3(uv,m0.w)).rgb; ro=mix(m1.y,m1.z,q.b); N=perturb(N,vP,uv,(q.rg*2.-1.)*m2.x); }
 #if defined(GYM) && !defined(LM) && !defined(RIM)
- { vec4 bn=texture(uBan,vM==uClkM?vec2((6.+vUv.x)/7.,(1.-vUv.y)*.5):vec2(vUv.x*6./7.,1.-vUv.y)); if(vM==uBanM) al=mix(bn.rgb,bn.rgb*al/vec3(.42,.06,.055),.25)*.92; else if(vM==uClkM) al=clk(vUv*2.-1.,bn.rgb); }
+ { vec4 bn=texture(uBan,vM==uPadM?vec2((vP.z<14.?vP.x:-vP.x)/7.2+.5,(2.+clamp(1.-(vP.y-.56)/1.03,.004,.996))/3.):vM==uClkM?vec2((6.+vUv.x)/7.,(1.-vUv.y)/3.):vec2(vUv.x*6./7.,(1.-vUv.y)*2./3.)); if(vM==uPadM){ if(abs(vN.z)>.35){ al=mix(al,vec3(.74,.71,.63)*(.82+.25*vnoise(vP.xy*60.)),bn.r*.95); al=mix(al,vec3(.72,.20,.045),bn.b*(1.-bn.r)); } } else if(vM==uBanM) al=mix(bn.rgb,bn.rgb*al/vec3(.42,.06,.055),.25)*.92; else if(vM==uClkM) al=clk(vUv*2.-1.,bn.rgb); }
+#endif
+ float jo=1.;
+#if defined(GYM) && defined(LM)
+ if(vM==uWalM.x||vM==uWalM.y||vM==uWalM.z) cmu(normalize(vN),N,al,ro,jo);
 #endif
  // 때와 얼룩: 아래쪽과 모서리로 갈수록 짙다
  float g=fbm(vP.xz*.7+vP.y*.9+3.)*.5+fbm(vP.zy*2.3)*.5; al*=mix(1.,.80+.34*g,.55*(1.-ml)); ro=clamp(ro+(g-.5)*.14,.05,1.);
@@ -50,6 +60,8 @@ void main(){ if(uFlip<0.&&vP.y<.002) discard; vec4 m0=texelFetch(uMat,ivec2(0,vM
 #else
  vec3 E=vC.rgb;
 #endif
+ // 빛은 위에서 온다: 위를 보는 결은 밝고 아래를 보는 결은 어둡다
+ E*=clamp(1.+(N.y-normalize(vN).y)*DIRK,.35,1.7)*jo;
  vec3 sun=vec3(0.); float nl=sat(dot(N,uSunDir)); 
 #ifdef PARK
 #ifdef LM
@@ -121,7 +133,7 @@ export class Stage {
     // 재질표
     const n = M.mats.length, d = new Float32Array(n * 3 * 4); M.mats.forEach((k, i) => { const m = def.mats[k] || {}; const c = m.c || [.5, .5, .5]; d.set([...c, m.t ? names.indexOf(m.t) : -1, m.s || 1, m.r ? m.r[0] : .6, m.r ? m.r[1] ?? m.r[0] : .8, m.m || 0, m.n ?? 1, m.full ? 1 : 0, m.v ?? .35, m.t ? def.lum[m.t] || .2 : .2], i * 12); }); const mt = new T.DataTexture(d, 3, n, T.RGBAFormat, T.FloatType); mt.needsUpdate = true;
     await Promise.all(['Num', 'Head'].map(f => document.fonts.load('40px ' + f, '가A0').catch(() => 0))); const ban = def.banner ? await g.tex(def.banner(), true) : null;
-    const S = { uBan: { value: ban }, uBanM: { value: M.mats.indexOf('banner') }, uClkM: { value: M.mats.indexOf('clock') }, uClk: { value: new T.Vector3() }, uTA: { value: ta }, uTN: { value: tn }, uMat: { value: mt }, uLM: { value: lm }, uLMx: { value: new T.Vector3(...(def.amb || [1, 1, 1])).multiplyScalar(M.meta.lmMax || 1) }, uDrop: { value: new T.Vector3() } }; this.S = S; U.uSunDir.value.set(...M.meta.sun).normalize(); U.uSunCol.value.set(...def.sun);
+    const S = { uBan: { value: ban }, uBanM: { value: M.mats.indexOf('banner') }, uClkM: { value: M.mats.indexOf('clock') }, uPadM: { value: def.banner ? M.mats.indexOf('wallpad') : -1 }, uWalM: { value: ['walllo', 'wallhi', 'stripe'].map(n => M.mats.indexOf(n)) }, uClk: { value: new T.Vector3() }, uTA: { value: ta }, uTN: { value: tn }, uMat: { value: mt }, uLM: { value: lm }, uLMx: { value: new T.Vector3(...(def.amb || [1, 1, 1])).multiplyScalar(M.meta.lmMax || 1) }, uDrop: { value: new T.Vector3() } }; this.S = S; U.uSunDir.value.set(...M.meta.sun).normalize(); U.uSunCol.value.set(...def.sun);
     const mk = (nm, fs, uni, defs = {}, o = {}) => { const ge = this.geo(pk, nm); return [ge, g.mat(SVS, fs, { ...S, ...ge.userData.r, ...uni }, { defines: defs, side: T.DoubleSide, ...o })]; };
     const put = (nm, fs, uni, defs, o, opt = {}) => { if (!pk.a[nm + '.p']) return null; const [ge, m] = mk(nm, fs, uni, defs, o); const me = new T.Mesh(ge, m); this.meshes[nm] = me; g.add(me, { main: m, shadow: null, refl: opt.refl === false ? null : m, env: opt.env === false ? null : m }, opt); return me; };
     put('lm', SFS, {}, { LM: 1 }, {}, { order: 2 }); put('vc', SFS, {}, {}, {}, { order: 2 }); put('rim', SFS, {}, { RIM: 1 }, {}, { order: 1 });

@@ -9,7 +9,7 @@ export const LEVELS = [
 // 선수마다 다른 공격 성향. th: 슛을 아끼는 정도, cd: 드리블 기술 간격, sb/sp/he: 스텝백·스핀·헤지테이션 비율, chain: 연속 기술, go: 돌파 전 재는 시간
 export const STYLE = {
   shooter: { th: -.02, cd: .95, sb: .46, sp: .08, he: .08, chain: .30, size: 1.0 }, dribbler: { th: .20, cd: .62, sb: .22, sp: .16, he: .16, chain: .62, size: .8 },
-  dunker: { th: .16, cd: 1.0, sb: .05, sp: .22, he: .22, chain: .22, size: .55 }, blocker: { th: .10, cd: 1.9, sb: .06, sp: .26, he: .06, chain: 0, size: .5 } };
+  dunker: { th: .24, cd: 1.0, sb: .05, sp: .22, he: .22, chain: .22, size: .55 }, blocker: { th: .10, cd: 1.9, sb: .06, sp: .26, he: .06, chain: 0, size: .5 } };
 export class AI {
   constructor(p, level = 1) { this.p = p; this.L = LEVELS[level]; this.S = STYLE[p.ch.id]; p.raw = Math.max(0, this.L.bite - .28); this.h = []; this.reset(); }
   reset() { this.tT = 0; this.mode = 'size'; this.side = rnd() < .5 ? 1 : -1; this.sideT = 0; this.moveCd = rand(.3, .9); this.rel = 0; this.seen = 0; this.jumped = false; this.shotSeen = -1; this.biteK = null; this.h.length = 0; this.wait = 0; this.pumpCd = 0; this.stT = rand(.4, 1.4); this.plan = null; this.sizeT = rand(.3, 1.3) * (this.S ? this.S.size : 1); }

@@ -24,10 +24,17 @@ def load():
 def sun(a, x, y):
     """해 원반을 떼어내고(주변 하늘로 채움) 해의 수직 조도를 구한다"""
     r = 90; yy, xx = np.mgrid[y-r*2:y+r*2, x-r*3:x+r*3]; dl = (np.pi/H)*(2*np.pi/W)*np.cos((.5-(yy+.5)/H)*np.pi); p = a[y-r*2:y+r*2, x-r*3:x+r*3]; d = np.hypot((yy-y), (xx-x)*np.cos(np.radians(15))); ring = np.median(p[(d > 80) & (d < 100)], 0); m = d < 80; E = ((p[m]-ring).clip(0)*dl[m][:, None]).sum(0); lim = ring*1.4; k = np.clip((80-d)/25, 0, 1)[..., None]; p[:] = np.minimum(p, lim)*k+np.minimum(p, np.maximum(lim*6*np.exp(-np.clip(d-60, 0, None)/60.)[..., None]+lim, 0))*(1-k); return E[::-1], ring[::-1]
+def air(a):
+    """나무와 산을 메운 매끈한 하늘색(고도 -6..90도)을 12비트로 담는다. 위 절반은 높은 여덟 자리, 아래 절반은 낮은 네 자리. 8비트 하늘의 계단과 압축 얼룩을 지울 때 쓴다"""
+    r1 = int(96/180*H)//4*4; c = np.clip(cv2.resize(a[:r1], (W//4, r1//4), interpolation=cv2.INTER_AREA)/14, 0, 1)**(1/3); n = 160; P = np.concatenate([c[:, -n:], c, c[:, :n]], 1); l = P.mean(-1); G = lambda q, s: cv2.GaussianBlur(q, (0, 0), s)
+    hi = G(cv2.dilate(cv2.medianBlur((l*255).astype(np.uint8), 5).astype(np.float32)/255, np.ones((41, 61))), 12); w = np.clip((G(l, 1)/hi-.79)/.08, 0, 1)*np.clip((.020-G(np.abs(l-G(l, 4)), 3))/.012, 0, 1); w = cv2.erode(w.astype(np.float32), np.ones((5, 5)))*G((P[..., 0] > P[..., 2]*.96).astype(np.float32), 2); w = np.clip((w-.35)*1.6, 0, 1); w *= np.clip(np.minimum.accumulate(cv2.dilate(w, np.ones((25, 25))), 0)*1.5-.3, 0, 1)      # 꼭대기부터 이어진 하늘만
+    o = None
+    for s in (1.6, 4, 10, 26, 70, 160): k = G(w, s); v = G(P*w[..., None], s)/np.maximum(k, 1e-6)[..., None]; o, m = (v, np.clip((k-.45)/.4, 0, 1)) if o is None else (o*m[..., None]+v*(1-m[..., None]), np.maximum(m, np.clip((k-.05)/.25, 0, 1)))
+    v = np.clip(np.round(cv2.resize(o[:, n:-n], (512, 136), interpolation=cv2.INTER_AREA)*4095), 0, 4095).astype(np.uint16); f = f'{OUT}/park_air.webp'; cv2.imwrite(f, np.concatenate([v >> 4, (v & 15) << 4], 0).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 101]); print('하늘색', os.path.getsize(f)//1024, 'KB')
 if __name__ == '__main__':
     a, x, y, el = load(); E, ring = sun(a, x, y); v, u = np.mgrid[0:H, 0:W]; th = (.5-(v+.5)/H)*np.pi; dw = np.cos(th)*(np.pi/H)*(2*np.pi/W); up = th > 0; Es = (a*(dw*np.sin(th).clip(0))[..., None]).sum((0, 1))[::-1]; print('해 칸', x, '고도', round(el, 2), '해 조도(수직)', E.round(3), '하늘 조도(수평)', Es.round(3), '해 주변', ring.round(2), '최대', a.max())
     np.save(f'{SP}/work/bake/park_bg.npy', a[..., ::-1].astype(np.float16)); s = cv2.resize(a, (4096, 2048), interpolation=cv2.INTER_AREA); cv2.imwrite(f'{SP}/work/bake/park_env.hdr', s)
-    mx = 14.; enc = lambda q: (np.clip(q/mx, 0, 1)**(1/3)*255+np.random.default_rng(0).random(q.shape)-.5).clip(0, 255).round().astype(np.uint8)
+    air(a); mx = 14.; enc = lambda q: (np.clip(q/mx, 0, 1)**(1/3)*255+np.random.default_rng(0).random(q.shape)-.5).clip(0, 255).round().astype(np.uint8)
     # 띠: 고도 -26..34도는 8192폭(고품질)과 4096폭, 하늘 전체는 1024폭
     r0, r1 = int((90-34)/180*H), int((90+26)/180*H); b = a[r0:r1]; os.makedirs(OUT, exist_ok=True)
     cv2.imwrite(f'{OUT}/park_band8.webp', enc(b), [cv2.IMWRITE_WEBP_QUALITY, 82]); cv2.imwrite(f'{OUT}/park_band4.webp', enc(cv2.resize(b, (4096, (r1-r0)//2), interpolation=cv2.INTER_AREA)), [cv2.IMWRITE_WEBP_QUALITY, 84]); cv2.imwrite(f'{OUT}/park_sky.webp', enc(cv2.resize(a[:H//2+600], (2048, 662), interpolation=cv2.INTER_AREA)), [cv2.IMWRITE_WEBP_QUALITY, 92]); print('띠', b.shape, [os.path.getsize(f'{OUT}/park_{k}.webp')//1024 for k in ('band8', 'band4', 'sky')], 'KB', r0, r1)
