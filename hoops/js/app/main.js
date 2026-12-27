@@ -29,7 +29,7 @@ async function open(map, ids) {
 }
 const need = async ids => { for (const id of ids) if (!E.has.has(id)) { const e = E; metas[id] = await e.w.char(id); e.has.add(id); } };
 async function warm() { const g = E.g; await g.warm(k => bar(.15 + k * .75)); E.w.update(1 / 60); g.frame(E.st); bar(1); await frame1(); }
-function mk(a, b, rule) { srand((Math.random() * 1e9) | 0); const m = new Match(CPU.db, metas, a, b, rule), cols = [CHARS[a].col, a === b ? ALT[b] : CHARS[b].col]; E.w.src = null; E.w.gazeAt = null; E.w.bind(m, cols); m.cols = cols; cam.snap(); rec.clear(); Q = RP = null; slow = 1; sc = ''; FN = [0, 0, 0, 0]; M = m; m.on(event); return m; }
+function mk(a, b, rule) { srand(URLQ.has('seed') ? +URLQ.get('seed') : (Math.random() * 1e9) | 0); const m = new Match(CPU.db, metas, a, b, rule), cols = [CHARS[a].col, a === b ? ALT[b] : CHARS[b].col]; E.w.src = null; E.w.gazeAt = null; E.w.bind(m, cols); m.cols = cols; cam.snap(); rec.clear(); Q = RP = null; slow = 1; sc = ''; FN = [0, 0, 0, 0]; M = m; m.on(event); return m; }
 // ---- 화면마다 준비 ----
 function toTitle() { const L = [...E.has], a = L[Math.floor(Math.random() * L.length)], R = L.filter(x => x !== a), b = R.length ? R[Math.floor(Math.random() * R.length)] : a; const m = mk(a, b, { target: 99 }); ais = m.P.map(p => new AI(p, 2)); m.start(); D = { k: Math.floor(Math.random() * 4), t: 0 }; go('title'); snd.music(true); snd.ambience(null); }
 let swapN = 0; async function toPick(fresh = true) { const n = ++swapN, e = E, ids = [cfg.me, cfg.op]; if (fresh) { go('pick'); snd.music(true); snd.ambience(null); } await need(ids).catch(fail); if (n !== swapN || E !== e || state !== 'pick') return; const m = mk(...ids, {}); m.phase = 'idle'; ais = []; pose.stand(m, cam); }

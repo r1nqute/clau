@@ -106,14 +106,14 @@ export class PlayerView {
   }
   dispose(keep) { this.noHead(false); for (const o of this.objs) { this.g.remove(o); o.geometry.dispose(); if (!keep) for (const m of Object.values(o.userData.m)) if (m) m.dispose(); } this.cm.boneTex.dispose(); }
   // 1인칭: 내 머리는 본 화면에서만 빼고 그림자와 반사에는 남긴다
-  noHead(b) { if (this._nh === b) return; this._nh = b; for (const o of this.headObjs) { const m = o.userData.m; if (b) { m._main = m.main; m.main = null; } else if (m._main) { m.main = m._main; m._main = null; } } }
+  noHead(b) { if (this._nh === b) return; this._nh = b; for (const o of this.headObjs) { const m = o.userData.m; if (b) { m._main = m.main; m.main = null; } else if (m._main) { m.main = m._main; m._main = null; } } const B = this.cm.parts.body; B.setDrawRange(0, b ? B.userData.nBody : Infinity); }
   show(v) { for (const o of this.objs) o.userData.off = !v; }
   bone(n) { return this.rig.ix[n]; }
   update(dt) {
     const g = this.g, st = this.st, cm = this.cm, rig = this.rig; this.age += dt; cm.updateBones(); if (this.cloth) this.cloth.step(dt); else for (const k of 'js') { const c = cm.clothTargets(k); cm.clothWrite(k, c.X); } this.face(dt); cm.updateFace(); this.light(); if (this.hair) this.hair.update(dt);
   }
   // 주변광 + 멀리 있는 천장등을 구면조화에 담는다
-  light() { const h = this.rig.bp(this.rig.ix.spine02, this._c || (this._c = [0, 0, 0])), s = this.sh; this.st.shAt(h[0], h[1], h[2], s); const R = this.st.rank; if (R) for (let i = 8; i < R.length; i++) { const l = R[i].l, x = l[0] - h[0], y = l[1] - h[1], z = l[2] - h[2], d2 = x * x + y * y + z * z, d = Math.sqrt(d2), e = 51.4 * y / d / d2 / Math.PI; addDir(s, x / d, y / d, z / d, e, e * .93, e * .84); } const v = this.S.uSH.value; for (let k = 0; k < 9; k++) v[k].set(s[k * 3], s[k * 3 + 1], s[k * 3 + 2]); }
+  light() { const h = this.rig.bp(this.rig.ix.spine02, this._c || (this._c = [0, 0, 0])), s = this.sh; this.st.shAt(h[0], h[1], h[2], s); const R = this.st.rank; if (R) for (let i = 8; i < R.length; i++) { const l = R[i].l, x = l[0] - h[0], y = l[1] - h[1], z = l[2] - h[2], d2 = x * x + y * y + z * z, d = Math.sqrt(d2), e = 51.4 * y / d / d2 / Math.PI; addDir(s, x / d, y / d, z / d, e, e * .93, e * .84); } const v = this.S.uSH.value, F = this.st.def.fill || 1; for (let k = 0; k < 9; k++) v[k].set(s[k * 3] * F, s[k * 3 + 1] * F, s[k * 3 + 2] * F); }
   face(dt) {
     const w = this.cm.w, p = this.p, ex = this.expr || {}; this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 1.4 + Math.random() * 4; this.blink = 1; } this.blink = Math.max(0, this.blink - dt * 7); const b = this.blink > .5 ? (1 - this.blink) * 2 : this.blink * 2; w.blink = clamp(.13 + (ex.blink || 0) + b * .9, 0, 1); for (const k of ['jaw', 'smile', 'browDown', 'browUp', 'sneer', 'stretch', 'frown', 'press', 'squint', 'wide', 'puff']) w[k] += ((ex[k] || 0) - w[k]) * (1 - Math.exp(-dt * 9)); this.jaw.value = w.jaw;
     // 눈: 바라보는 곳
