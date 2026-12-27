@@ -42,6 +42,7 @@ export class Sound {
         case 'land': this.play('land', { p: P, v: clamp(.35 + (d.v || .5) * .5, .4, .9), r: R(.92, 1.06), w: .6 }); if (gym && Math.random() < .4) this.play('squeak', { p: P, v: .16, r: .9, t: .03, gap: .1 }); break;
         case 'thud': this.play('fall', { p: P, v: .95, w: .7 }); this.play('breath', { p: P, v: .30, r: .85, t: .08 }); break;
         case 'swipe': this.play('whoosh', { p: P, v: .22, k: 0, r: R(1.1, 1.3) }); break; case 'poke': this.play('slap', { p: P, v: .22, r: R(.8, .95) }); break;
+        case 'body': if (d.v > .8) { this.play('dribo', { p: d.p, v: clamp(d.v * .075, .06, .45), r: R(.64, .78), gap: .07, w: .3 }); this.play('cloth', { p: d.p, v: clamp(d.v * .05, .05, .3), r: R(1, 1.2), gap: .12 }); } break;
         case 'steal': this.play('slap', { p: P, v: .55, r: .92 }); break; case 'block': this.play('slap', { p: d.at, v: 1, r: .82 }); this.play('boom', { v: .42, w: .2 }); break;
         case 'bump': this.play('cloth', { p: d.p, v: clamp(d.v * .16, .2, .8), r: .85 }); this.play('land', { p: d.p, v: clamp(d.v * .05, .05, .3), r: 1.25, gap: .2 }); break;
         case 'own': this.play('catch', { p: P, v: .5, r: R(.92, 1.05) }); break; case 'fake': this.play('cloth', { p: P, v: .4 }); break; case 'move': this.play('cloth', { p: P, v: .38, r: R(1, 1.2) }); break; case 'release': this.play('cloth', { p: P, v: .25, r: 1.2 }); break;
