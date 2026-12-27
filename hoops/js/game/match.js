@@ -1,6 +1,6 @@
 // 경기: 공의 주인·슛 결과·블락·스틸·리바운드·몸싸움·규칙
 import { clamp, lerp, sat, smooth, wrap, hypot2, rnd, rand, gauss, damp } from '../core/math.js';
-import { Player } from './player.js'; import { CHARS } from './chars.js'; import { Ball, plan, aim } from '../sim/ball.js'; import { C, rimDist, isThree } from '../sim/court.js'; import * as M from './moves.js';
+import { Player } from './player.js'; import { touch } from '../anim/contact.js'; import { CHARS } from './chars.js'; import { Ball, plan, aim } from '../sim/ball.js'; import { C, rimDist, isThree } from '../sim/court.js'; import * as M from './moves.js';
 export const RULE = { target: 11, clock: 14 };
 // 성공률: 능력치·거리·방해·타이밍
 export function chance(p, sh, ct, tm) {                    // ct: 방해 0~1, tm: 타이밍 품질 0~1 (1.0 = 퍼펙트)
@@ -73,7 +73,7 @@ export class Match {
     this.dt = dt; const [a, b] = this.P, B = this.ball; this.t += dt; if (this.live) this.time += dt;
     if (this.phase === 'ready') { for (const p of this.P) { p.in.eShoot = p.in.eMove = p.in.eSteal = 0; p.in.x *= .0; p.in.z *= .0; } if (this.hold) this.t = 0; else if (this.t > .7) { this.phase = 'live'; this.t = 0; this.emit('go'); } }
     for (const p of this.P) { p.intent(dt, this); if (p.pend && (p.pend.t -= dt) <= 0) { const q = p.pend; p.pend = null; if (!p.inAir) { p.knock(q.k, q.x, q.z, this); this.stats[q.by.id].ank++; q.by.energy = Math.min(1, q.by.energy + .12); this.emit('ankle', { p: q.by, o: p, k: q.k }); } } }
-    this.clamp(); this.bump(dt); this.chests(dt); for (const p of this.P) p.move(dt, this);
+    this.clamp(); this.bump(dt); this.chests(dt); for (const p of this.P) p.move(dt, this); this.limbs(dt);
     for (const p of this.P) { const y = p.an.root[1]; p.vy = clamp((y - (p.ry ?? y)) / dt, -5, 5); p.ry = y; }
     this.part(dt); this.shots(dt); this.steals(dt);
     if (this.ballOwner) { const h = this.ballOwner.hd; B.p[0] = h.p[0]; B.p[1] = h.p[1]; B.p[2] = h.p[2]; B.v = h.v.slice(); B.q = h.q; if (this.needClear && isThree(this.ballOwner.x, this.ballOwner.z)) { this.needClear = false; this.emit('clear', { p: this.ballOwner }); } B.settle(dt); }
@@ -101,6 +101,11 @@ export class Match {
     const P = at(a), Q = at(b); let dx = Q[0] - P[0], dz = Q[2] - P[2]; const d = hypot2(dx, dz), r = .38, pen = (r - d) * sat((.62 - Math.abs(Q[1] - P[1])) / .2); if (pen <= 0) return; const ox = b.an.x - a.an.x, oz = b.an.z - a.an.z, ol = hypot2(ox, oz) || 1, k = sat(d / r); dx = dx / (d || 1) * k + ox / ol * (1 - k); dz = dz / (d || 1) * k + oz / ol * (1 - k); const l = hypot2(dx, dz) || 1; dx /= l; dz /= l;
     const wa = (b.s.str + 30) * (a.act && a.act.warp ? .15 : 1), wb = (a.s.str + 30) * (b.act && b.act.warp ? .15 : 1), push = pen * Math.min(1, dt * 20);
     for (const [p, s, w] of [[a, -1, wa], [b, 1, wb]]) { const m = push * w / (wa + wb) * s, A = p.body, c = Math.cos(p.an.yaw), n = Math.sin(p.an.yaw), f = s * pen * 300 * dt; A.x += dx * m; A.z += dz * m; p.an.x += dx * m; p.an.z += dz * m; const v = (A.vx * dx + A.vz * dz) * s; if (v < 0) { const e = v * s * Math.min(1, dt * 14); A.vx -= dx * e; A.vz -= dz * e; } p.an.leanV[0] += (dx * n + dz * c) * f; p.an.leanV[1] += (dx * c - dz * n) * f; }
+  }
+  // 팔다리가 상대 몸에 닿으면 비켜나고, 비킬 수 없는 만큼은 서로를 밀어낸다
+  limbs(dt) {
+    const [a, b] = this.P, [rx, rz, p, q] = touch(dt, a, b, this.ballOwner === a ? b : a), l = hypot2(rx, rz); if (l < .004) return; const ux = q.an.x - p.an.x, uz = q.an.z - p.an.z, ul = hypot2(ux, uz) || 1, w = Math.max(0, (rx * ux + rz * uz) / ul), v = Math.min(2.2 * dt, w * Math.min(1, dt * 16)), kp = q.s.str + 30, kq = p.s.str + 30, fp = p.act && p.act.warp ? .15 : 1, fq = q.act && q.act.warp ? .15 : 1; if (v <= 0) return;
+    for (const [s, d, k] of [[p, -1, kp * fp], [q, 1, kq * fq]]) { const m = d * v * k / (kp + kq) / ul; s.body.x += ux * m; s.body.z += uz * m; s.an.x += ux * m; s.an.z += uz * m; }
   }
   // 몸싸움
   bump(dt) {

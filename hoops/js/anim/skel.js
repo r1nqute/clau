@@ -67,9 +67,9 @@ export class Rig {
   }
   jointG(j, o) { const c = []; for (let i = j; i >= 0; i = JPAR[i]) c.push(i); o[0] = o[1] = o[2] = 0; o[3] = 1; for (let i = c.length - 1; i >= 0; i--) qmul(o, o, this.L, 0, 0, c[i] * 4); return o; }
   // 발목을 T로, 발 방향을 Q로 (없으면 그대로)
-  legIK(k, T, Q) {
+  legIK(k, T, Q, to = null) {
     const B = this.legb[k], L = this.L, gh = this.jointG(0, [0, 0, 0, 1]), gu = [0, 0, 0, 1], gl = [0, 0, 0, 1], gf = [0, 0, 0, 1], x = [0, 0, 0]; qmul(gu, gh, L, 0, 0, B.j * 4); qmul(gl, gu, L, 0, 0, B.j * 4 + 4); if (Q) for (let i = 0; i < 4; i++) gf[i] = Q[i]; else qmul(gf, gl, L, 0, 0, B.j * 4 + 8);
-    qrot(x, gu, [1, 0, 0]); const over = this.twoBone(this.bp(B.u1), this.bp(B.s1), this.bp(B.f), T, gu, gl, x, .06); qinvmul(L, gh, gu, B.j * 4); qinvmul(L, gu, gl, B.j * 4 + 4); qinvmul(L, gl, gf, B.j * 4 + 8); this.legs(L, k); this.fk(this.legTree[k]); return over;
+    qrot(x, gu, [1, 0, 0]); const over = this.twoBone(this.bp(B.u1), this.bp(B.s1), this.bp(B.f), T, gu, gl, x, .06, to); qinvmul(L, gh, gu, B.j * 4); qinvmul(L, gu, gl, B.j * 4 + 4); qinvmul(L, gl, gf, B.j * 4 + 8); this.legs(L, k); this.fk(this.legTree[k]); return over;
   }
   // 손목을 T로 뻗을 때 팔꿈치가 자연스럽게 향하는 쪽(가슴 기준): 아래면 뒤, 앞이면 아래, 위면 앞, 모두 조금 바깥
   elbowDir(k, T) {
@@ -95,6 +95,11 @@ export class Rig {
       this.jointG(A.j, gc); qmul(gu, gc, L, 0, 0, (A.j + 1) * 4); qmul(gl, gu, L, 0, 0, (A.j + 2) * 4); qmul(gh, gl, L, 0, 0, (A.j + 3) * 4); if (Q && it === 0) qslerp(gh, gh, Q, w); if (it === 0) this._q = gh.slice(); qrot(x, gl, [0, k === 'L' ? -1 : 1, 0]);
       over = this.twoBone(this.bp(A.u1), this.bp(A.f1), this.bp(A.w), this._t, gu, gl, x, .08, far > .01 ? this.elbowDir(k, this._t) : null, far); qinvmul(L, gc, gu, (A.j + 1) * 4); qinvmul(L, gu, gl, (A.j + 2) * 4); qinvmul(L, gl, this._q, (A.j + 3) * 4); this.arms(L, k); this.fk(this.armTree[k]);
     } return over;
+  }
+  // 손목을 T로, 팔꿈치를 to 쪽으로. 손이 향한 방향은 그대로 둔다
+  armTo(k, T, to) {
+    const A = this.arm[k], L = this.L, gc = [0, 0, 0, 1], gu = [0, 0, 0, 1], gl = [0, 0, 0, 1], gh = [0, 0, 0, 1], x = [0, 0, 0]; this.jointG(A.j, gc); qmul(gu, gc, L, 0, 0, (A.j + 1) * 4); qmul(gl, gu, L, 0, 0, (A.j + 2) * 4); qmul(gh, gl, L, 0, 0, (A.j + 3) * 4); qrot(x, gl, [0, k === 'L' ? -1 : 1, 0]);
+    const over = this.twoBone(this.bp(A.u1), this.bp(A.f1), this.bp(A.w), T, gu, gl, x, .08, to); qinvmul(L, gc, gu, (A.j + 1) * 4); qinvmul(L, gu, gl, (A.j + 2) * 4); qinvmul(L, gl, gh, (A.j + 3) * 4); this.arms(L, k); this.fk(this.armTree[k]); return over;
   }
   palmPos(k, o = [0, 0, 0], up = 0) { const w = this.arm[k].w, P = this.palm[k], v = [P.p[0] + P.n[0] * up, P.p[1] + P.n[1] * up, P.p[2] + P.n[2] * up]; qrot(o, this.GQ, v, 0, w * 4, 0); o[0] += this.GP[w * 3]; o[1] += this.GP[w * 3 + 1]; o[2] += this.GP[w * 3 + 2]; return o; }
   palmNormal(k, o = [0, 0, 0]) { return qrot(o, this.GQ, this.palm[k].n, 0, this.arm[k].w * 4, 0); }
