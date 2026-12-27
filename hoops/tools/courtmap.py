@@ -38,7 +38,7 @@ def surface(cr):
     edge = np.minimum(np.minimum(X+10.5, 10.5-X), np.minimum(Z+3.5, 31.5-Z)); hgt = .5+(fbm(h, w, 6, 3, .42, 9)-.5)*1.5
     for a, b, r, k in ((6.0, 7.3, 1.35, .42), (-7.4, 5.0, 1.5, .46), (2.7, 13.2, 1.0, .36), (-3.6, 1.0, .75, .32), (8.4, 14.8, 1.3, .4), (-8.6, 13.0, 1.2, .4), (-2.4, 20.5, 1.4, .4), (5.5, 23.5, 1.2, .4), (0.6, -2.4, .9, .34)): hgt -= k*np.exp(-(((X-a)/1.35)**2+(Z-b)**2)/r**2)
     hgt = np.clip(hgt+(fine-.5)*.10, 0, 1); patch = np.zeros((h, w), np.float32)
-    for a, b, u, v in ((-5.2, 9.6, 1.5, 1.05), (7.2, 1.0, 1.1, 1.5), (3.6, 18.6, 1.7, .9), (-8.9, 16.5, 1.2, 1.8)): m = np.maximum(np.abs(X-a+.05*np.sin(Z*5))/u, np.abs(Z-b+.05*np.sin(X*6))/v); patch = np.maximum(patch, np.clip((1.03-m)/.03, 0, 1))
+    for a, b, u, v, g in ((-5.2, 9.6, 1.25, .80, .05), (7.2, 1.0, .85, 1.25, -.07), (3.6, 18.6, 1.4, .75, .03), (-8.9, 16.5, .9, 1.5, -.04)): c_, s_ = np.cos(g), np.sin(g); x_, z_ = (X-a)*c_-(Z-b)*s_, (X-a)*s_+(Z-b)*c_; e = (fine-.5)*.10; qx, qz = np.abs(x_)+e-u+.10, np.abs(z_)+e*.8-v+.10; sd = np.hypot(np.maximum(qx, 0), np.maximum(qz, 0))+np.minimum(np.maximum(qx, qz), 0)-.10; patch = np.maximum(patch, np.clip(.5-sd/.05, 0, 1))
     o = np.stack([patch, wear, hgt], -1); return (o*255+.5).astype(np.uint8)
 def leaves():
     S = 512; o = np.zeros((S, S*4, 4), np.float32); yy, xx = np.mgrid[0:S, 0:S]; u, v = (xx+.5)/S*2-1, 1-(yy+.5)/S*2; r, a = np.hypot(u, v+.15), np.arctan2(u, v+.15); nz = fbm(S, S, 14, 4, .6, 21); nz2 = fbm(S, S, 40, 3, .6, 22)

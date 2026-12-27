@@ -26,7 +26,7 @@ uniform vec3 uSunDir,uSunCol; uniform vec3 uSH[9]; uniform vec4 uLamp[8]; unifor
 uniform mat4 uLampM[4]; uniform highp sampler2DShadow uLampS; uniform highp sampler2D uLampD; uniform vec2 uLampTx;
 uniform mat4 uSunM; uniform highp sampler2DShadow uSunS; uniform vec2 uSunTx; uniform vec4 uCast[2];
 #ifdef PARK
-uniform mat4 uSunM2; uniform highp sampler2DShadow uSunS2; uniform highp sampler2D uSunD2; uniform vec2 uSunTx2;
+uniform highp sampler2D uSunD; uniform sampler2D uMask; uniform vec4 uMaskR; float gLod=0.;
 #endif
 vec3 shE(vec3 n){return max(uSH[0]*.282095+uSH[1]*(.488603*n.y)+uSH[2]*(.488603*n.z)+uSH[3]*(.488603*n.x)+uSH[4]*(1.092548*n.x*n.y)+uSH[5]*(1.092548*n.y*n.z)+uSH[6]*(.315392*(3.*n.z*n.z-1.))+uSH[7]*(1.092548*n.x*n.z)+uSH[8]*(.546274*(n.x*n.x-n.y*n.y)),vec3(0.));}
 float box1(float x,float a,float b,float w){return sat((x-a)/w+.5)-sat((x-b)/w+.5);}
@@ -39,16 +39,21 @@ float gobo(vec3 p){
 #ifdef GYM
  float t=(-12.-p.x)/uSunDir.x; if(t<0.) return 0.; vec3 q=p+uSunDir*t; float w=max(t*.0093,.004); vec2 sh=uSunDir.yz/-uSunDir.x*.34; float y=box1(q.y,5.,7.9-sh.x,w); if(y<=0.) return 0.; float k=floor((q.z-.8)/3.3); k=clamp(k,0.,8.); float z=q.z-.8-k*3.3; if(q.z<.5||q.z>.8+9.*3.3) return 0.;
  float zb=box1(z,max(0.,-sh.y),2.6+min(0.,-sh.y),w); if(zb<=0.) return 0.; float zq=z+sh.y,yq=q.y+sh.x; float bz=0.; for(int i=1;i<4;i++) bz+=box1(zq,.65*float(i)-.03,.65*float(i)+.03,w); float by=0.; for(int i=1;i<3;i++) by+=box1(yq-5.,.9667*float(i)-.03,.9667*float(i)+.03,w); return y*zb*(1.-sat(bz))*(1.-sat(by));
+#elif defined(PARK)
+ // 해를 등진 쪽으로 바닥까지 내려가, 미리 구운 그늘 지도(나무·기둥·골대)를 읽는다
+ vec2 u=(p.xz-uSunDir.xz*(p.y/uSunDir.y)-uMaskR.xy)/uMaskR.zw; vec2 e=min(u,1.-u); if(min(e.x,e.y)<=0.) return 1.; return mix(1.,textureLod(uMask,u,gLod).r,sat(min(e.x,e.y)*40.));
 #else
  return 1.;
 #endif
 }
+#ifdef PARK
+// 해 그림자: 가린 물체까지의 거리로 번짐을 정한다(발밑은 또렷, 머리 그림자는 흐릿)
+float sunShadow(vec3 p,vec3 n,float soft){ vec4 s=uSunM*vec4(p+n*.010,1.); vec3 u=s.xyz*.5+.5; if(any(lessThan(u,vec3(.002)))||any(greaterThan(u.xy,vec2(.998)))||u.z>.999) return 1.; float z=0.,c=0.; for(int i=0;i<8;i++){ float d=textureLod(uSunD,u.xy+VG[i]*uSunTx.y*7.5,0.).r; if(d<u.z-.0007){ z+=d; c+=1.; } } if(c<.5) return 1.; float pen=clamp((u.z-z/c)*38.*uSunTx.y,uSunTx.x*.9,uSunTx.y*9.)*soft,v=0.; for(int i=0;i<NTAP;i++) v+=texture(uSunS,vec3(u.xy+VG[i]*pen,u.z-.0006)); return v/float(NTAP); }
+#else
 float sunShadow(vec3 p,vec3 n,float soft){
  vec3 q=p+n*.012; vec4 s=uSunM*vec4(q,1.); vec3 u=s.xyz/s.w*.5+.5; float v=1.; if(all(greaterThan(u,vec3(.002)))&&all(lessThan(u,vec3(.998)))){ v=0.; float r=uSunTx.x*soft; for(int i=0;i<8;i++) v+=texture(uSunS,vec3(u.xy+VG[i]*r,u.z-.0006)); v*=.125; }
-#ifdef PARK
- s=uSunM2*vec4(q,1.); u=s.xyz/s.w*.5+.5; if(all(greaterThan(u,vec3(.001)))&&all(lessThan(u,vec3(.999)))){ float bz=0.,bn=0.; for(int i=0;i<6;i++){ float d=texture(uSunD2,u.xy+VG[i*2]*uSunTx2.x*14.).r; if(d<u.z-.0008){ bz+=d; bn+=1.; } } if(bn>0.){ float pen=clamp((u.z-bz/bn)*uSunTx2.y,1.2,16.)*uSunTx2.x,w=0.; for(int i=0;i<NTAP;i++) w+=texture(uSunS2,vec3(u.xy+VG[i]*pen,u.z-.0007)); v=min(v,w/float(NTAP)); } }
-#endif
  return v; }
+#endif
 // 천장등 i의 가림(0~1). 등의 크기와 가린 물체까지의 거리로 번짐을 정한다
 float lampVis(int i,vec3 p,vec3 n,float mul){
  vec4 s=uLampM[i]*vec4(p+n*.014,1.); if(s.w<=0.) return 1.; vec3 u=s.xyz/s.w; if(any(greaterThan(abs(u.xy),vec2(.985)))) return 1.; u=u*.5+.5; vec2 o=vec2(float(i&1),float(i>>1))*.5; vec2 b=u.xy*.5+o; float dR=s.w,z=0.,c=0.,sr=.18*uLampTx.y/dR; vec2 lo=o+uLampTx.x*1.5,hi=o+.5-uLampTx.x*1.5;

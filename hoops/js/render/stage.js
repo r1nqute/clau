@@ -5,7 +5,7 @@ const SVS = `in vec3 p; in vec4 nm; in vec2 uv0;
 #ifdef LM
 in vec2 uv1; out vec2 vUv2;
 #else
-in vec3 c0; out vec3 vC;
+in vec4 c0; out vec4 vC;
 #endif
 uniform vec3 uLo,uHi,uDrop; uniform vec4 uUvR; out vec3 vP,vN; out vec2 vUv; flat out int vM;
 void main(){ vec3 w=mix(uLo,uHi,p); vec3 n=nm.xyz;
@@ -23,9 +23,17 @@ void main(){ vec3 w=mix(uLo,uHi,p); vec3 n=nm.xyz;
 const SFS = `precision highp float; precision highp sampler2DArray; ${COMMON}${LIGHT}${ENV}
 uniform sampler2DArray uTA,uTN; uniform sampler2D uMat; uniform float uTime,uFlip; in vec3 vP,vN; in vec2 vUv; flat in int vM; out vec4 o;
 #ifdef LM
-uniform sampler2D uLM; uniform float uLMx; in vec2 vUv2;
+uniform sampler2D uLM; uniform vec3 uLMx; in vec2 vUv2;
 #else
-in vec3 vC;
+in vec4 vC;
+#endif
+#ifdef PARK
+#define OCK 6.
+#ifdef LM
+uniform sampler2D uLS;
+#endif
+#else
+#define OCK 1.6
 #endif
 void main(){ if(uFlip<0.&&vP.y<.002) discard; vec4 m0=texelFetch(uMat,ivec2(0,vM),0),m1=texelFetch(uMat,ivec2(1,vM),0),m2=texelFetch(uMat,ivec2(2,vM),0); vec3 V=normalize(cameraPosition-vP),N=normalize(vN); vec2 uv=vUv*m1.x; vec3 al=m0.rgb; float ro=m1.y,ml=m1.w;
  if(m0.w>=0.){ vec3 t=texture(uTA,vec3(uv,m0.w)).rgb; float l=lum(t)/max(m2.w,.004); al*=mix(vec3(1.),m2.y>.5?t/max(m2.w,.004):vec3(l),m2.y>.5?1.:min(m2.z*2.,1.)); vec3 q=texture(uTN,vec3(uv,m0.w)).rgb; ro=mix(m1.y,m1.z,q.b); N=perturb(N,vP,uv,(q.rg*2.-1.)*m2.x); }
@@ -34,15 +42,29 @@ void main(){ if(uFlip<0.&&vP.y<.002) discard; vec4 m0=texelFetch(uMat,ivec2(0,vM
 #ifdef LM
  vec3 E=texture(uLM,vUv2).rgb; E=E*E*E*uLMx;
 #else
- vec3 E=vC;
+ vec3 E=vC.rgb;
 #endif
- vec3 sun=vec3(0.); float nl=sat(dot(N,uSunDir)); if(nl>0.&&uSunCol.r>0.){ float s=gobo(vP); if(s>.002) sun=uSunCol*nl*s*sunShadow(vP,N,1.2); }
- float NoV=sat(dot(N,V))+1e-4; vec3 f0=mix(vec3(.04),al,ml); vec3 R=reflect(-V,N); vec2 ab=envBRDF(ro,NoV); float occ=sat(lum(E)*1.6+.08); vec3 sp=envSpec(boxR(vP,R),ro)*(f0*ab.x+ab.y)*occ; if(ro<.5) sp+=roomSpec(vP,R,ro*ro)*(f0*ab.x+ab.y)*occ*.6;
+ vec3 sun=vec3(0.); float nl=sat(dot(N,uSunDir)); 
+#ifdef PARK
+#ifdef LM
+ float S0=texture(uLS,vUv2).r;
+#else
+ float S0=vC.a;
+#endif
+ if(S0>.003) sun=uSunCol*S0*clamp(nl/max(dot(normalize(vN),uSunDir),.16),0.,2.2)*sunShadow(vP,normalize(vN),1.2);
+#else
+ if(nl>0.&&uSunCol.r>0.){ float s=gobo(vP); if(s>.002) sun=uSunCol*nl*s*sunShadow(vP,N,1.2); }
+#endif
+ float NoV=sat(dot(N,V))+1e-4; vec3 f0=mix(vec3(.04),al,ml); vec3 R=reflect(-V,N); vec2 ab=envBRDF(ro,NoV); float occ=sat(lum(E)*OCK+.08); vec3 sp=envSpec(boxR(vP,R),ro)*(f0*ab.x+ab.y)*occ; if(ro<.5) sp+=roomSpec(vP,R,ro*ro)*(f0*ab.x+ab.y)*occ*.6;
+
+#ifdef PARK
+ if(lum(sun)>.002){ vec3 H=normalize(uSunDir+V); float a2=max(ro*ro,.02); sp+=sun*PI*D_GGX(a2*a2,sat(dot(N,H)))*V_Smith(a2,NoV,nl+.02)*F_Schlick(f0,sat(dot(V,H))); }
+#endif
  vec3 c=al*(1.-ml)*(E+sun)+sp; o=vec4(enc(c),vP.y); }`;
 // 코트 바닥: 단풍나무 쪽마루 + 도장 + 광택 코팅
 const FFS = `#define CAPK 2.4
 precision highp float; precision highp sampler2DArray; ${COMMON}${LIGHT}${ENV}
-uniform sampler2DArray uTA,uTN; uniform sampler2D uLM,uR0,uR1,uR2,uR3,uLogo; uniform float uLMx,uTime,uFocal,uFlip,uWet; uniform vec2 uRes; uniform vec3 uKey,uBorder,uLine; uniform vec2 uLay; in vec3 vP,vN; in vec2 vUv,vUv2; flat in int vM; out vec4 o;
+uniform sampler2DArray uTA,uTN; uniform sampler2D uLM,uR0,uR1,uR2,uR3,uLogo; uniform vec3 uLMx; uniform float uTime,uFocal,uFlip,uWet; uniform vec2 uRes; uniform vec3 uKey,uBorder,uLine; uniform vec2 uLay; in vec3 vP,vN; in vec2 vUv,vUv2; flat in int vM; out vec4 o;
 float ln(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(d));}
 vec3 refl(vec2 u,float lod){ lod=clamp(lod,0.,3.); vec3 a,b; if(lod<1.){a=texture(uR0,u).rgb;b=texture(uR1,u).rgb;} else if(lod<2.){a=texture(uR1,u).rgb;b=texture(uR2,u).rgb;} else {a=texture(uR2,u).rgb;b=texture(uR3,u).rgb;} return mix(a,b,fract(min(lod,2.999))); }
 void main(){ if(uFlip<0.) discard; vec3 V=cameraPosition-vP; float dist=length(V); V/=dist; vec2 p=vP.xz; vec2 fw=vec2(length(vec2(dFdx(p.x),dFdy(p.x))),length(vec2(dFdx(p.y),dFdy(p.y)))); float aa=max(max(fw.x,fw.y)*.75,.0012);
@@ -87,28 +109,32 @@ void main(){ vec3 c=vec3(0.),V=normalize(cameraPosition-vP); if(uKind==0){ float
  o=vec4(enc(c),vP.y); }`;
 export class Stage {
   constructor(g) { this.g = g; this.meshes = {}; }
-  geo(pk, nm, light) { const a = pk.a, g = new T.BufferGeometry(), i = pk.info[nm + '.p'], u = pk.info[nm + '.uv'], at = (n, k, z) => new T.BufferAttribute(a[n], k, z); g.setAttribute('position', at(nm + '.p', 3, true)); g.setAttribute('p', at(nm + '.p', 3, true)); g.setAttribute('nm', at(nm + '.n', 4, true)); g.setAttribute('uv0', at(nm + '.uv', 2, true)); if (a[nm + '.uv2']) g.setAttribute('uv1', at(nm + '.uv2', 2, true)); if (a[nm + '.c']) { const f = pk.f32(nm + '.c'); g.setAttribute('c0', new T.BufferAttribute(f, f.length / (a[nm + '.p'].length / 3), false)); } g.setIndex(at(nm + '.i', 1)); g.userData.r = { uLo: { value: v3(i.lo) }, uHi: { value: v3(i.hi) }, uUvR: { value: new T.Vector4(u.lo[0], u.lo[1], u.hi[0], u.hi[1]) } }; g.boundingSphere = new T.Sphere(new T.Vector3(), 1e4); return g; }
+  geo(pk, nm, light) { const a = pk.a, g = new T.BufferGeometry(), i = pk.info[nm + '.p'], u = pk.info[nm + '.uv'], at = (n, k, z) => new T.BufferAttribute(a[n], k, z); g.setAttribute('position', at(nm + '.p', 3, true)); g.setAttribute('p', at(nm + '.p', 3, true)); g.setAttribute('nm', at(nm + '.n', 4, true)); g.setAttribute('uv0', at(nm + '.uv', 2, true)); if (a[nm + '.uv2']) g.setAttribute('uv1', at(nm + '.uv2', 2, true)); if (a[nm + '.c']) { const f = pk.f32(nm + '.c'), A = this.def.amb; if (A) for (let k = 0; k < f.length; k += 4) { f[k] *= A[0]; f[k + 1] *= A[1]; f[k + 2] *= A[2]; } g.setAttribute('c0', new T.BufferAttribute(f, f.length / (a[nm + '.p'].length / 3), false)); } g.setIndex(at(nm + '.i', 1)); g.userData.r = { uLo: { value: v3(i.lo) }, uHi: { value: v3(i.hi) }, uUvR: { value: new T.Vector4(u.lo[0], u.lo[1], u.hi[0], u.hi[1]) } }; g.boundingSphere = new T.Sphere(new T.Vector3(), 1e4); return g; }
   async load(def, base, prog = () => { }) {
     const g = this.g, U = g.U; this.def = def; g.defs = { [def.def]: 1 }; const names = def.tex, [buf, lm, ta, tn] = await Promise.all([fetch(`${base}maps/${def.id}.png`).then(r => r.arrayBuffer()), g.tex(`${base}maps/${def.id}_lm.webp`, false, true), g.array(names.map(n => def.noA && def.noA[n] ? null : `${base}tex/${n}_a.webp`), true), g.array(names.map(n => `${base}tex/${n}_n.webp`), false)]); const pk = this.pk = await readPack(buf), M = this.M = pk.meta; prog(1);
     // 재질표
     const n = M.mats.length, d = new Float32Array(n * 3 * 4); M.mats.forEach((k, i) => { const m = def.mats[k] || {}; const c = m.c || [.5, .5, .5]; d.set([...c, m.t ? names.indexOf(m.t) : -1, m.s || 1, m.r ? m.r[0] : .6, m.r ? m.r[1] ?? m.r[0] : .8, m.m || 0, m.n ?? 1, m.full ? 1 : 0, m.v ?? .35, m.t ? def.lum[m.t] || .2 : .2], i * 12); }); const mt = new T.DataTexture(d, 3, n, T.RGBAFormat, T.FloatType); mt.needsUpdate = true;
-    const S = { uTA: { value: ta }, uTN: { value: tn }, uMat: { value: mt }, uLM: { value: lm }, uLMx: { value: M.meta.lmMax || 1 }, uDrop: { value: new T.Vector3() } }; this.S = S; U.uSunDir.value.set(...M.meta.sun).normalize(); U.uSunCol.value.set(...def.sun);
+    const S = { uTA: { value: ta }, uTN: { value: tn }, uMat: { value: mt }, uLM: { value: lm }, uLMx: { value: new T.Vector3(...(def.amb || [1, 1, 1])).multiplyScalar(M.meta.lmMax || 1) }, uDrop: { value: new T.Vector3() } }; this.S = S; U.uSunDir.value.set(...M.meta.sun).normalize(); U.uSunCol.value.set(...def.sun);
     const mk = (nm, fs, uni, defs = {}, o = {}) => { const ge = this.geo(pk, nm); return [ge, g.mat(SVS, fs, { ...S, ...ge.userData.r, ...uni }, { defines: defs, side: T.DoubleSide, ...o })]; };
     const put = (nm, fs, uni, defs, o, opt = {}) => { if (!pk.a[nm + '.p']) return null; const [ge, m] = mk(nm, fs, uni, defs, o); const me = new T.Mesh(ge, m); this.meshes[nm] = me; g.add(me, { main: m, shadow: null, refl: opt.refl === false ? null : m, env: opt.env === false ? null : m }, opt); return me; };
     put('lm', SFS, {}, { LM: 1 }, {}, { order: 2 }); put('vc', SFS, {}, {}, {}, { order: 2 }); put('rim', SFS, {}, { RIM: 1 }, {}, { order: 1 });
     if (def.floor === 'gym') { const lg = await g.tex(def.logo(), false, true); put('floor', FFS, { uLogo: { value: lg }, uWet: { value: 0 }, uKey: { value: v3(def.key) }, uBorder: { value: v3(def.border) }, uLine: { value: v3(def.line) }, uLay: { value: new T.Vector2(names.indexOf('white_maple_veneer'), 0) } }, { LM: 1 }, {}, { order: 5, refl: false, env: false }); const m = put('floor', SFS, {}, { LM: 1 }, {}, { refl: false }); if (m) { m.userData.m = { main: null, shadow: null, refl: null, env: m.material }; } }
     this.scr = document.createElement('canvas'); this.scr.width = 512; this.scr.height = 256; this.scrT = new T.CanvasTexture(this.scr); this.scrT.minFilter = T.LinearFilter; this.scrT.generateMipmaps = false; this.nl = { value: 0 }; const em = (nm, k) => { const [ge, m] = mk(nm, EFS, { uKind: { value: k }, uScr: { value: this.scrT }, uNoLamp: k === 0 ? this.nl : { value: 0 } }); const me = new T.Mesh(ge, m); g.add(me, { main: m, refl: k === 0 ? null : m, env: k === 0 || k === 1 ? null : m }, { order: 3 }); return me; }; if (pk.a['lamp.p']) { this.lampMesh = em('lamp', 0); em('winglass', 1); em('score', 2); em('exitsign', 3); }
     this.led = { value: 0 }; for (const [nm, b] of [['boardback', 1], ['board', 0], ['far_boardback', 1], ['far_board', 0]]) put(nm, GFS, { uBack: { value: b }, uLed: nm.startsWith('far') ? { value: 0 } : this.led }, {}, { transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }, { order: 20 + b, env: false });
-    this.probe = { c: pk.f32('probe'), ...M.probe }; this.planar = def.floor === 'gym' || def.planar; if (def.setup) def.setup(this, g, pk); this.makeVolume(); this.makeFlare(); U.uEnvLo.value.set(...def.room[0]); U.uEnvHi.value.set(...def.room[1]); g.captureEnv(new T.Vector3(...def.envAt), g.scene, 256); Object.assign(g.post, def.post || {}); this.drawScore({ a: 'HOME', b: 'AWAY', s: [0, 0], c: 14 });
+    this.probe = { c: pk.f32('probe'), ...M.probe }; if (def.amb) for (let k = 0; k < this.probe.c.length; k++) this.probe.c[k] *= def.amb[k % 3]; this.planar = def.floor === 'gym' || def.planar; this.SVS = SVS; this.SFS = SFS; if (def.setup) await def.setup(this, g, pk, base); this.makeVolume(); this.makeFlare(); U.uEnvLo.value.set(...def.room[0]); U.uEnvHi.value.set(...def.room[1]); g.captureEnv(new T.Vector3(...def.envAt), g.scene, 256); Object.assign(g.post, def.post || {}); this.drawScore({ a: 'HOME', b: 'AWAY', s: [0, 0], c: 14 });
   }
   // 탐침 보간: 위치의 주변광(구면조화)
   shAt(x, y, z, o) { const P = this.probe, f = [x, y, z].map((v, i) => clamp((v - P.lo[i]) / (P.hi[i] - P.lo[i]) * (P.n[i] - 1), 0, P.n[i] - 1.001)), i0 = f.map(Math.floor), t = f.map((v, i) => v - i0[i]); o.fill(0); for (let k = 0; k < 8; k++) { const ix = i0[0] + (k & 1), iy = i0[1] + (k >> 1 & 1), iz = i0[2] + (k >> 2), w = (k & 1 ? t[0] : 1 - t[0]) * (k >> 1 & 1 ? t[1] : 1 - t[1]) * (k >> 2 ? t[2] : 1 - t[2]); if (w < 1e-4) continue; const b = ((iz * P.n[1] + iy) * P.n[0] + ix) * 27; for (let j = 0; j < 27; j++) o[j] += P.c[b + j] * w; } return o; }
-  makeVolume() { const g = this.g, U = g.U; this.volume = null; if (this.def.def !== 'GYM') return; this.volume = g.full(`#define GYM 1\nprecision highp float; in vec2 vUv; out vec4 o; ${COMMON}${LIGHT} uniform sampler2D td; uniform mat4 uIP,uIV; uniform vec3 uCam; uniform float uTime,uDen;
-      void main(){ float z=texture(td,vUv).r; vec4 q=uIP*vec4(vUv*2.-1.,z*2.-1.,1.); vec3 vp=q.xyz/q.w; vec3 w=(uIV*vec4(vp,1.)).xyz; vec3 rd=w-uCam; float L=length(rd); rd/=L; vec3 lo=vec3(-12.,0.,-4.),hi=vec3(-1.4,7.95,31.); vec3 a=(lo-uCam)/rd,b=(hi-uCam)/rd; vec3 mn=min(a,b),mx=max(a,b); float t0=max(max(mn.x,mn.y),max(mn.z,0.)),t1=min(min(mx.x,mx.y),min(mx.z,L)); vec3 s=vec3(0.); if(t1>t0){ float n=float(VSTEP),dt=(t1-t0)/n,j=ign(gl_FragCoord.xy); float c=dot(rd,uSunDir); float ph=mix(.30,1.,pow(c*.5+.5,3.))+.9*pow(max(c,0.),12.); for(int i=0;i<VSTEP;i++){ vec3 p=uCam+rd*(t0+dt*(float(i)+j)); float gb=gobo(p); if(gb>.01){ float du=.65+.7*vnoise(p.xz*1.1+p.y*.8+uTime*.05); vec4 sc=uSunM*vec4(p,1.); vec3 u=sc.xyz/sc.w*.5+.5; float v=1.; if(all(greaterThan(u,vec3(.002)))&&all(lessThan(u,vec3(.998)))) v=texture(uSunS,vec3(u.xy,u.z-.001)); s+=gb*v*du*dt; } } s*=uSunCol*ph*uDen; } o=vec4(s,1.); }`, { ...U, td: { value: null }, uIP: { value: g.cam.projectionMatrixInverse }, uIV: { value: g.cam.matrixWorld }, uCam: { value: g.cam.position }, uDen: { value: this.def.volD || .010 } }, { defines: { VSTEP: Math.max(8, g.Q.vol) } }); }
+  makeVolume() { const g = this.g, U = g.U; this.volume = null; const vb = this.def.vol || { lo: [-12, 0, -4], hi: [-1.4, 7.95, 31] }; this.volume = g.full(`precision highp float; in vec2 vUv; out vec4 o; ${COMMON}${LIGHT} uniform sampler2D td; uniform mat4 uIP,uIV; uniform vec3 uCam; uniform float uTime,uDen;
+      void main(){ float z=texture(td,vUv).r; vec4 q=uIP*vec4(vUv*2.-1.,z*2.-1.,1.); vec3 vp=q.xyz/q.w; vec3 w=(uIV*vec4(vp,1.)).xyz; vec3 rd=w-uCam; float L=length(rd); rd/=L; vec3 lo=vec3(${vb.lo.map(v => v.toFixed(2))}),hi=vec3(${vb.hi.map(v => v.toFixed(2))}); vec3 a=(lo-uCam)/rd,b=(hi-uCam)/rd; vec3 mn=min(a,b),mx=max(a,b); float t0=max(max(mn.x,mn.y),max(mn.z,0.)),t1=min(min(mx.x,mx.y),min(mx.z,L)); vec3 s=vec3(0.);
+#ifdef PARK
+ gLod=1.6;
+#endif
+ if(t1>t0){ float n=float(VSTEP),dt=(t1-t0)/n,j=ign(gl_FragCoord.xy); float c=dot(rd,uSunDir); float ph=mix(.30,1.,pow(c*.5+.5,3.))+.9*pow(max(c,0.),12.); for(int i=0;i<VSTEP;i++){ vec3 p=uCam+rd*(t0+dt*(float(i)+j)); float gb=gobo(p); if(gb>.01){ float du=.65+.7*vnoise(p.xz*1.1+p.y*.8+uTime*.05); vec4 sc=uSunM*vec4(p,1.); vec3 u=sc.xyz/sc.w*.5+.5; float v=1.; if(all(greaterThan(u,vec3(.002)))&&all(lessThan(u,vec3(.998)))) v=texture(uSunS,vec3(u.xy,u.z-.001)); s+=gb*v*du*dt; } } s*=uSunCol*ph*uDen; } o=vec4(s,1.); }`, { ...U, td: { value: null }, uIP: { value: g.cam.projectionMatrixInverse }, uIV: { value: g.cam.matrixWorld }, uCam: { value: g.cam.position }, uDen: { value: this.def.volD || .010 } }, { defines: { VSTEP: Math.max(8, g.Q.vol) } }); }
   // 렌즈 번짐: 등마다 별빛 모양을 얹고, 가려지면 사라진다
   makeFlare() { const g = this.g, L = this.def.flares(this.M.meta), n = L.length, ge = new T.InstancedBufferGeometry(); ge.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); ge.setIndex([0, 1, 2, 0, 2, 3]); const a = new Float32Array(n * 4), b = new Float32Array(n * 4); L.forEach((l, i) => { a.set([...l.p, l.s], i * 4); b.set([...l.c, l.k || 0], i * 4); }); ge.setAttribute('aP', new T.InstancedBufferAttribute(a, 4)); ge.setAttribute('aC', new T.InstancedBufferAttribute(b, 4)); ge.instanceCount = n;
-    const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, transparent: true, blending: T.AdditiveBlending, uniforms: { td: { value: null }, k: { value: 1 }, uRes: g.U.uRes }, vertexShader: `in vec4 aP,aC; uniform sampler2D td; uniform vec2 uRes; out vec2 q; out vec3 c; out float kd; void main(){ bool inf=aC.w>.5; vec3 wp=inf?cameraPosition+aP.xyz*150.:aP.xyz; vec4 s=projectionMatrix*viewMatrix*vec4(wp,1.); vec3 n=s.xyz/s.w; float vis=0.; float asp=uRes.x/uRes.y; if(s.w>0.&&abs(n.x)<1.12&&abs(n.y)<1.12){ for(int i=0;i<9;i++){ vec2 o=vec2(float(i%3)-1.,float(i/3)-1.)*(inf?.006:.10*projectionMatrix[1][1]/s.w*.8); vec2 u=(n.xy+o*vec2(1./asp,1.))*.5+.5; if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))) continue; float d=textureLod(td,u,0.).r; vis+=step(n.z*.5+.5-(inf?-1.:.0004)*0.-(inf?0.:.0003),d+(inf?.00002:0.)); } vis/=9.; } float dist=inf?1.:length(wp-cameraPosition); vec3 dir=normalize(cameraPosition-wp); float fc=inf?1.:pow(clamp(-(-dir.y),0.,1.),.0)*clamp(-dir.y*1.8+.12,0.,1.); float sz=inf?.55:aP.w*clamp(7./dist,.25,1.6); c=aC.rgb*vis*fc*(inf?1.:clamp(6./dist,.35,1.8)); q=position.xy; kd=aC.w; float lum=max(c.r,max(c.g,c.b)); gl_Position=lum<1e-4?vec4(2.,2.,2.,1.):vec4(n.xy+position.xy*sz*vec2(1./asp,1.),0.,1.); }`,
-      fragmentShader: `precision highp float; in vec2 q; in vec3 c; in float kd; out vec4 o; uniform float k; void main(){ float r=length(q); if(r>1.) discard; float f=pow(1.-r,3.); float a=atan(q.y,q.x); float core=.0022/(r*r+.0016)*f; float st=0.; for(int i=0;i<3;i++){ float an=float(i)*1.0472+.26; vec2 d=vec2(cos(an),sin(an)); float x=dot(q,d),y=dot(q,vec2(-d.y,d.x)); st+=exp(-abs(y)*150.)*exp(-abs(x)*4.6); } float an=exp(-abs(q.y)*170.)*exp(-abs(q.x)*2.4); float ring=exp(-pow((r-.62)*26.,2.))*.05; vec3 hz=vec3(.5+.5*cos(r*22.+vec3(0.,2.1,4.2)))*ring; o=vec4(c*k*(core*.55+st*f*.16+an*f*.10*vec3(.75,.9,1.2)+f*f*.030+hz*f*.35),1.); }` });
+    const m = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, transparent: true, blending: T.AdditiveBlending, uniforms: { td: { value: null }, k: { value: 1 }, uRes: g.U.uRes }, vertexShader: `in vec4 aP,aC; uniform sampler2D td; uniform vec2 uRes; out vec2 q; out vec3 c; out float kd; void main(){ bool inf=aC.w>.5; vec3 wp=inf?cameraPosition+aP.xyz*43.:aP.xyz; vec4 s=projectionMatrix*viewMatrix*vec4(wp,1.); vec3 n=s.xyz/s.w; float vis=0.; float asp=uRes.x/uRes.y; if(s.w>0.&&abs(n.x)<1.12&&abs(n.y)<1.12){ for(int i=0;i<9;i++){ vec2 o=vec2(float(i%3)-1.,float(i/3)-1.)*(inf?.006:.10*projectionMatrix[1][1]/s.w*.8); vec2 u=(n.xy+o*vec2(1./asp,1.))*.5+.5; if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))) continue; float d=textureLod(td,u,0.).r; vis+=step(n.z*.5+.5-(inf?-1.:.0004)*0.-(inf?0.:.0003),d+(inf?.00002:0.)); } vis/=9.; } float dist=inf?1.:length(wp-cameraPosition); vec3 dir=normalize(cameraPosition-wp); float fc=inf?1.:pow(clamp(-(-dir.y),0.,1.),.0)*clamp(-dir.y*1.8+.12,0.,1.); float sz=inf?.55:aP.w*clamp(7./dist,.25,1.6); c=aC.rgb*vis*fc*(inf?1.:clamp(6./dist,.35,1.8)); q=position.xy; kd=aC.w; float lum=max(c.r,max(c.g,c.b)); vec2 ce=n.xy; if(aC.w>1.5){ ce=n.xy*-aP.w; sz=aC.w-1.5; c=aC.rgb*vis*smoothstep(1.15,.35,length(n.xy)); } gl_Position=lum<1e-4?vec4(2.,2.,2.,1.):vec4(ce+position.xy*sz*vec2(1./asp,1.),0.,1.); }`,
+      fragmentShader: `precision highp float; in vec2 q; in vec3 c; in float kd; out vec4 o; uniform float k; void main(){ float r=length(q); if(r>1.) discard; if(kd>1.5){ float a=atan(q.y,q.x); float h=r/(cos(mod(a+.2,1.0472)-.5236)*1.1); float e=smoothstep(.93,.86,h); o=vec4(c*k*e*(.35+.65*h*h)*vec3(1.,1.,1.),1.); return; } float f=pow(1.-r,3.); float a=atan(q.y,q.x); float core=.0022/(r*r+.0016)*f; float st=0.; for(int i=0;i<3;i++){ float an=float(i)*1.0472+.26; vec2 d=vec2(cos(an),sin(an)); float x=dot(q,d),y=dot(q,vec2(-d.y,d.x)); st+=exp(-abs(y)*150.)*exp(-abs(x)*4.6); } float an=exp(-abs(q.y)*170.)*exp(-abs(q.x)*2.4); float ring=exp(-pow((r-.62)*26.,2.))*.05; vec3 hz=vec3(.5+.5*cos(r*22.+vec3(0.,2.1,4.2)))*ring; o=vec4(c*k*(core*.55+st*f*.16+an*f*.10*vec3(.75,.9,1.2)+f*f*.030+hz*f*.35),1.); }` });
     this.flare = new T.Mesh(ge, m); this.flare.frustumCulled = false; this.flareScene = new T.Scene(); this.flareScene.add(this.flare);
   }
   // 가까운 천장등을 골라 그림자 카메라를 맞춘다
@@ -117,6 +143,6 @@ export class Stage {
     for (let i = 0; i < 4; i++) { const L = this.lamps[i]; if (i >= n) { L.w = 0; U.uLampW.value.setComponent(i, 0); continue; } const e = E[i]; L.w = clamp((e.e - cut) / (e.e * .22), 0, 1); const cam = L.cam, d = Math.hypot(e.l[0] - c[0], e.l[1] - c[1], e.l[2] - c[2]); cam.position.set(...e.l); cam.up.set(0, 0, 1); cam.lookAt(c[0], c[1], c[2]); cam.fov = 2 * Math.atan(r / d) * 57.3; cam.near = Math.max(.5, d - r - 2.2); cam.far = d + r + 1.5; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); U.uLampM.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); U.uLampW.value.setComponent(i, L.w); }
     for (let i = 0; i < 8; i++) { const e = E[i]; U.uLamp.value[i].set(...e.l, 51.4); } U.uLampTx.value.y = .5 / Math.tan(this.lamps[0].cam.fov / 114.6) * .5; U.uLampN.value = 8;
   }
-  sunFor(c, r) { const cam = this.sunCam || (this.sunCam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 60)), d = this.g.U.uSunDir.value; cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.position.set(c[0] + d.x * 20, c[1] + d.y * 20, c[2] + d.z * 20); cam.up.set(0, 1, 0); cam.lookAt(...c); cam.near = 2; cam.far = 40; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); this.g.U.uSunM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); }
+  sunFor(c, r) { const cam = this.sunCam || (this.sunCam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 60)), d = this.g.U.uSunDir.value; cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.position.set(c[0] + d.x * 20, c[1] + d.y * 20, c[2] + d.z * 20); cam.up.set(0, 1, 0); cam.lookAt(...c); cam.near = 2; cam.far = 40; this.g.U.uSunTx.value.y = .00465 / (2 * r); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); this.g.U.uSunM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); }
   drawScore(s) { const c = this.scr.getContext('2d'); if (this.def.drawScore) this.def.drawScore(c, s); this.scrT.needsUpdate = true; }
 }

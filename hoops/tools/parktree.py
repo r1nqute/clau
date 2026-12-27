@@ -37,5 +37,28 @@ def cards(ids, px=640, spp=56):
         t = time.time(); f = frame(i, v)
         for k, o in enumerate(T): o.visible_camera = k == i
         w, h = f['r']-f['l'], f['y1']-f['y0']; d = f['d']; co.rotation_euler = mathutils.Vector(B(d).tolist()).to_track_quat('-Z', 'Z' if 0 else 'Y').to_euler(); W = px if w <= h else px; H_ = int(round(W*h/w)); sc.render.resolution_x, sc.render.resolution_y = W, H_; cam.sensor_fit = 'HORIZONTAL'; cam.angle_x = 2*np.arctan(w/2/f['D']); cam.shift_x = (f['l']+f['r'])/2/w; cam.shift_y = ((f['y0']+f['y1'])/2-EYE[1])/w; sc.render.filepath = f'{BK}/tree_{i}.exr'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(sc.render.filepath); a = np.empty(W*H_*4, np.float32); im.pixels.foreach_get(a); np.save(f'{BK}/tree_{i}.npy', a.reshape(H_, W, 4)[::-1].astype(np.float16)); json.dump({k: (q.tolist() if hasattr(q, 'tolist') else q) for k, q in f.items()}, open(f'{BK}/tree_{i}.json', 'w')); print('나무', i, W, H_, round(time.time()-t, 1), 's', flush=True)
+def atlas(W=2048, H=2048):
+    """나무 그림을 한 장으로: 위 절반 = 색(세제곱근 부호화), 아래 절반 = 불투명도"""
+    import cv2; im = []; n = len(M.TREES)
+    for i in range(n): a = np.load(f'{BK}/tree_{i}.npy').astype(np.float32); f = json.load(open(f'{BK}/tree_{i}.json')); im.append((a, f))
+    def pack(k):
+        # 선반 채우기: 키가 큰 것부터
+        od = sorted(range(n), key=lambda i: -im[i][0].shape[0]); x = y = h = 0; r = {}
+        for i in od:
+            hh, ww = (int(im[i][0].shape[0]*k*im[i][1]['s']), int(im[i][0].shape[1]*k*im[i][1]['s']))
+            if x+ww+4 > W: x = 0; y += h+4; h = 0
+            if y+hh+4 > H: return None
+            r[i] = (x+2, y+2, ww, hh); x += ww+4; h = max(h, hh)
+        return r
+    for a, f in im: f['s'] = (f['r']-f['l'])/f['D']      # 화면에서 차지하는 크기에 맞춰 해상도를 나눈다
+    k = 6.
+    while pack(k) is None: k *= .985
+    R = pack(k); col = np.zeros((H, W, 3), np.float32); al = np.zeros((H, W), np.float32); out = []
+    for i, (a, f) in enumerate(im):
+        x, y, w, h = R[i]; b = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA if w < a.shape[1] else cv2.INTER_CUBIC); b = np.maximum(b, 0); A_ = np.clip(b[..., 3], 0, 1); c, m = b[..., :3].copy(), A_.copy(); acc, wa = c.copy(), m.copy()
+        for s in (1, 2, 4, 8, 16, 32): g, gm = cv2.GaussianBlur(c, (0, 0), s), cv2.GaussianBlur(m, (0, 0), s); t = np.clip(1-wa*1.02, 0, 1)*.98; acc += g*t[..., None]*.9; wa += gm*t*.9
+        col[y-2:y+h+2, x-2:x+w+2] = cv2.copyMakeBorder(acc/np.maximum(wa, 1e-5)[..., None], 2, 2, 2, 2, cv2.BORDER_REPLICATE); al[y:y+h, x:x+w] = A_; out.append(dict(x=M.TREES[i][0], z=M.TREES[i][1], l=round(f['l'], 3), r=round(f['r'], 3), y0=round(f['y0'], 3), y1=round(f['y1'], 3), u=[round(x/W, 5), round(y/H, 5), round(w/W, 5), round(h/H, 5)]))
+    e = np.clip(col/14., 0, 1)**(1/3); e = np.concatenate([e, np.repeat(al[..., None], 3, 2)], 0); e = (e*255+.5).astype(np.uint8); O = '/home/user/clau/hoops/data/maps/'; cv2.imwrite(O+'park_trees.webp', e[..., ::-1], [cv2.IMWRITE_WEBP_QUALITY, 84]); json.dump(out, open(O+'park_trees.json', 'w'), separators=(',', ':')); print('배율', round(k, 2), [r[2:] for r in R.values()], os.path.getsize(O+'park_trees.webp')//1024, 'KB'); cv2.imwrite(SP+'/shots/atlas.png', cv2.resize(e[..., ::-1], (1024, 2048), interpolation=cv2.INTER_AREA))
 if __name__ == '__main__':
+    if sys.argv[1] == 'atlas': atlas()
     if sys.argv[1] == 'cards': cards([int(k) for k in sys.argv[2].split(',')], *(int(k) for k in sys.argv[3:5]))

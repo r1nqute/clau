@@ -29,15 +29,15 @@ def denoise(a):
 def sh9(n): x, y, z = n.T; return np.stack([.282095+0*x, .488603*y, .488603*z, .488603*x, 1.092548*x*y, 1.092548*y*z, .315392*(3*z*z-1), 1.092548*x*z, .546274*(x*x-y*y)], 1)
 def main(name):
     os.makedirs(OUT, exist_ok=True); mod, g, meta = K.load(name); lm, vc, sp = K.split(g); P = Pack(); mats = []; mid = lambda n: mats.index(n) if n in mats else (mats.append(n) or len(mats)-1)
-    A = lambda p, w: np.load(f'{K.BK}/{name}_{p}_{w}.npy').astype(np.float32); passes = getattr(mod, 'PASSES', 'ab'); vcl = sum(A(p, 'vc') for p in passes); 
+    A = lambda p, w: np.load(f'{K.BK}/{name}_{p}_{w}.npy').astype(np.float32); passes = getattr(mod, 'PASSES', 'ab'); vcl = sum(A(p, 'vc') for p in passes); SC = getattr(mod, 'SUNPI', None); vs = np.clip(A('c', 'vc')@np.array([.2126, .7152, .0722])/SC, 0, 1) if SC else np.ones(len(vcl)); vcl = np.concatenate([vcl, vs[:, None]], 1); FV = getattr(mod, 'FLIPV', ()); 
     allp = np.concatenate([q['p'] for q in g.parts]); lo, hi = allp.min(0)-.01, allp.max(0)+.01; print('범위', lo.round(2), hi.round(2))
     def mesh(nm, parts, light=None, lmuv=False):
         if not parts: return
-        p, n, t, M, U = K.merge(parts); uv = np.concatenate([q['uv'] for q in parts]); mi = np.zeros(len(p), np.int8); k = 0
+        p, n, t, M, U = K.merge(parts); uv = np.concatenate([np.asarray(q['uv'])*[1, -1]+[0, 1] if q['mat'] in FV else q['uv'] for q in parts]); mi = np.zeros(len(p), np.int8); k = 0
         for q in parts: mi[k:k+len(q['p'])] = mid(q['mat']); k += len(q['p'])
         P.quant(nm+'.p', p, 16, lo, hi); P.add(nm+'.n', np.concatenate([np.round(np.clip(n, -1, 1)*127).astype(np.int8), mi[:, None]], 1)); ul, uh = uv.min(0), uv.max(0); P.quant(nm+'.uv', uv, 16, ul, uh+1e-6); P.add(nm+'.i', t.astype(np.uint32 if len(p) > 65535 else np.uint16).ravel())
         if lmuv: P.quant(nm+'.uv2', U, 16, (0, 0), (1, 1))
-        if light is not None: P.add(nm+'.c', np.concatenate([np.clip(light, 0, 30), np.ones((len(p), 1))], 1).astype(np.float16))
+        if light is not None: P.add(nm+'.c', np.concatenate([np.clip(light[:, :3], 0, 30), light[:, 3:]], 1).astype(np.float16))
         print(f'  {nm}: 정점 {len(p)} 삼각형 {len(t)}')
     FL = [q for q in lm if q['tag'] == 'floor']; mesh('floor', FL, lmuv=True); mesh('lm', [q for q in lm if q['tag'] != 'floor'], lmuv=True)
     k = 0; rim, rest, ri, re = [], [], [], []
@@ -51,5 +51,10 @@ def main(name):
     # 라이트맵
     if lm:
         L = sum(A(p, 'lm') for p in passes); L, m = denoise(L); mx = float(np.percentile(L[m].max(-1), 99.95)); im = (np.clip(L/mx, 0, 1)**(1/3)*255+np.random.default_rng(0).random(L.shape)-.5).clip(0, 255).round().astype(np.uint8)[::-1]; cv2.imwrite(f'{OUT}/{name}_lm.webp', im[..., ::-1], [cv2.IMWRITE_WEBP_QUALITY, 96]); meta['lmMax'] = mx; print('라이트맵 최대', round(mx, 2), os.path.getsize(f'{OUT}/{name}_lm.webp')//1024, 'KB')
+    # 해가 닿는 정도(정적 물체용)와 바닥 그늘 지도
+    if SC:
+        S = A('c', 'lm')@np.array([.2126, .7152, .0722])/SC; S3, _ = denoise(np.repeat(np.maximum(S, 2e-6*m)[..., None], 3, 2)); cv2.imwrite(f'{OUT}/{name}_sun.webp', (np.clip(S3[..., 0], 0, 1)*255+.5).astype(np.uint8)[::-1], [cv2.IMWRITE_WEBP_QUALITY, 90])
+        for nm, f, q in (('mask', 'court', 88), ('lawn', 'lawn', 84)): a = np.load(f'{K.BK}/{name}_{f}.npy').astype(np.float32); a = cv2.GaussianBlur(cv2.medianBlur(a, 3), (0, 0), .8); cv2.imwrite(f'{OUT}/{name}_{nm}.webp', (np.clip(a, 0, 1)*255+.5).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, q]); print(nm, a.shape, os.path.getsize(f'{OUT}/{name}_{nm}.webp')//1024, 'KB')
+        meta['mask'] = mod.MASK; meta['lawn'] = mod.LAWN
     P.meta = dict(meta=meta, mats=mats, probe={k: list(map(float, v)) if k != 'n' else list(v) for k, v in b.items()}); print(name, '저장', P.save(f'{OUT}/{name}.png')//1024, 'KB', '재질', len(mats))
 if __name__ == '__main__': main(sys.argv[1])

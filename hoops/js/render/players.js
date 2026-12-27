@@ -27,7 +27,13 @@ void lights(vec3 P,vec3 Ng){ gD=vec3(0.); gS=vec3(0.);
 #endif
   if(v>.002) shade(uSunDir,uSunCol*PI,v,.0047); } }`;
 const SKINF = HEAD + `in float vHd; uniform vec4 uHC; uniform vec4 uGr; uniform sampler2D tA,tN,tM; uniform float uNk,uM,uSweat,uHead,uDet; uniform vec3 uTone; vec3 N,Nr,V; float r1,r2,ct,cr,cav;
-void shade(vec3 L,vec3 E,float v,float sz){ vec3 nl=vec3(dot(Nr,L),dot(normalize(mix(Nr,N,.55)),L),dot(N,L)); vec3 w=vec3(.34,.14,.075); vec3 d=clamp((nl+w)/((1.+w)*(1.+w)),0.,1.); vec3 sv=vec3(pow(v,.66),pow(v,.93),v); gD+=E/PI*d*sv; float NoL=sat(nl.z); if(NoL>0.){ vec3 H=normalize(L+V); float NoH=sat(dot(N,H)),NoV=sat(dot(N,V))+1e-4,VoH=sat(dot(V,H)); float a=r1*r1+sz*.5,b=r2*r2+sz*.5; float s=.80*D_GGX(a*a,NoH)*V_Smith(a,NoV,NoL)+.20*D_GGX(b*b,NoH)*V_Smith(b,NoV,NoL); float F=F_S(.028,VoH); float sp=s*F*cav; 
+void shade(vec3 L,vec3 E,float v,float sz){ vec3 nl=vec3(dot(Nr,L),dot(normalize(mix(Nr,N,.55)),L),dot(N,L)); 
+#ifdef PARK
+ vec3 w=vec3(.15,.065,.040); vec3 d=clamp((nl+w)/((1.+w)*(1.+w)),0.,1.); vec3 sv=vec3(pow(v,.90),pow(v,.97),v);
+#else
+ vec3 w=vec3(.34,.14,.075); vec3 d=clamp((nl+w)/((1.+w)*(1.+w)),0.,1.); vec3 sv=vec3(pow(v,.66),pow(v,.93),v);
+#endif
+  gD+=E/PI*d*sv; float NoL=sat(nl.z); if(NoL>0.){ vec3 H=normalize(L+V); float NoH=sat(dot(N,H)),NoV=sat(dot(N,V))+1e-4,VoH=sat(dot(V,H)); float a=r1*r1+sz*.5,b=r2*r2+sz*.5; float s=.80*D_GGX(a*a,NoH)*V_Smith(a,NoV,NoL)+.20*D_GGX(b*b,NoH)*V_Smith(b,NoV,NoL); float F=F_S(.028,VoH); float sp=s*F*cav; 
  if(ct>0.){ float c=cr*cr+sz*.5; sp+=ct*D_GGX(c*c,NoH)*V_Smith(c,NoV,NoL)*F_S(.022,VoH); } gS+=E*sp*NoL*v; } }
 ${LOOP}
 void main(){ ${CLIP} V=normalize(cameraPosition-vP); vec3 Ng=normalize(vN); if(!gl_FrontFacing) Ng=-Ng; vec3 al=texture(tA,vUv).rgb; vec3 rel=al/max(uTone,vec3(.002)); al=mix(vec3(lum(al)),al,uGr.w)*uGr.rgb; al=mix(al,uHC.rgb*1.5,smoothstep(.05,.75,vHd+.25*(vnoise(vUv*330.)-.5))*uHC.a); vec4 q=texture(tN,vUv); vec2 t=vec2(1.-q.r*2.,q.g*2.-1.)*uNk; cav=mix(1.,smoothstep(.12,.62,q.b),uHead); float mc=.6;
