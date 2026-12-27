@@ -6,7 +6,7 @@
 작업표 한 줄: 열쇠 <탭> 모양 <탭> 프롬프트 [<탭> 이 그림만의 장수] [<탭> 이 그림만 빼고 싶은 것]
   모양: p 세로, s 가로, w 넓은 가로, t 아주 긴 세로, q 정사각
   프롬프트 안의 {이름} 은 작업표와 같은 폴더의 cast.tsv 에 적은 생김새로 바뀐다.
-작업표를 고치면 다음 바퀴부터 반영된다. <받을폴더>/<열쇠>__<장>.webp 가 이미 있으면 건너뛴다.
+작업표를 고치면 다음 바퀴부터 반영된다. 줄을 지우면 아직 못 받은 부탁도 거둬들인다. <받을폴더>/<열쇠>__<장>.webp 가 이미 있으면 건너뛴다.
 작업표 여러 개를 쉼표로 이어 적을 수 있다. 파일 이름이 STOP 인 파일이 받을폴더에 생기면 멈춘다."""
 import json, os, re, subprocess, sys, time
 
@@ -18,7 +18,7 @@ API = 'https://aihorde.net/api/v2/generate/'
 HEAD = ['-H', 'Client-Agent: illust-batch:1.0:none']
 SIZE = {'p': (832, 1216), 's': (1216, 832), 'w': (1344, 768), 't': (704, 1408), 'q': (1024, 1024)}
 MODEL = 'Anima-Turbo-v1.1'
-STYLE = 'masterpiece, best quality, score_7, safe, webtoon panel, anime key visual, clean lineart, cel shading, cinematic lighting, '
+STYLE = 'masterpiece, best quality, score_7, safe, anime key visual, clean lineart, cel shading, cinematic lighting, '
 NEG = ('worst quality, low quality, bad anatomy, bad hands, extra fingers, missing fingers, extra arms, text, speech bubble, watermark, '
        'signature, logo, nsfw, revealing clothes, photorealistic, 3d')
 
@@ -55,7 +55,8 @@ def load():
 
 def ask(kind, prompt, neg):
     w, h = SIZE[kind]
-    body = {'prompt': STYLE + prompt + ' ### ' + NEG + (', ' + neg if neg else ''), 'models': [MODEL], 'nsfw': False, 'censor_nsfw': True, 'r2': True,
+    style = STYLE + ('one single continuous scene, ' if kind in 'tpq' else '')      # 위를 비운 그림은 여러 칸으로 쪼개지기 쉽다
+    body = {'prompt': style + prompt + ' ### ' + NEG + (', ' + neg if neg else ''), 'models': [MODEL], 'nsfw': False, 'censor_nsfw': True, 'r2': True,
             'trusted_workers': False, 'slow_workers': True,
             'params': {'sampler_name': 'k_euler_a', 'cfg_scale': 1, 'steps': 12, 'width': w, 'height': h, 'n': 1, 'karras': False}}
     r = curl(['-X', 'POST', API + 'async', '-H', 'Content-Type: application/json', '-H', 'apikey: 0000000000'] + HEAD + ['--data', json.dumps(body)])
@@ -71,7 +72,10 @@ bad, told = {}, 0
 def memo(): json.dump([[list(k), v] for k, v in run.items()], open(MEMO, 'w'))
 while True:
     if os.path.exists(os.path.join(OUT, 'STOP')): log('멈춤'); break
-    todo = [w for w in load() if not os.path.exists(path(*w[0])) and w[0] not in run and bad.get(w[0], 0) < 6]
+    want = load(); keep = {w[0] for w in want}
+    for key in [k for k in run if k not in keep]:          # 이제 필요 없는 부탁은 취소해서, 남의 차례를 막지 않는다
+        curl(['-X', 'DELETE', API + 'status/' + run[key][0]] + HEAD); log('취소', *key); del run[key]; memo(); time.sleep(.5)
+    todo = [w for w in want if not os.path.exists(path(*w[0])) and w[0] not in run and bad.get(w[0], 0) < 6]
     if not todo and not run: log('끝'); break
     for key, kind, prompt, neg in todo[:max(0, MAXC - len(run))]:
         i = ask(kind, prompt, neg)

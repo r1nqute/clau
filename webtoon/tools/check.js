@@ -11,6 +11,7 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
     const p = await b.newPage({ viewport: { width: 720, height: 1600 } }), out = [];
     p.on('pageerror', e => out.push('스크립트 오류: ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/404|Failed to load/.test(m.text())) out.push('콘솔: ' + m.text()); });
     await p.goto(url.replace('{n}', n)); await p.waitForSelector('.t-strip.ready', { timeout: 40000 }); await p.addStyleTag({ content: '.vb{display:none!important}' });
+    await p.evaluate(() => document.querySelectorAll('.t-veil').forEach(b => b.click()));      // 답 가리개를 모두 걷고 본다
     const r = await p.evaluate(async () => {
       const strip = document.querySelector('.t-strip'), pics = [...strip.querySelectorAll('img')]; pics.forEach(i => i.loading = 'eager'); await Promise.all(pics.map(i => i.decode().catch(() => 0)));
       const S = strip.getBoundingClientRect(), out = [], texts = [], all = [], hit = (a, b, m = 0) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
@@ -28,12 +29,19 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
           items.slice(a + 1).forEach(o => { const pad = ['say', 'win', 'sign', 'toast', 'chat', 'typing', 'alert'].includes(o.k) ? 9 : 0; for (const t of it.t) for (const u of o.t) if (hit(t.r, { left: u.r.left - pad, right: u.r.right + pad, top: u.r.top - pad, bottom: u.r.bottom + pad }, 1)) { out.push(`${where} 겹침: ‘${t.s}’ ↔ ‘${u.s}’`); return; } });
         });
       });
+      // 걷은 가리개에 남는 '다시 가리기' 단추가 답을 덮지 않는지, 가리개가 답을 다 덮는지
+      document.querySelectorAll('.t-veil').forEach(v => {
+        const d = v.closest('.t-b'), V = v.getBoundingClientRect(), pill = !v.classList.contains('mini') && v.querySelector('span'), P = pill && pill.getBoundingClientRect(), T = [...d.querySelectorAll('.t-ov text')].filter(t => t.textContent.trim()).map(t => { const r = t.getBoundingClientRect(), z = +t.getAttribute('font-size') * r.height / Math.max(1, t.getBBox().height) || 0, c = (r.top + r.bottom) / 2; return { s: t.textContent.trim(), r: { left: r.left, right: r.right, top: c - z * .5, bottom: c + z * .5 } }; });
+        if (!v.classList.contains('off')) out.push(d.dataset.i + '번째 칸 가리개가 걷히지 않음');
+        if (P) for (const t of T) if (hit(t.r, P, 1)) { out.push(`${d.dataset.i}번째 칸 '다시 가리기'가 답을 덮음: ‘${t.s}’`); break; }
+        for (const t of T) if (hit(t.r, V, 2) && (t.r.left < V.left - 1 || t.r.right > V.right + 1 || t.r.top < V.top - 1 || t.r.bottom > V.bottom + 1)) { out.push(`${d.dataset.i}번째 칸 가리개 밖으로 답이 비어져 나옴: ‘${t.s}’`); break; }
+      });
       if (Math.abs(S.width - 720) > 1) out.push('원고 폭이 720 이 아님: ' + S.width);
       strip.querySelectorAll('.miss').forEach(f => out.push('그림을 못 불러옴: ' + f.querySelector('img').src));
       strip.querySelectorAll('.t-title').forEach(d => { const box = d.parentNode.getBoundingClientRect(); d.querySelectorAll('.lg, .lg-t, p').forEach(e => { const r = e.getBoundingClientRect(), s = e.getAttribute('aria-label') || e.textContent.trim(); if (r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom) out.push('제목 칸에서 넘침: ' + s); texts.push({ x: r.left, y: r.top + scrollY, w: r.width, h: r.height, fill: getComputedStyle(e).color, s, where: '제목 칸', sz: parseFloat(getComputedStyle(e).fontSize) }); }); });
       // 이웃한 칸끼리: 앞 칸의 글을 다음 칸에서 올라온 말풍선이 덮지 않는지
       all.forEach((a, n) => { for (const b of all.slice(n + 1)) { if (b.i > a.i + 2) break; if (b.i === a.i) continue; const t = a.t.find(t => hit(t.r, b.box, 1)), u = b.t.find(u => hit(u.r, a.box, 1)); if (t || u) out.push(`${a.where} ↔ ${b.where} 칸 사이에서 겹침: ‘${(t || a.t[0]).s}’ ↔ ‘${(u || b.t[0]).s}’`); } });
-      const st = document.createElement('style'); st.textContent = '.t-ov text{fill:transparent!important;stroke:none!important}.t-title *{visibility:hidden!important}'; document.head.append(st);
+      const st = document.createElement('style'); st.textContent = '.t-ov text{fill:transparent!important;stroke:none!important}.t-veil{visibility:hidden!important}.t-title *{visibility:hidden!important}'; document.head.append(st);
       return { out, texts, h: S.height, end: S.bottom + scrollY, n: strip.querySelectorAll('.t-b').length };
     });
     out.push(...r.out);

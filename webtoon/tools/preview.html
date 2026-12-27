@@ -3,13 +3,13 @@
 <link rel="stylesheet" href="../css/strip.css"><style>body{margin:0;background:#fff}.t-title{position:absolute;inset:0;display:grid;place-items:center;font:700 40px serif}</style>
 <div id="s"></div>
 <script>window.TOON = { list: [], eps: {}, work(w) { this.list.push(w); }, ep(id, n, f) { (this.eps[id] = this.eps[id] || {})[n] = f; } };</script>
-<script src="../js/strip.js"></script>
+<script src="../js/math.js"></script><script src="../js/strip.js"></script>
 <script>
 const q = new URLSearchParams(location.search), id = q.get('work') || 'oyeok', n = +q.get('ep') || 1, dir = '../works/' + id + '/';
 const load = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.body.append(s); });
 (async () => {
   await load(dir + 'work.js'); const w = TOON.list[0]; for (const f of [...w.files, `ep${n}.js`]) await load(dir + f);
-  await STRIP.mount(document.getElementById('s'), TOON.eps[id][n](STRIP.T), { base: dir + 'img/', meta: TOON.imgs.meta, alt: TOON.imgs.alt, title: b => { const d = document.createElement('div'); d.textContent = (b.end ? '끝 ' : '제목 ') + b.no + '화'; return d; } });
+  await STRIP.mount(document.getElementById('s'), TOON.eps[id][n](STRIP.T), { base: dir + 'img/', meta: TOON.imgs.meta, alt: TOON.imgs.alt, fonts: w.fonts, title: b => { const d = document.createElement('div'); d.textContent = (b.end ? '끝 ' : '제목 ') + b.no + '화'; return d; } });
   document.title = 'ready';
 })();
 </script>

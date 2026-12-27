@@ -3,8 +3,9 @@
 {
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)], S = window.STORE;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const main = $('#main'), works = TOON.list, DAYS = ['월', '화', '수', '목', '금', '토', '일'], calm = matchMedia('(prefers-reduced-motion:reduce)');
-  const key = (w, n) => `${w.id}-${n}`, byId = id => works.find(w => w.id === id), date = d => d.slice(2).replaceAll('-', '.'), latest = w => w.eps.map(e => e.date).sort().at(-1) || '';
+  const newest = w => w.eps.map(e => e.date).sort().at(-1) || '';
+  const main = $('#main'), works = TOON.list.map((w, i) => [w, i]).sort((a, b) => newest(b[0]).localeCompare(newest(a[0])) || a[1] - b[1]).map(x => x[0]), DAYS = ['월', '화', '수', '목', '금', '토', '일'], calm = matchMedia('(prefers-reduced-motion:reduce)');
+  const key = (w, n) => `${w.id}-${n}`, byId = id => works.find(w => w.id === id), date = d => d.slice(2).replaceAll('-', '.');
   const art = (w, n) => `works/${w.id}/site/${n}.webp`;
   const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('kankan:' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kankan:' + k, JSON.stringify(v)); } catch { /* 기억하지 못해도 된다 */ } } };
 
@@ -17,7 +18,8 @@
   const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
   const logo = (w, kind = 'full', cls = '') => {
     const L = TOON.logo && TOON.logo[w.id] && TOON.logo[w.id][kind]; if (!L) return `<span class="lg-t ${cls}">${esc(w.title)}</span>`;
-    return `<svg class="lg ${cls}" viewBox="${L.box.join(' ')}" role="img" aria-label="${esc(w.title)}" fill="currentColor"><path d="${L.ink}"/><g fill="var(--pen,#ef3a20)"><path d="${L.red}"/>${L.pen ? `<path d="${L.pen}" stroke="var(--pen,#ef3a20)" stroke-width="3.400" stroke-linejoin="round"/>` : ''}</g></svg>`;
+    const pen = TOON.logo[w.id].pen;
+    return `<svg class="lg ${cls}"${pen ? ` style="--pl:${pen[0]};--pd:${pen[1]}"` : ''} viewBox="${L.box.join(' ')}" role="img" aria-label="${esc(w.title)}" fill="currentColor"><path d="${L.ink}"/><g class="lp"><path d="${L.red}"/>${L.pen ? `<path d="${L.pen}" stroke="currentColor" stroke-width="3.400" stroke-linejoin="round"/>` : ''}</g></svg>`;
   };
 
   /* ---------- 조각들 ---------- */
@@ -38,15 +40,20 @@
 
   /* ---------- 홈 ---------- */
   function home() {
-    const first = works[0], fresh = works.flatMap(w => w.eps.map(e => ({ w, e }))).sort((a, b) => b.e.date.localeCompare(a.e.date) || a.e.n - b.e.n).slice(0, 8);
-    main.innerHTML = `
-    <section class="heroes" aria-label="추천 작품">${works.map(w => `
-      <div class="hero"><picture><source media="(max-width:520px)" srcset="${art(w, w.heroTall)}"><img src="${art(w, w.hero)}" alt="${esc(w.heroAlt || '')}" width="2000" height="1000" fetchpriority="high"></picture>
-        <div class="in"><h1>${logo(w)}</h1><p>${esc(w.line).replace(/\n/g, '<br>')}</p><div class="go"><a class="bt" data-go="${w.id}" href="${goto(w).href}">${goto(w).t}</a><a class="bt line" href="#${w.id}">작품 정보</a></div></div></div>`).join('')}</section>
+    const fresh = works.flatMap(w => w.eps.map(e => ({ w, e }))).sort((a, b) => b.e.date.localeCompare(a.e.date) || a.e.n - b.e.n).slice(0, 12);
+    main.innerHTML = `<h1 class="vh">칸칸 웹툰</h1>
+    <section class="heroes" aria-label="추천 작품"><div class="hs">${works.map(w => `
+      <div class="hero" style="--up:${w.heroUp ?? 19}vw"><picture><source media="(max-width:520px)" srcset="${art(w, w.heroTall)}"><img src="${art(w, w.hero)}" alt="${esc(w.heroAlt || '')}" width="2000" height="1000" fetchpriority="high"></picture>
+        <div class="in"><h2>${logo(w)}</h2><p>${esc(w.line).replace(/\n/g, '<br>')}</p><div class="go"><a class="bt" data-go="${w.id}" href="${goto(w).href}">${goto(w).t}</a><a class="bt line" href="#${w.id}">작품 정보</a></div></div></div>`).join('')}</div>${works.length > 1 ? `<div class="hn"><button type="button" class="ib" aria-label="앞 작품">${ic('back')}</button>${works.map((w, i) => `<button type="button" class="dot" data-i="${i}" aria-label="${esc(w.title)}"><i></i></button>`).join('')}<button type="button" class="ib" aria-label="다음 작품">${ic('next')}</button></div>` : ''}</section>
     <section class="sec" id="cont" hidden></section>
     <section class="sec"><h2>새로 올라온 회차</h2><div class="rail">${fresh.map(({ w, e }) => epCard(w, e)).join('')}</div></section>
     <section class="sec" id="works"><h2>요일별 작품</h2>
       <div class="tabs" role="tablist" aria-label="올라온 요일"></div><div id="shelf" role="tabpanel" aria-live="polite"></div></section>`;
+    /* 대표 그림 넘기기: 밀어서도, 단추로도 */
+    const hs = $('.hs'), dots = $$('.dot'); let at = 0;
+    const mark = () => { at = Math.round(hs.scrollLeft / Math.max(1, hs.clientWidth)); dots.forEach((d, i) => d.setAttribute('aria-current', i === at)); };
+    const slide = i => hs.scrollTo({ left: (i + works.length) % works.length * hs.clientWidth, behavior: calm.matches ? 'auto' : 'smooth' });
+    if (dots.length) { hs.onscroll = mark; mark(); $('.hn').onclick = e => { const b = e.target.closest('button'); if (b) slide(b.dataset.i ? +b.dataset.i : at + (b === b.parentNode.firstElementChild ? -1 : 1)); }; }
     let tab = '전체';
     const tabs = ['전체', ...DAYS, '완결'], bag = t => works.filter(w => t === '전체' || (t === '완결' ? w.state === '완결' : w.day === t && w.state !== '완결'));
     const shelf = () => {
@@ -76,7 +83,7 @@
     main.innerHTML = `
     <section class="top"><div class="bgp" aria-hidden="true"><img src="${art(w, w.hero)}" alt=""></div><div class="in">
       <span class="pn cv bare"><img src="${art(w, w.cover)}" alt="${esc(w.title)} 표지" width="600" height="800"></span>
-      <div class="inf"><h1>${logo(w)}</h1><p class="meta"><span>${esc(w.by)}</span><span>${esc(w.art)}</span><span>원작 ${esc(w.from)}</span></p><p class="ln">${esc(w.line).replace(/\n/g, '<br>')}</p><p class="row st"></p>
+      <div class="inf"><h1>${logo(w)}</h1><p class="meta"><span>${esc(w.by)}</span><span>${esc(w.art)}</span>${w.from ? `<span>원작 ${esc(w.from)}</span>` : ''}</p><p class="ln">${esc(w.line).replace(/\n/g, '<br>')}</p><p class="row st"></p>
       <div class="go"><a class="bt" data-go="${w.id}" href="${goto(w).href}">${goto(w).t}</a><button type="button" class="bt line fav" aria-pressed="false"></button></div></div></div></section>
     <nav class="sub" aria-label="작품 메뉴"><a href="#${w.id}" ${tab ? '' : 'aria-current="page"'}>회차 ${w.eps.length}</a><a href="#${w.id}-info" ${tab ? 'aria-current="page"' : ''}>작품 소개</a></nav>
     <section class="sec" id="pane"></section>`;
@@ -85,12 +92,12 @@
     const list = () => {
       const L = [...w.eps].sort((a, b) => sort === 'first' ? a.n - b.n : b.n - a.n);
       $('#pane').innerHTML = `<div class="lh"><h2>회차 목록</h2><div class="sw" role="group" aria-label="정렬"><button type="button" data-s="first" aria-pressed="${sort === 'first'}">첫 화부터</button><button type="button" data-s="last" aria-pressed="${sort === 'last'}">최신 화부터</button></div></div>
-      <ol class="el">${L.map(e => { const k = key(w, e.n), p = seen(w, e.n); return `<li><a href="#${k}" class="${p >= 1 ? 'done' : ''}"><span class="pn th"><img src="${art(w, 't' + e.n)}" alt="" width="640" height="400" loading="lazy">${bar(p)}</span><span class="tx"><b>${e.n}화 ${esc(e.title)}</b><span class="ab">${esc(e.about)}</span><small class="row"><span>${date(e.date)}</span>${rating([k])}${heart(k)}${p >= 1 ? '<span>읽음</span>' : p ? `<span class="hot">${Math.round(p * 100)}% 읽음</span>` : ''}</small></span></a></li>`; }).join('')}</ol>`;
+      <ol class="el">${L.map(e => { const k = key(w, e.n), p = seen(w, e.n); return `<li><a href="#${k}" class="${p >= 1 ? 'done' : ''}"><span class="pn th"><img src="${art(w, 't' + e.n)}" alt="" width="640" height="400" loading="lazy">${bar(p)}</span><span class="tx"><b>${e.n}화 ${esc(e.title)}</b><span class="ab">${esc(e.about)}</span>${e.learn ? `<span class="le"><i>배우는 것</i>${esc(e.learn)}</span>` : ''}<small class="row"><span>${date(e.date)}</span>${rating([k])}${heart(k)}${p >= 1 ? '<span>읽음</span>' : p ? `<span class="hot">${Math.round(p * 100)}% 읽음</span>` : ''}</small></span></a></li>`; }).join('')}</ol>`;
       $('.sw').onclick = e => { const b = e.target.closest('button'); if (b) { sort = b.dataset.s; mem.set('sort', sort); list(); $(`.sw [data-s=${sort}]`).focus(); } };
     };
     const info = () => {
       $('#pane').innerHTML = `<div class="ab-t"><div><h2>줄거리</h2>${w.about.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('')}<p class="tags">${w.tags.map(t => `<a href="#search" data-q="${esc(t)}">${esc(t)}</a>`).join('')}</p></div>
-        <div class="gd"><h2>이렇게 읽어요</h2><dl>${(w.guide || []).map(g => `<div><dt class="g-${g.k}">${g.k === 'glyph' ? '<svg viewBox="0 0 200 200" aria-label="하늘의 문양"><path id="g11"/></svg>' : esc(g.t)}</dt><dd>${esc(g.d)}</dd></div>`).join('')}</dl></div></div>
+        ${w.guide ? `<div class="gd"><h2>이렇게 읽어요</h2><dl>${w.guide.map(g => `<div><dt class="g-${g.k}">${g.k === 'glyph' ? '<svg viewBox="0 0 200 200" aria-label="하늘의 문양"><path id="g11"/></svg>' : g.k === 'art' ? g.svg : esc(g.t)}</dt><dd>${esc(g.d)}</dd></div>`).join('')}</dl></div>` : ''}</div>
       <h2>나오는 사람들</h2><div class="cast">${w.cast.map(c => `<article><span class="pn sq"><img src="${art(w, c.img)}" alt="${esc(c.name)}" width="480" height="480" loading="lazy"></span><div><h3>${esc(c.name)}${c.age ? ` <small>${c.age}세</small>` : ''}</h3>${c.line ? `<q class="${c.sign ? 'sg' : ''}">${esc(c.line)}</q>` : ''}<p>${esc(c.text)}</p></div></article>`).join('')}</div>
       ${w.making ? `<div class="mk"><h2>만든 과정</h2>${w.making.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}`;
       if ($('#g11')) need(w, 'glyphs.js').then(() => { const g = $('#g11'); if (g && TOON.glyphs) g.setAttribute('d', TOON.glyphs[10]); });
@@ -128,7 +135,7 @@
     /* 원고 */
     const open = () => load(w, n).then(async blocks => {
       const el = document.createElement('div'), im = imgs[w.id] || {};
-      await STRIP.mount(el, blocks, { base: `works/${w.id}/img/`, meta: im.meta, alt: im.alt, title: b => cover(w, e, b, next) }); ahead = STRIP.ahead(el);
+      await STRIP.mount(el, blocks, { base: `works/${w.id}/img/`, meta: im.meta, alt: im.alt, fonts: w.fonts, title: b => cover(w, e, b, next) }); ahead = STRIP.ahead(el);
       if (!live) return; strip.replaceChildren(el); ready = true;
       const back = hot && hot.k === k ? hot.y : null; hot = null;
       if (back) scrollTo(0, back);
@@ -225,7 +232,7 @@
     const q = $('#q'), norm = s => s.toLowerCase().replace(/\s+/g, '');
     const run = () => {
       query = q.value; const t = norm(query), hit = s => norm(s).includes(t), out = $('#hits'); if (!t) { out.innerHTML = ''; return; }
-      const W = works.filter(w => hit([w.title, w.by, w.about, w.line, ...w.tags, ...w.cast.map(c => c.name)].join(' '))), E = works.flatMap(w => w.eps.filter(e => hit([w.title, e.title, e.about, `${e.n}화`].join(' '))).map(e => [w, e])), C = works.flatMap(w => w.cast.filter(c => hit(c.name + c.text)).map(c => [w, c]));
+      const W = works.filter(w => hit([w.title, w.by, w.about, w.line, ...w.tags, ...w.cast.map(c => c.name)].join(' '))), E = works.flatMap(w => w.eps.filter(e => hit([w.title, e.title, e.about, e.learn || '', `${e.n}화`].join(' '))).map(e => [w, e])), C = works.flatMap(w => w.cast.filter(c => hit(c.name + c.text)).map(c => [w, c]));
       out.innerHTML = W.length + E.length + C.length ? `${W.length ? `<h2>작품</h2><div class="grid">${W.map(workCard).join('')}</div>` : ''}${E.length ? `<h2>회차</h2><div class="rail">${E.map(([w, e]) => epCard(w, e)).join('')}</div>` : ''}${C.length ? `<h2>인물</h2><div class="who">${C.map(([w, c]) => `<a href="#${w.id}-info"><span class="pn sq"><img src="${art(w, c.img)}" alt="" width="480" height="480" loading="lazy"></span><b>${esc(c.name)}</b><small>${esc(w.title)}</small></a>`).join('')}</div>` : ''}` : `<p class="nil">‘<b></b>’에 맞는 작품이나 회차가 없어요.</p>`;
       const b = $('.nil b', out); if (b) b.textContent = query.trim();
     };

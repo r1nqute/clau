@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """원고에 쓰인 글자만 남겨 글꼴을 작게 줄인다. 대사를 고치거나 새 회차를 더한 뒤 한 번 돌리면 된다.
 
-쓰는 법: python3 tools/fonts.py [원본 글꼴을 받아 둘 폴더]
+쓰는 법: python3 tools/fonts.py [원본 글꼴을 받아 둘 폴더] [이 글꼴만(쉼표로 여럿)]
 필요한 것: pip install fonttools brotli
 글꼴은 모두 SIL OFL 1.1 로 공개된 것이고, 원본은 google/fonts 저장소에서 받는다(글꼴마다 fonts/OFL-*.txt)."""
 import glob, os, subprocess, sys, urllib.parse
@@ -23,6 +23,9 @@ FONTS = {
     'brush': ('eastseadokdo/EastSeaDokdo-Regular.ttf', 'ko'),     # 거친 효과음
     'cute': ('jua/Jua-Regular.ttf', 'ko'),                        # 가벼운 효과음
     'num': ('ibmplexsanscondensed/IBMPlexSansCondensed-Bold.ttf', '0123456789:−-,.%/→+() '),
+    # 수식: 숫자와 기호는 곧은 글자, 문자는 기운 글자
+    'math': ('stixtwotext/STIXTwoText[wght].ttf', 'math', 600),
+    'mathi': ('stixtwotext/STIXTwoText-Italic[wght].ttf', 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', 600),
     # 다른 나라 말. han = 한자와 가나, cyr = 키릴 글자, deva = 데바나가리. 마지막 칸은 굵기
     'jp': ('notosansjp/NotoSansJP[wght].ttf', 'han', 650),
     'sc': ('notosanssc/NotoSansSC[wght].ttf', 'han', 650),
@@ -30,6 +33,7 @@ FONTS = {
     'deva': ('notosansdevanagari/NotoSansDevanagari[wdth,wght].ttf', 'deva', 650),
 }
 RANGE = {'han': [(0x3000, 0x30ff), (0x4e00, 0x9fff), (0xff00, 0xffef)], 'cyr': [(0x400, 0x4ff)], 'deva': [(0x900, 0x97f), (0x200c, 0x200d), (0x25cc, 0x25cc)]}
+MATH = ''.join(chr(c) for c in range(32, 127)) + '−×÷±·=<>…′ωα'
 BASE = ''.join(chr(c) for c in range(32, 127)) + '…—–·“”‘’「」『』〈〉《》※→←↑↓×÷−±◈■□▶％、。，！？：；（）'
 
 
@@ -59,8 +63,10 @@ def cut(src, chars, out, weight=None):
 
 if __name__ == '__main__':
     os.makedirs(os.path.join(ROOT, 'fonts'), exist_ok=True); ko = text(); lack = {}
+    only = sys.argv[2].split(',') if len(sys.argv) > 2 else None
     for name, (rel, chars, *w) in FONTS.items():
-        src = fetch(rel); want = ko if chars == 'ko' else ''.join(c for c in ko if any(a <= ord(c) <= b for a, b in RANGE[chars])) if chars in RANGE else chars; out = os.path.join(ROOT, 'fonts', name + '.woff2')
+        if only and name not in only: continue
+        src = fetch(rel); want = ko if chars == 'ko' else MATH if chars == 'math' else ''.join(c for c in ko if any(a <= ord(c) <= b for a, b in RANGE[chars])) if chars in RANGE else chars; out = os.path.join(ROOT, 'fonts', name + '.woff2')
         have = TTFont(src, lazy=True).getBestCmap(); lack[name] = [c for c in want if ord(c) not in have]
         cut(src, want, out, *w)
         lic = os.path.join(ROOT, 'fonts', f'OFL-{rel.split("/")[0]}.txt')

@@ -1,0 +1,23 @@
+# 4화 덮개 하나에 뿌리 하나
+d01	s	scenery, {shop}, rows of empty glass dome cloches on wooden bases, no humans	3
+d02	p	no humans, {log}, wearing tiny round reading glasses, sitting on a tall stool behind a workbench like a strict boss, {shop}, cat in the lower half, empty space above	3
+d02b	p	no humans, one single black cat, {log}, wearing tiny round reading glasses, sitting on a tall wooden stool behind a workbench like a strict boss, {shop}, high dark ceiling above the cat	3
+d03	q	1girl, solo, {jisu}, confident smirk, holding a small paintbrush, {shop}, upper body in the lower half, empty space above	3
+d04	s	1girl, solo, {jisu}, proudly holding out {gr} on her open palm, smiling, {shop}, girl on the right side, empty space on the left	3
+d05	p	1girl, solo, {jisu}, carrying {gr} and two translucent glowing violet tree roots with thin branching rootlets in her arms, struggling, sweat drops, comedy, {shop}, full body in the lower half, empty space above	3
+d06	p	1girl, solo, {jisu}, shouting angrily with both fists clenched, comedy, {shop}, upper body in the lower half, empty space above	3
+d07	p	1boy, solo, {yuri}, holding up two blank paper tags, one in each hand, gentle amused smile, {shop}, upper body in the lower half, empty space above	3
+d08	p	1girl, solo, {hol}, hugging a big glass dome cloche with both arms, cheek pressed on the glass, big grin, {shop}, upper body in the lower half, empty space above	3
+d09	p	1girl, solo, {jjak}, standing behind a table with two glass dome cloches on wooden bases, {br} inside the left dome and {gr} inside the right dome, prim face, {shop}, symmetrical, empty space above	3
+d10	p	1girl, solo, {jisu}, writing on a blank paper tag with a small brush next to an empty glass dome cloche, concentrated, {shop}, upper body in the lower half, empty space above	3
+d11	w	close-up of {jar}, empty, long cracks spreading on the glass, dark background, dramatic light, no humans	3
+d12	s	a glass dome cloche on a wooden base bursting into pieces, glass shards flying, freeze frame, dramatic light, dark background, no humans	3
+d13	q	1girl, solo, {jisu}, frozen in shock with wide blank eyes, messy hair blown upward, comedy, {shop}, upper body in the lower half, empty space above	3
+d14	s	{vr} slipping through the glass of a glass dome cloche like a ghost, dark workshop, no humans	3
+d15	p	1girl, solo, {jisu}, hiding a small blank brass tag behind her back, shy smile, {shop}, upper body in the lower half, empty space above	3
+d16	p	1boy, solo, {yuri}, looking at a blank round brass tag on his palm, sad faint smile, eyes lowered, dim light, {shop}, upper body in the lower half, empty space above	3
+d17	t	{gate}, two big round brass locks glowing faintly, a tiny black cat sitting in front of it seen from behind, ominous, vast	3
+d04b	s	1girl, solo, {jisu}, proudly holding up a glowing golden tree root with many long thin branching rootlets like a tiny upside-down tree, held in both hands, smiling, {shop}, girl on the right side, dark empty space on the left	4
+d05b	p	1girl, solo, {jisu}, hugging a big bundle of long branching tree roots in her arms, one glowing golden root and two translucent glowing violet roots with many thin branching rootlets, struggling, sweat drops, comedy, {shop}, upper body in the lower half, dark empty space above	4
+d12b	s	no humans, explosion of broken glass, a shattered glass dome on a wooden table, many sharp glass shards flying in all directions toward the viewer, freeze frame, dark background, dramatic warm backlight	4
+d14b	s	scenery, no humans, a translucent ghostly glowing violet tree root with many long thin branching rootlets floating in the air and drifting away from an empty glass dome cloche on a wooden table, faint violet light, dark workshop at night	4

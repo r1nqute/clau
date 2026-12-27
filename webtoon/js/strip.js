@@ -23,19 +23,19 @@
 
   /* ---------- 글자 재기 ---------- */
   const ctx = document.createElement('canvas').getContext('2d');
-  const UNIT = 0.94;                                   // ◈ 표시가 차지하는 너비(글자 크기 대비)
+  const UNIT = 0.94, MS = 1.14;                        // ◈ 표시가 차지하는 너비, 수식 글자를 키우는 비율(글자 크기 대비)
   function measure(text, size, font, ls = 0) {
     ctx.font = `${size}px ${font}`;
     let w = 0;
-    for (const part of split(text)) w += part.u ? size * UNIT : ctx.measureText(part.t).width + ls * [...part.t].length;
+    for (const part of split(text)) w += part.u ? size * UNIT : part.m ? MATH.width(part.m, size * MS) + size * .1 : ctx.measureText(part.t).width + ls * [...part.t].length;
     return w;
   }
-  /* 글 안의 표시: *강조*, ◈ */
+  /* 글 안의 표시: *강조*, ◈, $수식$ */
   function split(text) {
-    const out = []; let em = false, buf = '';
-    const flush = () => { if (buf) out.push({ t: buf, em }); buf = ''; };
+    const out = []; let em = false, buf = '', math = false;
+    const flush = () => { if (buf) out.push(math ? { m: buf, em } : { t: buf, em }); buf = ''; };
     for (const c of String(text)) {
-      if (c === '*') { flush(); em = !em; } else if (c === '◈') { flush(); out.push({ u: 1, em }); } else buf += c;
+      if (c === '$') { flush(); math = !math; } else if (math) buf += c; else if (c === '*') { flush(); em = !em; } else if (c === '◈') { flush(); out.push({ u: 1, em }); } else buf += c;
     }
     flush(); return out;
   }
@@ -46,6 +46,7 @@
     let cx = align === 'm' ? x - w / 2 : align === 'r' ? x - w : x, s = '';
     for (const p of parts) {
       if (p.u) { s += `<use href="#tu" x="${r1(cx + size * .06)}" y="${r1(y - size * .77)}" width="${r1(size * .82)}" height="${r1(size * .82)}" fill="${p.em && em.fill || fill}"/>`; cx += size * UNIT; continue; }
+      if (p.m) { const mw = MATH.width(p.m, size * MS), h = /stroke="(#[0-9a-f]+)"/i.exec(extra); s += MATH.svg(p.m, cx + size * .05, y, size * MS, { fill: p.em && em.fill || fill, halo: h && h[1], hw: h && +(/stroke-width="([\d.]+)"/.exec(extra) || [0, 8])[1] }); cx += mw + size * .1; continue; }
       const pw = measure(p.t, size, font, ls);
       s += `<text x="${r1(cx)}" y="${r1(y)}" font-size="${size}" style="font-family:${esc(font)}" fill="${p.em && em.fill || fill}"${ls ? ` letter-spacing="${ls}"` : ''}${p.em && em.attr ? ' ' + em.attr : ''} ${extra} xml:space="preserve">${esc(p.t)}</text>`;
       cx += pw;
@@ -329,6 +330,13 @@
     const s = b.it.map(it => { try { return `<g data-k="${it.k}">${DRAW[it.k](it)}</g>`; } catch (e) { console.error('원고 오류', it, e); return ''; } }).join('');
     return `<svg class="t-ov" xmlns="${NS}" viewBox="0 0 ${W} ${b.h}" preserveAspectRatio="xMidYMin meet">${s}</svg>`;
   }
+  /* 답 가리개: 답 위에 덮어 둔 김 서린 유리. 누르면 걷히고, 다시 누르면 덮인다. 자리는 720칸 기준 */
+  function veil(v, h) {
+    const b = document.createElement('button'), i = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V5.500a1.500 1.500 0 0 1 3 0V10m0-5.500a1.500 1.500 0 0 1 3 0V10m0-4a1.500 1.500 0 0 1 3 0v5m0-3a1.500 1.500 0 0 1 3 0v6c0 4-2.500 6.500-6.500 6.500S7.500 18.500 6 16l-2.300-3.800a1.500 1.500 0 0 1 2.500-1.600L7 12"/></svg>';
+    b.type = 'button'; b.className = 't-veil' + (v.on === 'light' ? ' lt' : '') + (v.mini ? ' mini' : ''); b.style.cssText = `left:${pc(v.x, W)};top:${pc(v.y, h)};width:${pc(v.w, W)};height:${pc(v.h, h)}`;
+    const set = on => { b.classList.toggle('off', on); b.setAttribute('aria-expanded', on); b.innerHTML = v.mini ? `<span>${on ? '' : esc(v.t || '?')}</span>` : on ? '<span>다시 가리기</span>' : `<span>${i}${esc(v.t || '눌러서 답 보기')}</span>`; if (v.mini) b.setAttribute('aria-label', on ? '다시 가리기' : '답 보기'); };
+    b.onclick = () => set(!b.classList.contains('off')); set(false); return b;
+  }
   /* el 안에 원고를 앉힌다. o.base: 그림 폴더, o.meta: 그림 크기표, o.alt: 그림 설명표, o.title(b): 제목 칸을 만드는 함수 */
   async function mount(el, blocks, o) {
     defs(); el.classList.add('t-strip');
@@ -346,11 +354,12 @@
         f.append(img); d.append(f);
       }
       if (b.title && o.title) { const t = o.title(b); t.classList.add('t-title'); d.append(t); }
+      for (const v of b.veil || []) d.append(veil(v, b.h));
       if (b.it.length) later.push([d, b]);
       frag.append(d);
     });
     el.replaceChildren(frag);
-    await fonts(blocks);
+    await fonts(blocks, o.fonts); if (window.MATH) MATH.clear();
     for (const [d, b] of later) d.insertAdjacentHTML('beforeend', overlay(b));
     el.classList.add('ready');
   }
@@ -364,14 +373,15 @@
   }
   /* 글자를 재기 전에 글꼴부터 받는다 */
   const got = {};
-  function fonts(blocks) {
+  function fonts(blocks, more) {
     if (!document.fonts) return Promise.resolve();
     const want = ['T Say', 'T Shout', 'T Nar', 'T Win', 'T Hand', 'T Big', 'T Brush', 'T Pen', 'T Num', 'T Cute'].map(f => [f, '가']);
+    for (const f of more || []) want.push([f, 'a1']);
     if (/[\u3040-\u30ff\u4e00-\u9fff\u0400-\u04ff\u0900-\u097f]/.test(JSON.stringify(blocks || ''))) want.push(['T JP', '日'], ['T Intl', '日Яअ']);
     return Promise.race([
       Promise.all(want.map(([f, c]) => got[f] = got[f] || document.fonts.load(`30px "${f}"`, c).catch(() => { delete got[f]; }))),
       new Promise(r => setTimeout(r, 6000))]);
   }
 
-  window.STRIP = { W, T, mount, ahead, esc, lines, DRAW, fonts };
+  window.STRIP = { W, F, T, mount, ahead, esc, lines, measure, DRAW, fonts };
 })();
