@@ -4,7 +4,7 @@ const VSH = `out vec3 vP,vN,vQ; out vec2 vUv; out float vAO;`;
 const CLIP = `if(uFlip<0.&&vP.y<.0) discard;`;
 // 뼈로 움직이는 정점
 export const VSK = `#define VS
-${COMMON}${LIGHT}${SKIN_GLSL} ${VSH} in float hd; out float vHd; void main(){ vHd=hd; vec3 p=mix(uLo,uHi,position); vec4 a,b,c; skinRows(a,b,c); vec4 h=vec4(p,1.); vP=vec3(dot(a,h),dot(b,h),dot(c,h)); vN=normalize(vec3(dot(a.xyz,normal),dot(b.xyz,normal),dot(c.xyz,normal))); vUv=vec2(uv.x,1.-uv.y); vQ=p; vAO=capOcc(vP+vN*.012,vN); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+${COMMON}${LIGHT}${SKIN_GLSL} ${VSH} in float hd,ao; out float vHd,vBA; void main(){ vHd=hd; vBA=ao; vec3 p=mix(uLo,uHi,position); vec4 a,b,c; skinRows(a,b,c); vec4 h=vec4(p,1.); vP=vec3(dot(a,h),dot(b,h),dot(c,h)); vN=normalize(vec3(dot(a.xyz,normal),dot(b.xyz,normal),dot(c.xyz,normal))); vUv=vec2(uv.x,1.-uv.y); vQ=p; vAO=capOcc(vP+vN*.012,vN); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 // 이미 월드에 있는 정점(옷)
 const VWO = `#define VS
 ${COMMON}${LIGHT} ${VSH} void main(){ vP=position; vN=normalize(normal+vec3(0.,1e-5,0.)); vUv=vec2(uv.x,1.-uv.y); vQ=position; vAO=capOcc(vP+vN*.012,vN); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
@@ -26,8 +26,8 @@ void lights(vec3 P,vec3 Ng){ gD=vec3(0.); gS=vec3(0.);
   v*=sunShadow(P,Ng,1.3);
 #endif
   if(v>.002) shade(uSunDir,uSunCol*PI,v,.0047); } }`;
-const SKINF = HEAD + `in float vHd; uniform vec4 uHC; uniform vec4 uGr; uniform sampler2D tA,tN,tM; uniform float uNk,uM,uSweat,uHead,uDet; uniform vec3 uTone; vec3 N,Nr,V; float r1,r2,ct,cr,cav;
-void shade(vec3 L,vec3 E,float v,float sz){ vec3 nl=vec3(dot(Nr,L),dot(normalize(mix(Nr,N,.55)),L),dot(N,L)); 
+const SKINF = HEAD + `in float vHd,vBA; float ba; uniform vec4 uHC; uniform vec4 uGr; uniform sampler2D tA,tN,tM; uniform float uNk,uM,uSweat,uHead,uDet; uniform vec3 uTone; vec3 N,Nr,V; float r1,r2,ct,cr,cav;
+void shade(vec3 L,vec3 E,float v,float sz){ vec3 nl=vec3(dot(Nr,L),dot(normalize(mix(Nr,N,.55)),L),dot(N,L)); v*=sat(abs(nl.z)+2.*ba*ba-1.); 
 #ifdef PARK
  vec3 w=vec3(.15,.065,.040); vec3 d=clamp((nl+w)/((1.+w)*(1.+w)),0.,1.); vec3 sv=vec3(pow(v,.90),pow(v,.97),v);
 #else
@@ -47,7 +47,7 @@ void main(){ ${CLIP} V=normalize(cameraPosition-vP); vec3 Ng=normalize(vN); if(!
   vec2 g=vUv*uM*260.,c=floor(g),k=hash22(c); vec2 dd=fract(g)-.5-(k-.5)*.6; float rr=.10+.16*k.x; float on=step(1.-.50*uSweat*w,hash12(c+3.7)); float dl=length(dd)/rr; if(dl<1.&&on>0.){ N=perturb(N,vP,vUv,dd/rr*.55); ct=1.5; cr=.12; }
 #endif
  }
- float ao=vAO; lights(vP,Ng); vec3 E=shE(normalize(mix(N,Ng,.4)))*pow(vec3(ao),vec3(.80,.95,1.)); float NoV=sat(dot(N,V))+1e-4; vec3 R=reflect(-V,N); float so=sat(pow(NoV+ao,2.)-1.+ao)*cav; vec2 ab=envBRDF(r1,NoV); vec3 env=envSpec(boxR(vP,R),r1)*(.028*ab.x+ab.y*.8)*so; if(ct>0.){ env+=envSpec(boxR(vP,R),cr)*F_S(.022,NoV)*ct*so; }
+ ba=sat(vBA*1.03); lights(vP,Ng); vec3 mb=max(vec3(ba),((ba*(2.0404*al-.3324)+(-4.7951*al+.6417))*ba+(2.7552*al+.6903))*ba); float ao=vAO*ba; vec3 E=shE(normalize(mix(N,Ng,.4)))*pow(vec3(vAO),vec3(.80,.95,1.))*pow(mb,vec3(1.05,1.18,1.22)); float NoV=sat(dot(N,V))+1e-4; vec3 R=reflect(-V,N); float so=sat(pow(NoV+ao,2.)-1.+ao)*cav; vec2 ab=envBRDF(r1,NoV); vec3 env=envSpec(boxR(vP,R),r1)*(.028*ab.x+ab.y*.8)*so; if(ct>0.){ env+=envSpec(boxR(vP,R),cr)*F_S(.022,NoV)*ct*so; }
  vec3 c=al*(gD+E)+gS+env; o=vec4(enc(c),vP.y); }`;
 const CLOF = HEAD + `uniform sampler2D tU,tK,tW0,tW1,tW2,tW3; uniform vec4 uWr; uniform vec3 uC0,uC1,uC2; uniform float uDet,uSh; vec3 N,V,al; float rg,shn;
 void shade(vec3 L,vec3 E,float v,float sz){ float x=dot(N,L); float d=sat((x+.12)/1.2544); gD+=E/PI*(d*v+sat(-x)*.10*v); float NoL=sat(x); if(NoL>0.){ vec3 H=normalize(L+V); float NoH=sat(dot(N,H)),NoV=sat(dot(N,V))+1e-4; float a=rg*rg+sz*.5; float s=D_GGX(a*a,NoH)*V_Smith(a,NoV,NoL)*F_S(.045,sat(dot(V,H))); float iv=1./.38,sn=sqrt(max(1.-NoH*NoH,0.)); float ch=(2.+iv)*pow(sn,iv)/(2.*PI)/(4.*(NoL+NoV-NoL*NoV)+.02); gS+=E*(s*.8+ch*shn*(.03+.12*sqrt(al)))*NoL*v; } }
@@ -92,16 +92,17 @@ export class CharTex {      // 모든 선수가 함께 쓰는 텍스처
 }
 export class PlayerView {
   constructor(g, st, p, pk, ct, wt, o = {}) {
-    this.g = g; this.st = st; this.p = p; this.cm = new CharMesh(pk, p.rig || p.an.rig); this.rig = this.cm.rig; this.slot = o.slot || 0; const id = this.id = pk.meta.who, cm = this.cm; this.objs = []; const S = this.S = { uSH: { value: Array.from({ length: 9 }, () => new T.Vector3()) }, uBones: { value: cm.boneTex }, uSweat: { value: 0 } }; this.sh = new Float32Array(27); this.C = o.col || p.ch?.col || ['#ffffff', '#1d2b52', '#e0602a'];
+    this.g = g; this.st = st; this.p = p; this.cm = new CharMesh(pk, p.rig || p.an.rig, g.q !== 'low'); this.rig = this.cm.rig; this.slot = o.slot || 0; const id = this.id = pk.meta.who, cm = this.cm; this.objs = []; const S = this.S = { uSH: { value: Array.from({ length: 9 }, () => new T.Vector3()) }, uBones: { value: cm.boneTex }, uSweat: { value: 0 } }; this.sh = new Float32Array(27); this.C = o.col || p.ch?.col || ['#ffffff', '#1d2b52', '#e0602a'];
     const [c0, c1, c2] = this.C.map(lin), tone = new T.Vector3(...TONE[id]), det = g.q === 'low' ? 0 : 1, rng = q => ({ uLo: { value: new T.Vector3(...cm.parts[q].userData.lo) }, uHi: { value: new T.Vector3(...cm.parts[q].userData.hi) } });
     const mk = (geo, vs, fs, uni, opt = {}, sh = null, ord = 0) => { const { move, noRefl, ...mo } = opt, m = g.mat(vs, fs, { ...S, ...uni }, mo), r = noRefl ? null : g.mat(vs, fs, { ...S, ...uni }, { ...mo, defines: { ...(mo.defines || {}), REFL: 1 } }); const me = new T.Mesh(geo, m); g.add(me, { main: m, refl: r, shadow: sh ? g.mat(sh, SHF, { ...S, ...uni }, { side: T.DoubleSide }) : null }, { order: ord, move }); this.objs.push(me); return me; }; this.mk = mk;
-    const sk = (q, tA, tN, hd) => mk(cm.parts[q], VSK, SKINF, { ...rng(q), tA: { value: tA }, tN: { value: tN }, tM: { value: ct.micro }, uNk: { value: hd ? 1.15 : .75 }, uM: { value: hd ? .55 : 2.3 }, uHead: { value: hd }, uDet: { value: det * .55 }, uTone: { value: tone }, uGr: { value: new T.Vector4(...GRADE[id]) }, uHC: { value: new T.Vector4(...HAIR[id].c, hd ? HAIR[id].dark : 0) } }, {}, SHV.sk, -3);
+    const own = this.own = { uSkip: { value: this.slot * 14 + 3 } };
+    const sk = (q, tA, tN, hd) => mk(cm.parts[q], VSK, SKINF, { ...rng(q), tA: { value: tA }, tN: { value: tN }, tM: { value: ct.micro }, uNk: { value: hd ? 1.15 : .75 }, uM: { value: hd ? .55 : 2.3 }, uHead: { value: hd }, uDet: { value: det * .55 }, uTone: { value: tone }, uGr: { value: new T.Vector4(...GRADE[id]) }, uHC: { value: new T.Vector4(...HAIR[id].c, hd ? HAIR[id].dark : 0) }, ...(hd ? own : {}) }, {}, SHV.sk, -3);
     sk('body', wt.b, ct.bn, 0); this.head = sk('head', wt.h, wt.hn, 1); const sc = o.shoe || (lum(c0) > .4 ? ['#f4f3f0', this.C[1], this.C[2]] : ['#f1f0ec', this.C[0], this.C[2]]); mk(cm.parts.shoe, VSK, SHOF, { ...rng('shoe'), tU: { value: ct.shoe }, tN: { value: ct.shoeN }, uC0: { value: lin(sc[0]) }, uC1: { value: lin(sc[1]) }, uC2: { value: lin(sc[2]) }, uC3: { value: lin(o.sock || '#eceae4') }, uDet: { value: det } }, {}, SHV.sk, -3);
     this.wr = {}; for (const k of 'js') { this.wr[k] = { value: new T.Vector4(1, 0, 0, 0) }; mk(cm.cloth[k].g, VWO, CLOF, { tU: { value: wt.u }, tK: { value: ct.knit }, tW0: { value: ct.w[0] }, tW1: { value: ct.w[1] }, tW2: { value: ct.w[2] }, tW3: { value: ct.w[3] }, uWr: this.wr[k], uC0: { value: c0 }, uC1: { value: c1 }, uC2: { value: c2 }, uDet: { value: det }, uSh: { value: k === 's' ? 1 : 0 } }, { side: T.DoubleSide }, SHV.wo, -4); }
     const n0 = this.objs.length;
     // 눈알
-    const eg = eyeGeo(); this.eyes = pk.meta.eye.c.map((c, i) => { const R = { value: new T.Matrix3() }, e = mk(eg, VMO, EYEF, { uIris: { value: new T.Vector3(...IRIS[id]) }, uEyeR: R, uPup: { value: .4 }, uLid: { value: 0 } }, { move: true }, null, -2); e.matrixAutoUpdate = false; return { e, c: new T.Vector3(...c), R }; }); this.eyeR = pk.meta.eye.r * .985; this.gaze = new T.Vector3(0, 1.6, 10); this.look = true; this.gq = new T.Quaternion();
-    const jaw = { value: 0 }; this.jaw = jaw; for (const q of ['teeth', 'tongue']) mk(cm.parts[q], VSK, MOUF, { ...rng(q), tU: { value: ct.teeth }, uOpen: jaw, uTong: { value: q === 'tongue' ? 1 : 0 } }, { noRefl: true, side: T.DoubleSide }, null, -2);
+    const eg = eyeGeo(); this.eyes = pk.meta.eye.c.map((c, i) => { const R = { value: new T.Matrix3() }, e = mk(eg, VMO, EYEF, { uIris: { value: new T.Vector3(...IRIS[id]) }, uEyeR: R, uPup: { value: .4 }, uLid: { value: 0 }, ...own }, { move: true }, null, -2); e.matrixAutoUpdate = false; return { e, c: new T.Vector3(...c), R }; }); this.eyeR = pk.meta.eye.r * .985; this.gaze = new T.Vector3(0, 1.6, 10); this.look = true; this.gq = new T.Quaternion();
+    const jaw = { value: 0 }; this.jaw = jaw; for (const q of ['teeth', 'tongue']) mk(cm.parts[q], VSK, MOUF, { ...rng(q), tU: { value: ct.teeth }, uOpen: jaw, uTong: { value: q === 'tongue' ? 1 : 0 }, ...own }, { noRefl: true, side: T.DoubleSide }, null, -2);
     mk(cm.parts.lash, VSK, LASF, { ...rng('lash'), tU: { value: ct.lash }, uC0: { value: new T.Vector3(.004, .003, .003) } }, { noRefl: true, side: T.DoubleSide, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }, null, 12); this.hair = o.noHair ? null : new Hair(this, ct, wt); this.headObjs = [this.head, ...this.objs.slice(n0)]; this.blinkT = 1 + Math.random() * 3; this.blink = 0; this.age = 0; this.cloth = o.noCloth ? null : new Cloth(this, g.q);
   }
   dispose(keep) { this.noHead(false); for (const o of this.objs) { this.g.remove(o); o.geometry.dispose(); if (!keep) for (const m of Object.values(o.userData.m)) if (m) m.dispose(); } this.cm.boneTex.dispose(); }
@@ -113,7 +114,7 @@ export class PlayerView {
     const g = this.g, st = this.st, cm = this.cm, rig = this.rig; this.age += dt; cm.updateBones(); if (this.cloth) this.cloth.step(dt); else for (const k of 'js') { const c = cm.clothTargets(k); cm.clothWrite(k, c.X); } this.face(dt); cm.updateFace(); this.light(); if (this.hair) this.hair.update(dt);
   }
   // 주변광 + 멀리 있는 천장등을 구면조화에 담는다
-  light() { const h = this.rig.bp(this.rig.ix.spine02, this._c || (this._c = [0, 0, 0])), s = this.sh; this.st.shAt(h[0], h[1], h[2], s); const R = this.st.rank; if (R) for (let i = 8; i < R.length; i++) { const l = R[i].l, x = l[0] - h[0], y = l[1] - h[1], z = l[2] - h[2], d2 = x * x + y * y + z * z, d = Math.sqrt(d2), e = 51.4 * y / d / d2 / Math.PI; addDir(s, x / d, y / d, z / d, e, e * .93, e * .84); } const v = this.S.uSH.value, F = this.st.def.fill || 1; for (let k = 0; k < 9; k++) v[k].set(s[k * 3] * F, s[k * 3 + 1] * F, s[k * 3 + 2] * F); }
+  light() { const h = this.rig.bp(this.rig.ix.spine02, this._c || (this._c = [0, 0, 0])), s = this.sh; this.st.shAt(h[0], h[1], h[2], s); const F = this.st.def.fill || 1; for (let k = 0; k < 27; k++) s[k] *= F; const R = this.st.rank; if (R) for (let i = 8; i < R.length; i++) { const l = R[i].l, x = l[0] - h[0], y = l[1] - h[1], z = l[2] - h[2], d2 = x * x + y * y + z * z, d = Math.sqrt(d2), e = 51.4 * y / d / d2 / Math.PI; addDir(s, x / d, y / d, z / d, e, e * .93, e * .84); } const v = this.S.uSH.value; for (let k = 0; k < 9; k++) v[k].set(s[k * 3], s[k * 3 + 1], s[k * 3 + 2]); }
   face(dt) {
     const w = this.cm.w, p = this.p, ex = this.expr || {}; this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 1.4 + Math.random() * 4; this.blink = 1; } this.blink = Math.max(0, this.blink - dt * 7); const b = this.blink > .5 ? (1 - this.blink) * 2 : this.blink * 2; w.blink = clamp(.13 + (ex.blink || 0) + b * .9, 0, 1); for (const k of ['jaw', 'smile', 'browDown', 'browUp', 'sneer', 'stretch', 'frown', 'press', 'squint', 'wide', 'puff']) w[k] += ((ex[k] || 0) - w[k]) * (1 - Math.exp(-dt * 9)); this.jaw.value = w.jaw;
     // 눈: 바라보는 곳

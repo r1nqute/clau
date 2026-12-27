@@ -54,6 +54,16 @@ def subdiv(Q, nv):
 def subuv(QT, vt):
     """UV는 조각마다 곧게 나눈다"""
     n, m = len(vt), len(QT); E = np.sort(np.stack([QT, np.roll(QT, -1, 1)], -1).reshape(-1, 2), 1); ue, inv = np.unique(E, axis=0, return_inverse=True); inv = inv.reshape(m, 4); V = np.concatenate([vt, vt[ue].mean(1), vt[QT].mean(1)]); fc = n+len(ue)+np.arange(m); ed = n+inv; return V, np.stack([np.stack([QT[:, k], ed[:, k], fc, ed[:, k-1]], 1) for k in range(4)], 1).reshape(-1, 4)
+def occl(p, n, V, F, rays=112, far=.24, eps=.0022):
+    """정점마다 반구로 광선을 쏘아 얼마나 트였는지 잰다(가까이 막힐수록 어둡다)"""
+    import bpy; from mathutils.bvhtree import BVHTree; from mathutils import Vector
+    t = BVHTree.FromPolygons(V.tolist(), F.tolist()); k = np.arange(rays)+.5; r = np.sqrt(k/rays); a = k*2.399963; D = np.stack([r*np.cos(a), r*np.sin(a), np.sqrt(1-k/rays)], 1); n = n/np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); h = np.where(np.abs(n[:, :1]) < .9, np.array([[1., 0, 0]]), np.array([[0, 1., 0]])); x = np.cross(h, n); x /= np.linalg.norm(x, axis=1, keepdims=True); y = np.cross(n, x); o = np.zeros(len(p)); rc = t.ray_cast
+    for i in range(len(p)):
+        s = Vector(p[i]+n[i]*eps); d = D@np.stack([x[i], y[i], n[i]]); q = 0.
+        for j in range(rays):
+            l = rc(s, Vector(d[j]), far)[3]; q += 1. if l is None else (l/far)**.6*.55
+        o[i] = q/rays
+    return o
 def geo(who, out):
     p = P.PLAYERS[who]; v0, _ = H.fit_height(p['t'], p['height']); _, y0 = H.height(v0); v0[:, 1] -= y0; fd = np.load(f'{SP}/work/face/{who}.npz'); v = fd['v']; sk = K.Skel(v0); W = H.weights(); b = H.base(); pk = Pack(); lo, hi = np.array([-1.35, -.05, -.45]), np.array([1.35, 2.35, .55])
     body = H.body_faces(); Q, QT = b['f'][body], b['ft'][body]; F = FC.quads(Q); FT = FC.quads(QT); vt = b['vt']; N = FC.vnorm(v, F); tri2 = lambda q: q[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
@@ -68,7 +78,7 @@ def geo(who, out):
             for name, marg in open_.items():
                 k = [i for i in range(nb) if q['tag'][i][0] == name]
                 if k: d, _ = cKDTree(Vp[k]).query(Vp); dist[q['gid']] = np.minimum(dist[q['gid']], d-marg); dop[q['gid']] = np.minimum(dop[q['gid']], d)
-        deep = dist > 0; d, i = cKDTree(c.x).query(vb); out_ = ((c.x[i]-vb)*nb_).sum(1) > -.004; arm = W[:13380][:, [j for n, j in sk.ix.items() if any(z in n for z in ('lowerarm', 'wrist', 'finger', 'metacarpal'))]].sum(1) > .3; hide |= deep[i] & (d < .11) & out_ & ~arm; cov = np.maximum(cov, np.clip((dop[i]-.005)/.028, 0, 1)*((d < .07) & out_ & ~arm))
+        deep = dist > 0; d, i = cKDTree(c.x).query(vb); out_ = ((c.x[i]-vb)*nb_).sum(1) > -.004; arm = W[:13380][:, [j for n, j in sk.ix.items() if any(z in n for z in ('lowerarm', 'wrist', 'finger', 'metacarpal'))]].sum(1) > .3; hide |= deep[i] & (d < .11) & out_ & ~arm; cov = np.maximum(cov, np.clip((dop[i]+.007)/.030, 0, 1)*((d < .07) & out_ & ~arm)*np.clip((.030-np.maximum(d-.012, 0))/.030, 0, 1))
     sp, sw, sVT, sF, sFT = fit_clo(v0, W, f'{X}/shoes02_ccby/clothes/punkduck_tennis_shoes/punkduck_tennis_shoes.mhclo'); stop = sp[:, 1].max(); foot = W[:13380][:, [j for n, j in sk.ix.items() if n.startswith(('foot', 'toe', 'lowerleg'))]].sum(1) > .5; hide |= foot & (vb[:, 1] < stop-.022)
     ground = sp[:, 1].min(); keep = ~hide[Q].all(1); print(who, '신발 위', round(stop, 3), '바닥', round(ground, 4), '남긴 면', keep.sum(), '/', len(Q))
     # 옷에 덮인 피부는 안쪽으로 살짝 넣어 천을 뚫고 나오지 않게 한다
@@ -76,8 +86,11 @@ def geo(who, out):
     for _ in range(2): s_ = np.zeros(len(v)); c_ = np.zeros(len(v)); np.add.at(s_, e_[:, 0], cv_[e_[:, 1]]); np.add.at(s_, e_[:, 1], cv_[e_[:, 0]]); np.add.at(c_, e_.ravel(), 1); cv_ = np.minimum(cv_, .5*cv_+.5*s_/np.maximum(c_, 1))
     vin = v-N*cv_[:, None]*.013
     ring = np.isin(Q, np.unique(Q[~head & keep])).any(1) & head; sel = keep & (~head | ring); vi, ti, tri = soup(tri2(Q[sel]), tri2(QT[sel])); uv = vt[ti]; uv = np.stack([uv[:, 0], 1-uv[:, 1]], 1); inner = np.isin(vi, np.setdiff1d(np.unique(Q[ring]), np.unique(Q[~head]))); put(pk, 'body', vin[vi]-N[vi]*inner[:, None]*.0012, N[vi], uv.clip(0, 1), tri, W[vi], lo, hi)
+    ec = [v[np.unique(b['f'][b['g'] == f'helper-{s}-eye'])] for s in 'lr']; EV, EF = [], []; sy, sx = np.mgrid[0:13, 0:20]; sph = np.stack([np.sin(sy*np.pi/12)*np.cos(sx*np.pi/10), np.cos(sy*np.pi/12), np.sin(sy*np.pi/12)*np.sin(sx*np.pi/10)], -1).reshape(-1, 3); sf = np.array([[a_*20+c_, a_*20+(c_+1) % 20, (a_+1)*20+(c_+1) % 20, (a_+1)*20+c_] for a_ in range(12) for c_ in range(20)]); sf = sf[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
+    for e in ec: c_ = e.mean(0); EF.append(sf+len(EV)*len(sph)); EV.append(c_+sph*np.linalg.norm(e-c_, axis=1).mean())
+    oc = [(vin[:13380], tri2(Q))]+[(q, f) for q, f in zip(EV, [sf, sf])]+[(sp, sF)]; OV = np.concatenate([q for q, _ in oc]); OF = np.concatenate([f+n for (_, f), n in zip(oc, np.cumsum([0]+[len(q) for q, _ in oc[:-1]]))]); ub, ib = np.unique(vi, return_inverse=True); ao = occl(v[ub], N[ub], OV, OF); pk.add('body.ao', np.round(ao[ib]*255).astype(np.uint8))
     # 머리는 한 번 더 나눠 윤곽을 매끄럽게 한다
-    used, SC, S0, nq = subdiv(Q[head], len(v)); hp = SC@v[used]; hW = S0@W[used]; uvN, nqt = subuv(QT[head], vt); hn = FC.vnorm(hp, tri2(nq)); bn = np.isin(np.arange(len(used)), np.where(np.isin(used, np.unique(Q[~head])))[0]); hn[:len(used)][bn] = N[used[bn]]; vi, ti, tri = soup(tri2(nq), tri2(nqt)); uv = uvN[ti]; uv = np.stack([(uv[:, 0]-x0)/(x1-x0), ((1-uv[:, 1])-y0_)/(y1-y0_)], 1); put(pk, 'head', hp[vi], hn[vi], uv.clip(0, 1), tri, hW[vi], lo, hi, vi); hv = used
+    used, SC, S0, nq = subdiv(Q[head], len(v)); hp = SC@v[used]; hW = S0@W[used]; uvN, nqt = subuv(QT[head], vt); hn = FC.vnorm(hp, tri2(nq)); bn = np.isin(np.arange(len(used)), np.where(np.isin(used, np.unique(Q[~head])))[0]); hn[:len(used)][bn] = N[used[bn]]; vi, ti, tri = soup(tri2(nq), tri2(nqt)); uv = uvN[ti]; uv = np.stack([(uv[:, 0]-x0)/(x1-x0), ((1-uv[:, 1])-y0_)/(y1-y0_)], 1); put(pk, 'head', hp[vi], hn[vi], uv.clip(0, 1), tri, hW[vi], lo, hi, vi); hv = used; HV = np.concatenate([OV, hp]); fq = [(vin[:13380], tri2(Q[~head]))]+oc[1:]+[(hp, tri2(nq))]; HF = np.concatenate([f+n for (_, f), n in zip(fq, np.cumsum([0]+[len(q) for q, _ in fq[:-1]]))]); HV = np.concatenate([q for q, _ in fq]); ub, ib = np.unique(vi, return_inverse=True); ao = occl(hp[ub], hn[ub], HV, HF); pk.add('head.ao', np.round(ao[ib]*255).astype(np.uint8)); print(who, '차폐', np.percentile(ao, [1, 10, 50, 90]).round(2))
     # 표정: 머리 정점만, 희소 저장
     hs = p['height']/1.75*.1; hi_ = []; nm = []
     for m, names in MORPH.items():

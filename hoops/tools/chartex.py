@@ -28,19 +28,38 @@ def used(uv, tri, R, grow=10):
 def texel(p, uv, tri):          # 텍셀 하나의 실제 길이(m, uv 1당)
     a = np.linalg.norm(np.cross(p[tri[:, 1]]-p[tri[:, 0]], p[tri[:, 2]]-p[tri[:, 0]]), axis=1); q = uv[tri]; d1, d2 = q[:, 1]-q[:, 0], q[:, 2]-q[:, 0]; b = np.abs(d1[:, 0]*d2[:, 1]-d1[:, 1]*d2[:, 0]); g = b > 1e-9; return np.sqrt(np.median(a[g]/b[g]))
 def skin(who, out):
-    os.makedirs(out, exist_ok=True); pk, meta = packed(who); F = f'{SP}/work/face/{who}'; alb = rgb(F+'_alb.png')/255.; alb = brows(alb) if who == 'shooter' else alb; save(f'{out}/{who}_h.webp', alb, 86)
+    os.makedirs(out, exist_ok=True); pk, meta = packed(who); F = f'{SP}/work/face/{who}'; alb = even(rgb(F+'_alb.png')/255., who); alb = brows(alb) if who == 'shooter' else alb; save(f'{out}/{who}_h.webp', alb, 86)
     # 몸 피부: 얼굴과 같은 비율로 색을 맞춘다
     tone = np.load(F+'_tone.npy'); w = np.load(F+'_w.npy'); sk = rgb(SKIN[who]); H0 = sk.shape[0]; x0, y0, x1, y1 = FC.CROP; R = w.shape[0]; gx, gy = np.meshgrid((np.arange(R)+.5)/R*(x1-x0)+x0, (np.arange(R)+.5)/R*(y1-y0)+y0); B = L(cv2.remap(sk, (gx*H0).astype(np.float32), (gy*H0).astype(np.float32), cv2.INTER_CUBIC)/255.); k = tone/np.median(B[w > .5], 0); body = np.clip(L(sk/255.)*k, 0, .95)
     u = used(pk['body.uv'], pk['body.i'].reshape(-1, 3), H0); med = np.median(body[u], 0); f = np.where(u[..., None], body, med).astype(np.float32); s = cv2.GaussianBlur(u.astype(np.float32), (0, 0), 14)[..., None]; bl = cv2.GaussianBlur(np.where(u[..., None], body, 0).astype(np.float32), (0, 0), 14)/np.maximum(s, 1e-3); f = np.where(u[..., None], body, np.where(s > .02, bl, med)); save(f'{out}/{who}_b.webp', Gm(f), 84); print(who, '몸 텍셀/uv', round(texel(pk['body.p'], pk['body.uv'], pk['body.i'].reshape(-1, 3)), 3), '사용', round(u.mean(), 3))
     # 머리 잔주름·모공 노멀: 밝기의 세밀한 변화를 깊이로 본다
     bp = np.load(F+'_bump.npy').astype(np.float32); s = texel(pk['head.p'], pk['head.uv'], pk['head.i'].reshape(-1, 3))/bp.shape[0]; hm = bp*.00055; gx = (np.roll(hm, -1, 1)-np.roll(hm, 1, 1))/(2*s); gy = (np.roll(hm, -1, 0)-np.roll(hm, 1, 0))/(2*s); cav = np.clip(.5+cv2.GaussianBlur(bp, (0, 0), 1.5)*1.1, 0, 1); n = np.stack([.5+gx*.5, .5+gy*.5, cav], -1); save(f'{out}/{who}_hn.webp', cv2.resize(n, (1536, 1536), interpolation=cv2.INTER_AREA), 84); print(who, '머리 텍셀(mm)', round(s*1000, 3), '기울기', np.abs(gx).mean().round(4), np.percentile(np.abs(gx), 99).round(3))
+# 얼굴 위 자리(2048 기준, 얼굴을 세워 놓은 좌표 X=오른쪽 Y=아래 -> 그림의 x=Y/.8333+700, y=1480-X/.8333)
+FX = lambda X, Y: (Y/.8333+700, 1480-X/.8333)
+def blob(H, X, Y, rx, ry):
+    cx, cy = FX(X, Y); g = np.arange(H, dtype=np.float32); return np.exp(-((g[None]-cx)/(ry/.8333))**2-((g[:, None]-cy)/(rx/.8333))**2)
+def even(alb, who):
+    """원본 사진에 남은 빛(콧날의 회색 띠, 얼룩진 밝기)을 지우고 혈색을 넣는다"""
+    H = alb.shape[0]; lin = L(alb).astype(np.float32); lm = lin@np.array([.2126, .7152, .0722], np.float32); lg = np.log(np.maximum(lin, 1e-4)); ref = cv2.GaussianBlur(cv2.morphologyEx(cv2.GaussianBlur(lm, (0, 0), 2), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (81, 81))), (0, 0), 18); rat = cv2.GaussianBlur(lm, (0, 0), 1.5)/np.maximum(ref, 1e-4); red = cv2.GaussianBlur(lg[..., 0]-lg[..., 1], (0, 0), 4); med = np.median(red[int(.40*H):int(.58*H), int(.40*H):int(.72*H)])
+    m = (np.clip((rat-.62)/.16, 0, 1)*np.clip(1-(red-med-.16)/.10, 0, 1)).astype(np.float32); mouth = np.maximum(blob(H, 388, 700, 78, 105), 0); m *= 1-np.clip(mouth*1.6-.3, 0, 1); eyes = np.maximum(blob(H, 305, 358, 42, 34), blob(H, 470, 356, 42, 34)); m *= 1-np.clip(eyes*1.7-.25, 0, 1)
+    nb = lambda x, sg: cv2.GaussianBlur(x*m[..., None], (0, 0), sg)/np.maximum(cv2.GaussianBlur(m, (0, 0), sg), 1e-3)[..., None]
+    lo, far = nb(lg, 17), nb(lg, 120); face = np.clip(1.35*blob(H, 390, 500, 285, 420)-.12, 0, 1); d = far-lo; dl = d.mean(-1, keepdims=True); dc = d-dl; cap = lambda x, k: k*np.tanh(x/k); k = np.clip(m, 0, 1)*.9+.1; fix = cap(dl, .45)*.72+cap(dc, .4)*.92; lg = lg+fix*(face*k)[..., None]
+    # 혈색: 콧방울·볼·턱은 붉게, 이마는 누렇게, 그 위에 잔 얼룩
+    r = np.random.default_rng(7); ns = lambda sg: (lambda q: q/q.std())(cv2.GaussianBlur(r.standard_normal((H, H)).astype(np.float32), (0, 0), sg)); amt = {'shooter': 1., 'dribbler': .8, 'dunker': .45, 'blocker': 1.25}[who]; bl = .95*blob(H, 393, 515, 40, 42)+.75*(blob(H, 268, 470, 62, 66)+blob(H, 520, 470, 62, 66))+.35*blob(H, 388, 850, 60, 40)+.45*(blob(H, 305, 392, 40, 18)+blob(H, 470, 392, 40, 18)); bl = (bl+.10*ns(9)*face+.08*ns(3)*face)*amt*m; lg += bl[..., None]*np.array([.035, -.075, -.050], np.float32); lg += (blob(H, 388, 170, 170, 90)*m*.5*amt)[..., None]*np.array([.0, .008, -.05], np.float32); lg += ((.016*ns(14)+.012*ns(5)+.010*ns(1.6))*face*m)[..., None]
+    print(who, '고르게: 밝기', np.abs(dl[..., 0]*face*m).max().round(3), '색', np.abs(dc*(face*m)[..., None]).max().round(3)); return Gm(np.clip(np.exp(lg), 0, 1))
 def brows(alb):
     """슈터의 옅은 눈썹에 같은 UV를 쓰는 블로커 눈썹의 털결을 옮겨 심는다"""
     b = L(rgb(f'{SP}/work/face/blocker_alb.png')/255.).mean(-1).astype(np.float32); H = b.shape[0]; ref = cv2.morphologyEx(cv2.GaussianBlur(b, (0, 0), 3), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (91, 91))); ref = cv2.GaussianBlur(ref, (0, 0), 20); r = np.clip(b/ref, .12, 1); dk = (cv2.GaussianBlur(r, (0, 0), 6) < .72).astype(np.uint8); m = np.zeros_like(b); n, lb, st, c = cv2.connectedComponentsWithStats(dk)
     for i in range(1, n):
         x, y = c[i]/H
         if .478 < x < .525 and (.36 < y < .47 or .50 < y < .61) and st[i, 4] > 900: m = np.maximum(m, (lb == i).astype(np.float32)); print('눈썹', c[i].round(), st[i])
-    m = cv2.GaussianBlur(cv2.dilate(m, np.ones((21, 21))), (0, 0), 7); print('눈썹 면적', m.mean()); return Gm(L(alb)*(1-m[..., None]*(1-(r**.9)[..., None])*.95))
+    m = cv2.GaussianBlur(cv2.dilate(m, np.ones((21, 21))), (0, 0), 7)
+    # 원래 있던 옅은 눈썹은 둘레 피부로 메운다
+    a = L(alb).astype(np.float32); g = a.mean(-1); box = np.zeros_like(g)
+    for y0, y1 in ((838, 992), (1040, 1196)): box[y0:y1, 1016:1088] = 1
+    ref2 = np.percentile(g[box > 0], 80); q = cv2.dilate(((cv2.GaussianBlur(g, (0, 0), 1.2) < ref2*.90) & (box > 0)).astype(np.uint8), np.ones((17, 17))).astype(np.float32); q = cv2.GaussianBlur(q, (0, 0), 2.5).clip(0, 1); ok = ((q < .02) & (g > ref2*.86)).astype(np.float32); f = cv2.GaussianBlur(a*ok[..., None], (0, 0), 20)/np.maximum(cv2.GaussianBlur(ok, (0, 0), 20), 1e-3)[..., None]; n = cv2.GaussianBlur(np.random.default_rng(3).standard_normal(g.shape).astype(np.float32), (0, 0), 1.3); f *= (1+.05*n)[..., None]; a = a*(1-q[..., None])+f*q[..., None]
+    # 털 한 올까지 짙게: 옮겨 온 결을 살짝 진하게 하고 갈색 기운을 준다
+    hp = b/np.maximum(cv2.GaussianBlur(b, (0, 0), 8), 1e-4); h = np.maximum(np.clip((.66-r)/.42, 0, 1), np.clip((.90-hp)/.40, 0, 1)*np.clip((.95-r)/.12, 0, 1)); k = (m*h*(1-.95*r**.85))[..., None]*np.array([.965, .985, 1.], np.float32); print('눈썹 면적', m.mean(), '메움', q.mean()); return Gm(a*(1-k))
 def tile_noise(R, seed, s): r = np.random.default_rng(seed).standard_normal((R, R)); f = np.fft.fft2(r); k = np.hypot(np.fft.fftfreq(R)[:, None], np.fft.fftfreq(R)[None]); return np.real(np.fft.ifft2(f*np.exp(-(k*s*2*np.pi)**2/2)))
 def slopes(h, px): return (np.roll(h, -1, 1)-np.roll(h, 1, 1))/(2*px), (np.roll(h, -1, 0)-np.roll(h, 1, 0))/(2*px)
 def scatter(R, n, seed, jit=.36):
