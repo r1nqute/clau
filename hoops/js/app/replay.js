@@ -15,7 +15,7 @@ export class Recorder {
 // 다시 보기 화면 연출: kind = dunk | ankle | block | shot
 export function shots(kind, S, i, u, tev, t, k) {   // S: 기록된 상태, i: 주인공, u: 진행 0~1, tev: 핵심 순간, t: 지금
   const p = S.pos[i], q = S.pos[1 - i], b = S.ball.p, sd = k.side; switch (kind) {
-    case 'dunk': if (!k.alt || t < tev - .10) return [[sd * 3.0, .85, 2.6 + (p.z - 2) * .12], [lerp(p.x, 0, .45), lerp(1.4, 2.35, smooth(tev - .7, tev, t)), lerp(p.z, C.rim[2], .5)], 46]; return [[sd * 1.55, 3.75, -.35], [b[0] * .5, 2.6, C.rim[2] + .25], 58];
+    case 'dunk': if (!k.alt || t < tev - .10) return [[sd * 3.0, .85, 2.6 + (p.z - 2) * .12], [lerp(p.x, 0, .45), lerp(1.4, 2.35, smooth(tev - .7, tev, t)), lerp(p.z, C.rim[2], .5)], 46]; return [[sd * 2.2, 3.45, 1.5], [b[0] * .25, 2.7, C.rim[2] + .22], 56];
     case 'ankle': return [[q.x + sd * 2.3, .75, q.z + 2.0], [lerp(p.x, q.x, .55), .95, lerp(p.z, q.z, .55)], 44];
     case 'block': return [[p.x + sd * 3.0, 1.15, p.z + 1.6], [lerp(p.x, b[0], .5), clamp(b[1], 1.4, 3.2) * .85, lerp(p.z, b[2], .5)], 46];
     default: { const w = smooth(tev - .85, tev - .25, t); if (w < .02) return [[k.x + sd * 2.6, 1.25, k.z + 1.5], [p.x, 1.75, p.z], 40]; return [[sd * 2.7, 2.1, 4.2], [lerp(b[0], 0, .5), clamp(b[1], 2.4, 5) * .5 + 1.5, lerp(b[2], C.rim[2], .5)], 44]; }

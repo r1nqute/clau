@@ -15,7 +15,7 @@ export class Handle {
     const P = this.s; db.sample(f, a.m, P); const L = P.L, q = [0, 0, 0, 1], cy = Math.cos(yaw), sy = Math.sin(yaw); qyaw(q, yaw); qmul(L, q, L.slice(0, 4), 0, 0, 0); this.ghost.pose(L, [x + (P.dx * cy + P.dz * sy) * k, P.y * k + a.rig.ankle - a.low * k * .6, z + (-P.dx * sy + P.dz * cy) * k]); const kk = h > 0 ? 'R' : 'L', n = this.ghost.palmNormal(kk); this.ghost.palmPos(kk, out); out[0] += n[0] * BR; out[1] += n[1] * BR; out[2] += n[2] * BR; out[1] = Math.max(out[1], .34); return out;
   }
   dribble() { if (this.mode === 'dribble') return; const a = this.an, i = Math.floor(a.f), db = a.db; this.mode = 'dribble'; const h = db.hand[i] * (a.m ? -1 : 1) || this.h; this.wLt = h > 0 ? 0 : 1; this.wRt = h > 0 ? 1 : 0; this.h = h; this.air = null; }
-  take(p) { this.p = p.slice(); this.mode = 'hold'; this.air = null; this.o = null; this.wL = this.wR = .5; this.wLt = this.wRt = 1; this.an.holding = true; }
+  take(p, pick = 0) { this.pick = pick; this.p = p.slice(); this.mode = 'hold'; this.air = null; this.o = null; this.wL = this.wR = .5; this.wLt = this.wRt = 1; this.an.holding = true; }
   two() { this.catchTo(); this.mode = 'two'; this.wLt = this.wRt = 1; }
   one(h, other = 0) { this.catchTo(); this.mode = 'one'; this.h = h; this.wLt = h < 0 ? 1 : other; this.wRt = h > 0 ? 1 : other; }
   free() { this.mode = 'none'; this.air = null; this.wLt = this.wRt = 0; }
@@ -28,7 +28,7 @@ export class Handle {
   step(dt) {
     if (this.mode === 'none') { this.releaseHands(dt); return; } const a = this.an, db = a.db, rig = a.rig, i = clamp(Math.floor(a.f), 0, db.n - 1), pr = this.p.slice(), T = [0, 0, 0]; this.wL = lerp(this.wL, this.wLt, damp(.035, dt)); this.wR = lerp(this.wR, this.wRt, damp(.035, dt)); if (this.wL < .02 && !this.wLt) this.wL = 0; if (this.wR < .02 && !this.wRt) this.wR = 0; a.sync = 0;
     if (a.act && a.act.ball) { const w = a.act.ball(a.act.t); this.wLt = w.wL || 0; this.wRt = w.wR || 0; if (this.mode !== 'act') { this.mode = 'act'; if (!this.air) this.o = null; } } else if (this.mode === 'act') { this.mode = 'hold'; this.wLt = this.wRt = 1; }
-    if (this.mode === 'hold' && !a.act) { this.wLt = this.wRt = 1; a.holding = true; if (a.set === 'D' && !db.two[i] && db.clips[db.clipOf[i]].k === 'D') { this.mode = 'dribble'; a.holding = false; this.h = db.hand[i] * (a.m ? -1 : 1); this.wLt = this.h < 0 ? 1 : 0; this.wRt = this.h > 0 ? 1 : 0; this.held = .2; } } else a.holding = false;
+    if (this.mode === 'hold' && !a.act) { this.wLt = this.wRt = 1; a.holding = true; if (!(this.pick > 0) && a.set === 'D' && !db.two[i] && db.clips[db.clipOf[i]].k === 'D') { this.mode = 'dribble'; a.holding = false; this.h = db.hand[i] * (a.m ? -1 : 1); this.wLt = this.h < 0 ? 1 : 0; this.wRt = this.h > 0 ? 1 : 0; this.held = .2; } } else a.holding = false;
     if (this.mode === 'dribble' || this.air) {
       const h = db.hand[i] * (a.m ? -1 : 1);
       if (!this.air) { this.held = (this.held || 0) + dt;  // 손에 닿아 있음
@@ -45,8 +45,8 @@ export class Handle {
     // 손 IK: 잡기 직전에는 손이 공을 맞으러 간다
     for (const k of ['L', 'R']) { const sd = k === 'R' ? 1 : -1, W = k === 'R' ? this.wR : this.wL, A = this.air, O = this.ikO[k]; let near = 0; if (A && A.h === sd) near = smooth(.13, .02, A.T - A.t); if (near > 0) { const p = rig.palmPos(k), n = rig.palmNormal(k); for (let c = 0; c < 3; c++) O[c] = clamp((this.p[c] - n[c] * BR - p[c]) * near, -.14, .14); this.shift(k, O); } else { const e = Math.pow(2, -dt / .045); for (let c = 0; c < 3; c++) O[c] *= e; if (Math.abs(O[0]) + Math.abs(O[1]) + Math.abs(O[2]) > .002) this.shift(k, O); } void W; }
     if (!this.air) {
-      this.target(T); if (!this.o) this.o = [this.p[0] - T[0], this.p[1] - T[1], this.p[2] - T[2]]; const e = Math.pow(2, -dt / .035); for (let c = 0; c < 3; c++) { this.o[c] *= e; this.p[c] = T[c] + this.o[c]; } this.p[1] = Math.max(BR, this.p[1]);
-      if (this.mode !== 'dribble') for (const k of ['L', 'R']) { const w = k === 'R' ? this.wR : this.wL; if (w > .05) { const p = rig.palmPos(k), n = rig.palmNormal(k), d = [0, 1, 2].map(c => clamp((this.p[c] - n[c] * BR - p[c]) * w, -.3, .3)); this.shift(k, d); } }
+      this.target(T); if (!this.o) this.o = [this.p[0] - T[0], this.p[1] - T[1], this.p[2] - T[2]]; const pk = clamp((this.pick || 0) / .16, 0, 1), e = Math.pow(2, -dt / lerp(.035, .10, pk)), lim = .3 + pk; this.pick = Math.max(0, (this.pick || 0) - dt); for (let c = 0; c < 3; c++) { this.o[c] *= e; this.p[c] = T[c] + this.o[c]; } this.p[1] = Math.max(BR, this.p[1]);
+      if (this.mode !== 'dribble') for (const k of ['L', 'R']) { const w = k === 'R' ? this.wR : this.wL; if (w > .05) { const p = rig.palmPos(k), n = rig.palmNormal(k), d = [0, 1, 2].map(c => clamp((this.p[c] - n[c] * BR - p[c]) * w, -lim, lim)); this.shift(k, d); } }
     }
     for (let c = 0; c < 3; c++) this.v[c] = (this.p[c] - pr[c]) / Math.max(dt, 1e-3); this.spin(dt); this.fingers(dt);
   }
