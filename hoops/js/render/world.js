@@ -29,7 +29,7 @@ export class World {
     const m = this.m; if (!m) return; const S = this.src, b = S ? S.ball : m.ball, pos = S ? S.pos : m.P, bd = i => Math.hypot(b.p[0] - pos[i].x, b.p[2] - pos[i].z);
     this.V.forEach((v, i) => { if (!v.look) return; const o = this.V[1 - i], G = this.gazeAt; if (G) v.gaze.lerp(tmp.set(...G), 1 - Math.exp(-dt * 8)); else if ((S || !v.p.has) && o && !o.hidden && bd(i) > 1.2) v.gaze.lerp(tmp.set(b.p[0], b.p[1], b.p[2]), 1 - Math.exp(-dt * 10)); else if (o) { const h = o.rig.bp(o.rig.ix.head); v.gaze.lerp(tmp.set(h[0], h[1], h[2]), 1 - Math.exp(-dt * 6)); } }); this.caps();
     for (const v of this.V) if (!v.hidden) { if (v.cloth) { v.cloth.ball = b.p; v.cloth.wind = this.st.wind || v.cloth.wind; } v.update(dt); }
-    this.setBall(b.p, b.q); this.net.step(dt, b.p, -b.rimA); this.st.S.uDrop.value.x = -b.rimA; const a = pos[0], c = pos[1], f = this.focus, x = (a.x + c.x) / 2, z = (a.z + c.z) / 2; f[0] = x; f[1] = 1.15; f[2] = z; const r = clamp(Math.hypot(a.x - c.x, a.z - c.z) / 2 + 1.75, 2.3, 4.6); this.st.lampsFor(f, r); this.st.sunFor([f[0], 1.6, f[2]], Math.max(r + .6, 4)); if (this.st.tick) this.st.tick(dt, S ? null : m, this);
+    this.setBall(b.p, b.q); this.net.step(dt, b.p, -b.rimA); this.st.S.uDrop.value.x = -b.rimA; if (this.st.S.uClkM.value >= 0) this.st.time(); const a = pos[0], c = pos[1], f = this.focus, x = (a.x + c.x) / 2, z = (a.z + c.z) / 2; f[0] = x; f[1] = 1.15; f[2] = z; const r = clamp(Math.hypot(a.x - c.x, a.z - c.z) / 2 + 1.75, 2.3, 4.6); this.st.lampsFor(f, r); this.st.sunFor([f[0], 1.6, f[2]], Math.max(r + .6, 4)); if (this.st.tick) this.st.tick(dt, S ? null : m, this);
   }
 }
 import { addDir as ADD } from './players.js';

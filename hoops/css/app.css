@@ -72,6 +72,7 @@ nav button:disabled,.go:disabled{opacity:.55;cursor:default}
 #clk{display:flex;align-items:center;justify-content:center;width:56px;background:var(--ink);color:var(--tape);margin:0 6px}
 #clk b{font:400 25px/1 Num,Text;font-variant-numeric:tabular-nums}
 #clk.low{background:var(--brick);color:#fff}
+#clk.off b{opacity:.38}
 #tag{position:absolute;top:calc(var(--st) + 56px);left:50%;transform:translateX(-50%);background:var(--brick);color:#fff;text-shadow:none;font-weight:700;font-size:15px;padding:5px 16px;clip-path:var(--torn);white-space:nowrap;opacity:0;transition:opacity .15s}
 #tag.on{opacity:1}
 #call{position:absolute;top:21%;left:0;right:0;text-align:center;opacity:0}
@@ -192,7 +193,13 @@ input[type=range]{width:min(270px,52vw);height:44px;accent-color:#d9694a;cursor:
  .touch #mine{top:calc(var(--st) + 54px)}#tools{top:calc(var(--st) + 54px)}#tag{top:calc(var(--st) + 118px)}#bView span{display:none}
  #i1{bottom:30%}
  #result{padding-left:var(--sl);justify-content:flex-end;background:linear-gradient(to top,rgba(10,12,13,.92) 40%,transparent 78%)}
+ #result nav{gap:8px;flex-wrap:nowrap;align-self:stretch;margin-right:var(--sr)}#result nav button{flex:1 1 auto;padding-left:8px;padding-right:8px;white-space:nowrap}
  #hList{gap:8px 12px}.row{flex-wrap:wrap}
+}
+/* 짧은 세로 화면: 선수 고르기를 촘촘하게 */
+@media (max-width:760px) and (max-height:720px) and (orientation:portrait){
+ .who h3{font-size:22px;margin-bottom:2px}.who .role{display:none}.who dl{font-size:13px;gap:0 8px;line-height:1.35}.who dd{height:6px}
+ #pick footer{gap:6px;margin-top:8px}#cards button{aspect-ratio:1.15}#cards span{font-size:13px;padding:12px 6px 3px}#opts{gap:4px 6px}#opts .seg button{padding:4px 9px;font-size:14px}#pick footer .go{min-height:50px;padding-top:6px;padding-bottom:6px}
 }
 @media (max-width:1000px){#bView span{display:none}#keys{gap:12px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}#call.on{animation:callr 1.7s both}@keyframes callr{0%,78%{opacity:1}100%{opacity:0}}}

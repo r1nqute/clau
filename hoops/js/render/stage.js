@@ -34,12 +34,14 @@ uniform sampler2D uLS;
 #endif
 #else
 #define OCK 1.6
-uniform sampler2D uBan; uniform int uBanM;
+uniform sampler2D uBan; uniform int uBanM,uClkM; uniform vec3 uClk;
+// 벽시계: 글자판 그림 위에 시침·분침·초침
+vec3 clk(vec2 q,vec3 al){ if(dot(q,q)>.99) discard; float aa=length(fwidth(q))*.6+.002; for(int i=0;i<3;i++){ float a=uClk[i],L=i==0?.50:i==1?.76:.82,w=i==0?.045:i==1?.030:.010; vec2 d=vec2(sin(a),cos(a)); float t=dot(q,d),c=abs(q.x*d.y-q.y*d.x),e=max(c-w*(1.-.35*sat(t/L)),max(t-L,-.16-t)); al=mix(al,i==2?vec3(.42,.03,.02):vec3(.015),1.-smoothstep(-aa,aa,e)); } return mix(al,vec3(.02),1.-smoothstep(.05-aa,.05+aa,length(q))); }
 #endif
 void main(){ if(uFlip<0.&&vP.y<.002) discard; vec4 m0=texelFetch(uMat,ivec2(0,vM),0),m1=texelFetch(uMat,ivec2(1,vM),0),m2=texelFetch(uMat,ivec2(2,vM),0); vec3 V=normalize(cameraPosition-vP),N=normalize(vN); vec2 uv=vUv*m1.x; vec3 al=m0.rgb; float ro=m1.y,ml=m1.w;
  if(m0.w>=0.){ vec3 t=texture(uTA,vec3(uv,m0.w)).rgb; float l=lum(t)/max(m2.w,.004); al*=mix(vec3(1.),m2.y>.5?t/max(m2.w,.004):vec3(l),m2.y>.5?1.:min(m2.z*2.,1.)); vec3 q=texture(uTN,vec3(uv,m0.w)).rgb; ro=mix(m1.y,m1.z,q.b); N=perturb(N,vP,uv,(q.rg*2.-1.)*m2.x); }
 #if defined(GYM) && !defined(LM) && !defined(RIM)
- { vec4 bn=texture(uBan,vec2(vUv.x,1.-vUv.y)); if(vM==uBanM) al=mix(bn.rgb,bn.rgb*al/vec3(.42,.06,.055),.25)*.92; }
+ { vec4 bn=texture(uBan,vM==uClkM?vec2((6.+vUv.x)/7.,(1.-vUv.y)*.5):vec2(vUv.x*6./7.,1.-vUv.y)); if(vM==uBanM) al=mix(bn.rgb,bn.rgb*al/vec3(.42,.06,.055),.25)*.92; else if(vM==uClkM) al=clk(vUv*2.-1.,bn.rgb); }
 #endif
  // 때와 얼룩: 아래쪽과 모서리로 갈수록 짙다
  float g=fbm(vP.xz*.7+vP.y*.9+3.)*.5+fbm(vP.zy*2.3)*.5; al*=mix(1.,.80+.34*g,.55*(1.-ml)); ro=clamp(ro+(g-.5)*.14,.05,1.);
@@ -119,7 +121,7 @@ export class Stage {
     // 재질표
     const n = M.mats.length, d = new Float32Array(n * 3 * 4); M.mats.forEach((k, i) => { const m = def.mats[k] || {}; const c = m.c || [.5, .5, .5]; d.set([...c, m.t ? names.indexOf(m.t) : -1, m.s || 1, m.r ? m.r[0] : .6, m.r ? m.r[1] ?? m.r[0] : .8, m.m || 0, m.n ?? 1, m.full ? 1 : 0, m.v ?? .35, m.t ? def.lum[m.t] || .2 : .2], i * 12); }); const mt = new T.DataTexture(d, 3, n, T.RGBAFormat, T.FloatType); mt.needsUpdate = true;
     await Promise.all(['Num', 'Head'].map(f => document.fonts.load('40px ' + f, '가A0').catch(() => 0))); const ban = def.banner ? await g.tex(def.banner(), true) : null;
-    const S = { uBan: { value: ban }, uBanM: { value: M.mats.indexOf('banner') }, uTA: { value: ta }, uTN: { value: tn }, uMat: { value: mt }, uLM: { value: lm }, uLMx: { value: new T.Vector3(...(def.amb || [1, 1, 1])).multiplyScalar(M.meta.lmMax || 1) }, uDrop: { value: new T.Vector3() } }; this.S = S; U.uSunDir.value.set(...M.meta.sun).normalize(); U.uSunCol.value.set(...def.sun);
+    const S = { uBan: { value: ban }, uBanM: { value: M.mats.indexOf('banner') }, uClkM: { value: M.mats.indexOf('clock') }, uClk: { value: new T.Vector3() }, uTA: { value: ta }, uTN: { value: tn }, uMat: { value: mt }, uLM: { value: lm }, uLMx: { value: new T.Vector3(...(def.amb || [1, 1, 1])).multiplyScalar(M.meta.lmMax || 1) }, uDrop: { value: new T.Vector3() } }; this.S = S; U.uSunDir.value.set(...M.meta.sun).normalize(); U.uSunCol.value.set(...def.sun);
     const mk = (nm, fs, uni, defs = {}, o = {}) => { const ge = this.geo(pk, nm); return [ge, g.mat(SVS, fs, { ...S, ...ge.userData.r, ...uni }, { defines: defs, side: T.DoubleSide, ...o })]; };
     const put = (nm, fs, uni, defs, o, opt = {}) => { if (!pk.a[nm + '.p']) return null; const [ge, m] = mk(nm, fs, uni, defs, o); const me = new T.Mesh(ge, m); this.meshes[nm] = me; g.add(me, { main: m, shadow: null, refl: opt.refl === false ? null : m, env: opt.env === false ? null : m }, opt); return me; };
     put('lm', SFS, {}, { LM: 1 }, {}, { order: 2 }); put('vc', SFS, {}, {}, {}, { order: 2 }); put('rim', SFS, {}, { RIM: 1 }, {}, { order: 1 });
@@ -131,6 +133,8 @@ export class Stage {
     this.led = { value: 0 }; for (const [nm, b] of [['boardback', 1], ['board', 0], ['far_boardback', 1], ['far_board', 0]]) put(nm, GFS, { uSH: gsh[nm.startsWith('far') ? 1 : 0], uBack: { value: b }, uLed: nm.startsWith('far') ? { value: 0 } : this.led }, {}, { transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }, { order: 20 + b, env: false });
     this.planar = def.floor === 'gym' || def.planar; this.SVS = SVS; this.SFS = SFS; if (def.setup) await def.setup(this, g, pk, base); this.makeVolume(); this.makeFlare(); U.uEnvLo.value.set(...def.room[0]); U.uEnvHi.value.set(...def.room[1]); g.captureEnv(new T.Vector3(...def.envAt), g.scene, 256); Object.assign(g.post, def.post || {}); this.drawScore({ a: 'HOME', b: 'AWAY', s: [0, 0], c: 14 });
   }
+  // 벽시계는 실제 시각을 가리킨다
+  time() { const d = new Date(), s = d.getSeconds(), m = d.getMinutes() + s / 60, h = d.getHours() % 12 + m / 60; this.S.uClk.value.set(h / 12 * 2 * Math.PI, m / 60 * 2 * Math.PI, s / 60 * 2 * Math.PI); }
   // 탐침 보간: 위치의 주변광(구면조화)
   shAt(x, y, z, o) { const P = this.probe, f = [x, y, z].map((v, i) => clamp((v - P.lo[i]) / (P.hi[i] - P.lo[i]) * (P.n[i] - 1), 0, P.n[i] - 1.001)), i0 = f.map(Math.floor), t = f.map((v, i) => v - i0[i]); o.fill(0); for (let k = 0; k < 8; k++) { const ix = i0[0] + (k & 1), iy = i0[1] + (k >> 1 & 1), iz = i0[2] + (k >> 2), w = (k & 1 ? t[0] : 1 - t[0]) * (k >> 1 & 1 ? t[1] : 1 - t[1]) * (k >> 2 ? t[2] : 1 - t[2]); if (w < 1e-4) continue; const b = ((iz * P.n[1] + iy) * P.n[0] + ix) * 27; for (let j = 0; j < 27; j++) o[j] += P.c[b + j] * w; } return o; }
   makeVolume() { const g = this.g, U = g.U; this.volume = null; const vb = this.def.vol || { lo: [-12, 0, -4], hi: [-1.4, 7.95, 31] }; this.volume = g.full(`precision highp float; in vec2 vUv; out vec4 o; ${COMMON}${LIGHT} uniform sampler2D td; uniform mat4 uIP,uIV; uniform vec3 uCam; uniform float uTime,uDen;
