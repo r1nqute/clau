@@ -8,10 +8,10 @@ LMRES = 2048
 GYMC = dict(floor=(.46, .29, .15), walllo=(.075, .115, .19), wallhi=(.62, .60, .54), stripe=(.55, .16, .05), rubber=(.03, .03, .03), sill=(.5, .5, .47), frame=(.10, .105, .11), deck=(.55, .55, .53), steelw=(.60, .60, .58), lampbody=(.35, .35, .36), cable=(.05, .05, .05),
             galv=(.45, .46, .47), steel=(.35, .35, .36), redpipe=(.32, .03, .02), bleachtread=(.13, .13, .135), bleachriser=(.16, .16, .17), bleachwood=(.42, .25, .12), steelg=(.25, .26, .27), wallpad=(.035, .07, .20), door=(.09, .14, .22), doorframe=(.30, .31, .32), doorglass=(.05, .06, .07), steelk=(.035, .035, .037),
             banner=(.35, .10, .08), clock=(.8, .8, .8), speaker=(.03, .03, .03), plastw=(.7, .7, .68), bottleb=(.03, .16, .40), bottlec=(.5, .10, .05), towel=(.72, .72, .70), bag=(.05, .055, .06), cone=(.75, .16, .02), hoopsteel=(.55, .55, .55), alu=(.6, .6, .6), padhoop=(.035, .07, .20), padpole=(.035, .07, .20), rim=(.62, .09, .02), exitsign=(.1, .5, .2), score=(.02, .02, .02))
-EMIT = ('lamp', 'winglass', 'exitsign'); SKIP = ('lamp', 'winglass', 'board', 'boardback', 'score', 'exitsign')
+EMIT = ('lamp', 'winglass', 'exitsign'); SKIP = ('lamp', 'winglass', 'board', 'boardback', 'score', 'exitsign', 'fence', 'sign')
 def B(p): p = np.asarray(p, float); return np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)
-def load(name, size=LMRES, dens=31.):
-    m = importlib.import_module(name); g, meta = m.build(); d = getattr(m, 'LMDENS', dens)
+def load(name, size=None, dens=31.):
+    m = importlib.import_module(name); size = size or getattr(m, 'LMRES', LMRES); g, meta = m.build(); d = getattr(m, 'LMDENS', dens)
     while True:
         try:
             f = g.pack(size, d)
@@ -42,6 +42,7 @@ class Scene:
         import bpy; s.bpy = bpy; s.mod, s.g, s.meta = load(name); s.name = name; bpy.ops.wm.read_factory_settings(use_empty=True); s.sc = bpy.context.scene; s.sc.render.engine = 'CYCLES'; s.mats = {}; s.col = getattr(s.mod, 'COLORS', GYMC); s.tex = textured
         lm, vc, sp = split(s.g); s.lm = s.obj('lm', lm, True); s.vc = s.obj('vc', vc); s.sp = {}
         for m in {q['mat'] for q in sp}: s.sp[m] = s.obj('sp_'+m, [q for q in sp if q['mat'] == m])
+        if hasattr(s.mod, 'extra'): s.mod.extra(s)
     def mat(s, n):
         if n in s.mats: return s.mats[n]
         m = s.bpy.data.materials.new(n); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']; c = s.col.get(n, (.4, .4, .4)); b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Roughness'].default_value = .6; b.inputs['Specular IOR Level'].default_value = .3; s.mats[n] = m
@@ -71,24 +72,26 @@ class Scene:
 if __name__ == '__main__':
     os.makedirs(BK, exist_ok=True); cmd, name = sys.argv[1:3]
     if cmd == 'preview':
-        import bpy, mathutils; s = Scene(name); cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); s.sc.collection.objects.link(co); s.sc.camera = co; ps = {'play': ((1.2, 2.3, 11.5), (0, 2.6, 0), 24), 'side': ((-8.5, 2.2, 13), (4, 2.6, 3), 20), 'hoop': ((1.6, 2.6, 4.4), (0, 3.2, 1.2), 38), 'back': ((-3, 2.0, .5), (3, 3.2, 28), 20)}; e, t, f = ps[sys.argv[4] if len(sys.argv) > 4 else 'play']; e, t = B(e), B(t); co.location = e.tolist(); co.rotation_euler = mathutils.Vector((t-e).tolist()).to_track_quat('-Z', 'Y').to_euler(); cam.lens = f; cam.clip_end = 400
+        import bpy, mathutils; s = Scene(name); cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); s.sc.collection.objects.link(co); s.sc.camera = co; ps = {'pa': ((1.0, 2.1, 12.0), (-1.2, 1.9, 0), 22), 'pb': ((-6.5, 1.8, 15), (8, 1.2, 2), 22), 'pc': ((2, 1.7, 2.5), (9, .9, -1.0), 30), 'pd': ((0, 9, 26), (0, 0, 6), 24), 'play': ((1.2, 2.3, 11.5), (0, 2.6, 0), 24), 'side': ((-8.5, 2.2, 13), (4, 2.6, 3), 20), 'hoop': ((1.6, 2.6, 4.4), (0, 3.2, 1.2), 38), 'back': ((-3, 2.0, .5), (3, 3.2, 28), 20)}; e, t, f = ps[sys.argv[4] if len(sys.argv) > 4 else 'play']; e, t = B(e), B(t); co.location = e.tolist(); co.rotation_euler = mathutils.Vector((t-e).tolist()).to_track_quat('-Z', 'Y').to_euler(); cam.lens = f; cam.clip_end = 400
         s.mod.lights(s) if hasattr(s.mod, 'lights') else s.sun(s.meta['sun'], 18.); r = s.sc.render; r.resolution_x, r.resolution_y = 1280, 720; s.sc.cycles.samples = 24; s.sc.cycles.use_denoising = True; s.sc.cycles.max_bounces = 5; s.sc.view_settings.view_transform = 'AgX'; s.sc.view_settings.exposure = float(os.environ.get('EXPO', '0')); r.filepath = sys.argv[3]
-        if 'winglass' in s.sp: s.sp['winglass'].visible_shadow = False
+        for k in ('winglass', 'fence', 'board', 'boardback'):
+            if k in s.sp: s.sp[k].hide_render = k != 'winglass'; s.sp[k].visible_shadow = False
         bpy.ops.render.render(write_still=True)
     if cmd == 'bake':
         # 패스: a = 조명+하늘빛(직접+간접), b = 햇빛의 간접광만
         ps, smp = sys.argv[3], int(sys.argv[4]); s = Scene(name); import bpy; b, P = probes(s.meta); V, T = ico(); n = len(V); pv = (P[:, None]+V[None]*.03).reshape(-1, 3); pt = (T[None]+np.arange(len(P))[:, None, None]*n).reshape(-1, 3); s.mats['probe'] = m = bpy.data.materials.new('probe'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.8, .8, .8, 1); m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0
         me = bpy.data.meshes.new('pr'); me.from_pydata(B(pv).tolist(), [], pt.tolist()); me.materials.append(m); me.polygons.foreach_set('use_smooth', [True]*len(pt)); po = bpy.data.objects.new('pr', me); s.sc.collection.objects.link(po); po.visible_diffuse = po.visible_glossy = po.visible_shadow = False
-        for k in ('board', 'boardback'):
+        for k in ('board', 'boardback', 'fence'):
             if k in s.sp: s.sp[k].hide_render = True
-        if ps == 'b':
+        if ps in 'bc' or ps == 'mask':
             for k in ('lamp', 'winglass', 'exitsign'):
                 if k in s.sp: s.sp[k].hide_render = True
-            s.sun(s.meta['sun'], getattr(s.mod, 'SUNE', 18.)); pf = {'INDIRECT'}
+            s.mod.sunlamp(s) if hasattr(s.mod, 'sunlamp') else s.sun(s.meta['sun'], 18.); pf = {'INDIRECT'} if ps == 'b' else {'DIRECT'}
         else: pf = {'DIRECT', 'INDIRECT'}
         if ps == 'a' and hasattr(s.mod, 'sky'): s.mod.sky(s)
+        if ps == 'mask': s.mod.mask(s, smp); sys.exit()
         what = sys.argv[5] if len(sys.argv) > 5 else 'lm,vc,pr'; t = time.time()
         if 'pr' in what: s.bake([(po, 0)], 'vc', smp*2, pf, f'{BK}/{name}_{ps}_pr.npy')
         if 'vc' in what: s.bake([(s.vc, 0)], 'vc', smp, pf, f'{BK}/{name}_{ps}_vc.npy')
-        if 'lm' in what: s.bake([(s.lm, LMRES)], 'lm', smp, pf, f'{BK}/{name}_{ps}_lm.npy')
+        if 'lm' in what: s.bake([(s.lm, getattr(s.mod, 'LMRES', LMRES))], 'lm', smp, pf, f'{BK}/{name}_{ps}_lm.npy')
         print('굽기 끝', ps, round(time.time()-t), 's', flush=True)
