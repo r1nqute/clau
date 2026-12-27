@@ -7,7 +7,7 @@ function skinPts(S, x, si, sw, nn, n, X, N) {
 }
 export class Cloth {
   constructor(v, q = 'high') {
-    this.v = v; this.cm = v.cm; this.rig = v.rig; const pk = v.cm.pk, a = pk.a; this.it = q === 'low' ? 2 : q === 'mid' ? 4 : 5; this.h = 1 / 120; this.om = q === 'low' ? .8 : .5; this.wind = [0, 0, 0]; this.G = {}; const hemJ = Math.min(...yOf(v.cm.cloth.j.x0)), top = Math.max(...yOf(v.cm.cloth.s.x0));
+    this.v = v; this.cm = v.cm; this.rig = v.rig; const pk = v.cm.pk, a = pk.a; this.it = q === 'low' ? 2 : q === 'mid' ? 4 : 5; this.h = 1 / 120; this.om = q === 'low' ? .8 : .5; this.sm = q === 'low' ? 3 : q === 'mid' ? 2 : 1; this.wind = [0, 0, 0]; this.G = {}; const hemJ = Math.min(...yOf(v.cm.cloth.j.x0)), top = Math.max(...yOf(v.cm.cloth.s.x0));
     for (const k of 'js') {
       const c = v.cm.cloth[k], p = 'c' + k, n = c.n, e = a[p + '.e'], q4 = a[p + '.q'], x0 = c.x0, nb = q4.length / 4, bp = new Uint16Array(nb * 2), bl = new Float32Array(nb); for (let i = 0; i < nb; i++) { const u = q4[i * 4 + 2], w = q4[i * 4 + 3]; bp[i * 2] = u; bp[i * 2 + 1] = w; bl[i] = Math.hypot(x0[u * 3] - x0[w * 3], x0[u * 3 + 1] - x0[w * 3 + 1], x0[u * 3 + 2] - x0[w * 3 + 2]) * 1.01; }
       const back = a[p + '.back'], pin = a[p + '.pin'], lo = new Float32Array(n), hi = new Float32Array(n), tm = Float32Array.from(a[p + '.tm']); for (let i = 0; i < n; i++) { const y = x0[i * 3 + 1]; lo[i] = Math.min(back[i], .0035); hi[i] = 9; if (k === 'j' && y < top) lo[i] = Math.min(Math.max(back[i], .006), .017); if (k === 's' && y > hemJ + .035) { const u = ss(hemJ + .035, hemJ + .11, y); hi[i] = Math.max(.012, back[i] * .6) * (1 - u) + .001 * u; lo[i] *= 1 - u; tm[i] = Math.min(tm[i], .05); } }
@@ -16,7 +16,7 @@ export class Cloth {
     this.ok = false; this.w = { c: 0, r: 0, d: 0, cs: 0 };
     // 그리기 직전 손질(시뮬레이션에는 되돌리지 않는다): 눌린 곳은 부드러운 주름으로, 상의에 덮인 반바지는 상의 안쪽으로
     const j = this.G.j, sh = this.G.s, xj = j.c.x0, xs = sh.c.x0, near = (p, n, x, i) => { let m = 9, k = 0; for (let q = 0; q < n; q++) { const d = (p[q * 3] - x[i * 3]) ** 2 + (p[q * 3 + 1] - x[i * 3 + 1]) ** 2 + (p[q * 3 + 2] - x[i * 3 + 2]) ** 2; if (d < m) { m = d; k = q; } } return k; };
-    for (const g of [j, sh]) { g.nb = Array.from({ length: g.n }, () => []); g.hem = new Uint8Array(g.n); for (let i = 0; i < g.ne; i++) { const u = g.e[i * 2], w = g.e[i * 2 + 1]; g.nb[u].push(w); g.nb[w].push(u); } for (const i of a['c' + g.k + '.bd']) g.hem[i] = 1; g.O = new Float32Array(g.n * 3); g.D = new Float32Array(g.n * 4); g.W = new Float32Array(g.n); g.id = []; g.at = []; }
+    for (const g of [j, sh]) { g.nb = Array.from({ length: g.n }, () => []); g.hem = new Uint8Array(g.n); for (let i = 0; i < g.ne; i++) { const u = g.e[i * 2], w = g.e[i * 2 + 1]; g.nb[u].push(w); g.nb[w].push(u); } for (const i of a['c' + g.k + '.bd']) g.hem[i] = 1; const H = []; for (let i = 0; i < g.n; i++) if (g.hem[i] && !g.pin[i]) { const m = g.nb[i].filter(w => g.hem[w]).sort((u, w) => near2(g.c.x0, i, u) - near2(g.c.x0, i, w)); if (m.length >= 2) H.push(i, m[0], m[1]); } g.H = Uint16Array.from(H); g.HB = new Float32Array(H.length); const R = []; for (let i = 0; i < g.n; i++) if (!g.hem[i] && !g.pin[i]) { const m = g.nb[i].filter(w => g.hem[w]); if (m.length) R.push([i, m]); } g.R = R; g.O = new Float32Array(g.n * 3); g.D = new Float32Array(g.n * 4); g.W = new Float32Array(g.n); g.id = []; g.at = []; }
     for (let i = 0; i < sh.n; i++) if (xs[i * 3 + 1] > hemJ - .10) { sh.id.push(i); sh.at.push(near(xj, j.n, xs, i)); } for (let i = 0; i < j.n; i++) if (xj[i * 3 + 1] < hemJ + .14) { j.id.push(i); j.at.push(near(xs, sh.n, xj, i)); }
   }
   reset() { this.ok = false; }
@@ -54,7 +54,18 @@ export class Cloth {
     const { n, ne, e, L, X, O, D, W } = g; O.set(X); D.fill(0); for (let i = 0, k = 0; i < ne; i++, k += 2) { const a = e[k], b = e[k + 1], p = a * 3, q = b * 3, x = X[p] - X[q], y = X[p + 1] - X[q + 1], z = X[p + 2] - X[q + 2], r = Math.sqrt(x * x + y * y + z * z) / (L[i] || 1); D[a * 4 + 3]++; D[b * 4 + 3]++; W[a] += r; W[b] += r; }
     let c = 0; for (let i = 0; i < n; i++) { const r = W[i] / (D[i * 4 + 3] || 1); W[i] = clamp((.93 - r) * 3.2, 0, .9) * (g.hem[i] ? .5 : 1); if (W[i] > .05) c++; } if (c) for (let t = 0; t < 4; t++) {
       for (let d = 0; d < D.length; d += 4) D[d] = D[d + 1] = D[d + 2] = 0; for (let i = 0, k = 0; i < ne; i++, k += 2) { const a = e[k], b = e[k + 1]; if (W[a] <= 0 && W[b] <= 0) continue; const p = a * 3, q = b * 3, u = a * 4, w = b * 4; D[u] += O[q]; D[u + 1] += O[q + 1]; D[u + 2] += O[q + 2]; D[w] += O[p]; D[w + 1] += O[p + 1]; D[w + 2] += O[p + 2]; }
-      for (let i = 0, j = 0, d = 0; i < n; i++, j += 3, d += 4) { const w = W[i]; if (w <= 0) continue; const m = 1 / D[d + 3]; O[j] += (D[d] * m - O[j]) * w; O[j + 1] += (D[d + 1] * m - O[j + 1]) * w; O[j + 2] += (D[d + 2] * m - O[j + 2]) * w; } } W.fill(0);
+      for (let i = 0, j = 0, d = 0; i < n; i++, j += 3, d += 4) { const w = W[i]; if (w <= 0) continue; const m = 1 / D[d + 3]; O[j] += (D[d] * m - O[j]) * w; O[j + 1] += (D[d + 1] * m - O[j + 1]) * w; O[j + 2] += (D[d + 2] * m - O[j + 2]) * w; } } W.fill(0); this.tidy(g);
+  }
+  // 빠르게 움직일 때 남는 잔떨림 지우기. 목표 모양과의 차이만 고르게 펴므로 구워 둔 주름은 그대로 남는다. 밑단과 트임은 박음질한 띠처럼 테두리를 따라 매끈하게 잇는다
+  tidy(g) {
+    const { n, ne, e, O, D, H, HB, R, A, AN, lo, pin } = g, T = g.c.X;
+    for (let t = 0; t < this.sm; t++) {
+      for (let d = 0; d < D.length; d += 4) D[d] = D[d + 1] = D[d + 2] = 0; for (let i = 0, k = 0; i < ne; i++, k += 2) { const p = e[k] * 3, q = e[k + 1] * 3, u = e[k] * 4, w = e[k + 1] * 4; D[u] += O[q] - T[q]; D[u + 1] += O[q + 1] - T[q + 1]; D[u + 2] += O[q + 2] - T[q + 2]; D[w] += O[p] - T[p]; D[w + 1] += O[p + 1] - T[p + 1]; D[w + 2] += O[p + 2] - T[p + 2]; }
+      for (let i = 0, j = 0, d = 0; i < n; i++, j += 3, d += 4) { if (pin[i]) continue; const m = 1 / (D[d + 3] || 1); O[j] += (T[j] + D[d] * m - O[j]) * .5; O[j + 1] += (T[j + 1] + D[d + 1] * m - O[j + 1]) * .5; O[j + 2] += (T[j + 2] + D[d + 2] * m - O[j + 2]) * .5; } }
+    const S = HB.length ? new Float32Array(HB.length) : HB; for (let q = 0; q < H.length; q += 3) { const i = H[q] * 3; S[q] = O[i]; S[q + 1] = O[i + 1]; S[q + 2] = O[i + 2]; }
+    for (let t = 0; t < 5; t++) { for (let q = 0; q < H.length; q += 3) { const i = H[q] * 3, a = H[q + 1] * 3, b = H[q + 2] * 3; for (let c = 0; c < 3; c++) HB[q + c] = O[i + c] * .5 + (O[a + c] + O[b + c]) * .25; } for (let q = 0; q < H.length; q += 3) { const i = H[q] * 3; O[i] = HB[q]; O[i + 1] = HB[q + 1]; O[i + 2] = HB[q + 2]; } }
+    const M = g.M ||= new Float32Array(n * 3); for (let q = 0; q < H.length; q += 3) { const i = H[q] * 3; for (let c = 0; c < 3; c++) M[i + c] = O[i + c] - S[q + c]; } for (const [i, m] of R) { const j = i * 3, k = .5 / m.length; for (const w of m) { O[j] += M[w * 3] * k; O[j + 1] += M[w * 3 + 1] * k; O[j + 2] += M[w * 3 + 2] * k; } }
+    for (let i = 0, j = 0; i < n; i++, j += 3) { if (pin[i]) continue; const d = (O[j] - A[j]) * AN[j] + (O[j + 1] - A[j + 1]) * AN[j + 1] + (O[j + 2] - A[j + 2]) * AN[j + 2], v = lo[i] - d; if (v > 0) { O[j] += AN[j] * v; O[j + 1] += AN[j + 1] * v; O[j + 2] += AN[j + 2] * v; } }
   }
   // g의 점 i에서 h의 가장 가까운 점을 이웃을 타고 찾는다
   climb(g, h, q) { const X = h.O, O = g.O, i = g.id[q] * 3, x = O[i], y = O[i + 1], z = O[i + 2]; let k = g.at[q], m = (X[k * 3] - x) ** 2 + (X[k * 3 + 1] - y) ** 2 + (X[k * 3 + 2] - z) ** 2; for (let r = 0; r < 5; r++) { let b = -1; for (const w of h.nb[k]) { const d = (X[w * 3] - x) ** 2 + (X[w * 3 + 1] - y) ** 2 + (X[w * 3 + 2] - z) ** 2; if (d < m) { m = d; b = w; } } if (b < 0) break; k = b; } g.at[q] = k; return m; }
@@ -76,4 +87,5 @@ export class Cloth {
     const c = ss(.30, 1.15, Math.min(...fl)), d = ss(.30, 1.10, Math.abs(fl[0] - fl[1])), a = ss(.05, .85, (ra[0] + ra[1]) / 2 + .25 * Math.max(...ra)), k = 1 - Math.exp(-dt * 14), w = this.w; w.c += (c - w.c) * k; w.d += (d - w.d) * k; w.r += (a - w.r) * k; const set = (v, x, y, z) => { const m = Math.max(1, x + y + z); v.set(Math.max(0, 1 - (x + y + z)), x / m, y / m, z / m); }; set(this.v.wr.j.value, w.c * (1 - w.r), w.r, w.d * (1 - w.r) * .8); set(this.v.wr.s.value, w.c * (1 - w.d * .6), w.r * .3 * (1 - w.c), w.d);
   }
 }
+const near2 = (x, i, k) => (x[i * 3] - x[k * 3]) ** 2 + (x[i * 3 + 1] - x[k * 3 + 1]) ** 2 + (x[i * 3 + 2] - x[k * 3 + 2]) ** 2;
 const yOf = x => { const o = []; for (let i = 1; i < x.length; i += 3) o.push(x[i]); return o; };

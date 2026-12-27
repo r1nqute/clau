@@ -19,7 +19,7 @@ export class Rig {
       this.fing[k] = [1, 2, 3, 4, 5].map(i => ({ b: [1, 2, 3].map(j => I[`finger${i}-${j}.${k}`]), ax: m.finger[k + i].axis, n: m.finger[k + i].normal, d: m.finger[k + i].dir }));
     }
     this.armTree = {}; this.legTree = {}; const sub = r => { const s = new Set([r]), o = [r]; for (let i = r + 1; i < n; i++) if (s.has(this.par[i])) { s.add(i); o.push(i); } return o; };
-    for (const k of 'LR') { this.armTree[k] = sub(I['clavicle.' + k]); this.legTree[k] = sub(I['upperleg01.' + k]); }
+    for (const k of 'LR') { this.armTree[k] = sub(I['clavicle.' + k]); this.legTree[k] = sub(I['upperleg01.' + k]); } this.neckTree = sub(I.neck01);
     this.leg = (this.legb.L.l1 + this.legb.L.l2 + this.legb.R.l1 + this.legb.R.l2) / 2; this.sole = m.sole; this.ankle = this.p[I['foot.L'] * 3 + 1] + m.sole; this.toeH = this.p[I['toe1-1.L'] * 3 + 1] + m.sole; this.reach = 0;
     // 손바닥 중심(손목 기준 좌표)과 손바닥 방향
     this.palm = {}; for (const k of 'LR') { const w = I['wrist.' + k] * 3, c = [0, 0, 0], a = [0, 0, 0]; for (const i of [2, 3, 4, 5]) for (let q = 0; q < 3; q++) c[q] += (this.p[I[`finger${i}-1.${k}`] * 3 + q] - this.p[w + q]) / 4; qirot(a, this.qA, c, 0, I['wrist.' + k] * 4, 0); this.palm[k] = { p: a.map((x, q) => x * .92 + m.finger[k + 3].normal[q] * .026), n: m.finger[k + 3].normal.slice() }; }
@@ -54,6 +54,10 @@ export class Rig {
   }
   bp(i, o = [0, 0, 0]) { o[0] = this.GP[i * 3]; o[1] = this.GP[i * 3 + 1]; o[2] = this.GP[i * 3 + 2]; return o; }
   bq(i, o = [0, 0, 0, 1]) { for (let c = 0; c < 4; c++) o[c] = this.GQ[i * 4 + c]; return o; }
+  // 목을 축(x, y, z)으로 a만큼 더 꺾는다. 머리는 얼마쯤 되돌려서 얼굴이 보던 쪽을 지킨다
+  neckBy(x, y, z, a) {
+    const I = this.ix, q = [0, 0, 0, 1], g = [0, 0, 0, 1], up = this.bq(I.spine01); for (const [i, f] of [[I.neck01, .45], [I.neck02, .8], [I.neck03, 1], [I.head, .6]]) { qaxis(q, x, y, z, a * f); qmul(g, q, this.GQ, 0, 0, i * 4); qinvmul(this.LQ, up, g, i * 4); for (let c = 0; c < 4; c++) up[c] = g[c]; } this.fk(this.neckTree);
+  }
   // 두 마디 관절 풀이. G: 윗마디·아랫마디의 표준 관절 전역 회전(제자리에서 바뀐다)
   twoBone(S, E, W, T, Gu, Gl, ax, minBend = .04, to = null, far = 1) {
     const a = [E[0] - S[0], E[1] - S[1], E[2] - S[2]], b = [W[0] - E[0], W[1] - E[1], W[2] - E[2]], la = Math.hypot(...a), lb = Math.hypot(...b), t = [T[0] - S[0], T[1] - S[1], T[2] - S[2]]; let d = Math.hypot(...t) || 1e-6; const mx = Math.sqrt(la * la + lb * lb + 2 * la * lb * Math.cos(minBend)); const over = Math.max(0, d - mx); d = clamp(d, Math.max(Math.abs(la - lb) + .02, (la + lb) * (minBend > .07 ? .33 : .20)), mx);      // 팔꿈치는 끝까지 접히지 않는다

@@ -1,5 +1,5 @@
 // 닿은 팔다리: 상대 몸을 파고든 팔다리를 겉면까지 밀어낸다. 공을 쥔 손과 딛고 선 발은 그 자리에 두고 팔꿈치·무릎만 비키며, 그래도 남은 겹침은 두 몸을 떼어 놓는 힘이 된다
-import { clamp, lerp, smooth, damp, hypot2, qarc, qrot, PI } from '../core/math.js';
+import { clamp, lerp, smooth, damp, hypot2, qarc, qrot, qirot, PI } from '../core/math.js';
 const LIMB = { arm: { up: [[.6, .045], [1, .04]], lo: [[.33, .035], [.67, .035]], w: .03, sw: 1.25, dw: .40 }, leg: { up: [[.6, .07], [1, .055]], lo: [[.33, .05], [.67, .048]], w: .045, sw: .6, dw: .5 } };
 const away = (q, A, B) => { const x = B[0] - A[0], y = B[1] - A[1], z = B[2] - A[2], t = clamp(((q[0] - A[0]) * x + (q[1] - A[1]) * y + (q[2] - A[2]) * z) / (x * x + y * y + z * z || 1e-9), 0, 1); return Math.hypot(q[0] - A[0] - x * t, q[1] - A[1] - y * t, q[2] - A[2] - z * t); };
 const QA = [0, 0, 0, 1], len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), unit = (a, b) => { const v = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], l = Math.hypot(...v) || 1; return v.map(x => x / l); }, perp = (v, u) => { const d = v[0] * u[0] + v[1] * u[1] + v[2] * u[2]; return [v[0] - u[0] * d, v[1] - u[1] * d, v[2] - u[2] * d]; };
@@ -12,8 +12,8 @@ function exit(q, R, A, B, S) {
   const b = x * dx + y * dy + z * dz, s = -b + Math.sqrt(Math.max(0, R * R - l2 + b * b)); D[0] = dx * s; D[1] = dy * s; D[2] = dz * s; return s;
 }
 export class Touch {
-  constructor() { this.s = {}; for (const k of ['armL', 'armR', 'legL', 'legR']) this.s[k] = { a: 0, d: [0, 0, 0] }; this.hold = { L: 0, R: 0 }; this.res = [0, 0]; }
-  reset() { for (const s of Object.values(this.s)) { s.a = 0; s.d.fill(0); } this.hold.L = this.hold.R = 0; }
+  constructor() { this.s = {}; for (const k of ['armL', 'armR', 'legL', 'legR']) this.s[k] = { a: 0, d: [0, 0, 0], v: 0, w: 0 }; this.hold = { L: 0, R: 0 }; this.res = [0, 0]; this.neck = { d: [0, 0, 0], v: 0 }; }
+  reset() { for (const s of Object.values(this.s)) { s.a = s.v = s.w = 0; s.d.fill(0); } this.neck.v = 0; this.neck.d.fill(0); this.hold.L = this.hold.R = 0; }
   // p의 팔다리를 o의 몸 밖으로. near가 거짓이면 남은 밀림만 풀어 준다
   step(dt, p, o, near) {
     const g = p.rig, B = near ? body(o.rig) : null, h = p.hd, act = p.act; this.res[0] = this.res[1] = 0;
@@ -44,12 +44,39 @@ export class Touch {
     if (hit) {
       const u = unit(w, S), v = perp([e[0] - S[0], e[1] - S[1], e[2] - S[2]], u), m = Math.hypot(...v), n = base(u); if (m > .015) { const s = (u[1] * n[2] - u[2] * n[1]) * v[0] + (u[2] * n[0] - u[0] * n[2]) * v[1] + (u[0] * n[1] - u[1] * n[0]) * v[2], c = n[0] * v[0] + n[1] * v[1] + n[2] * v[2]; let a = Math.atan2(s, c); if (Math.abs(a) > 2.2 && a * a0 < 0) a = Math.sign(a0) * PI; st.a = lerp(st.a, clamp(a, -C.sw, C.sw), smooth(.015, .06, m)); }
       const r = [0, 1, 2].map(c => w[c] - W[c]), l = Math.hypot(...r), z = l > C.dw ? C.dw / l : 1; for (let c = 0; c < 3; c++) st.d[c] = r[c] * z; }
-    // 한 프레임에 움직이는 양에 한계를 둔다: 갑자기 닿아도 팔다리는 튀지 않는다
-    const x = [0, 1, 2].map(c => st.d[c] - d0[c]), l = Math.hypot(...x), mx = 4.6 * dt; if (l > mx) for (let c = 0; c < 3; c++) st.d[c] = d0[c] + x[c] * mx / l; const ma = (kind === 'arm' ? 13 : 8) * dt; st.a = clamp(st.a, a0 - ma, a0 + ma); if (Math.abs(st.a) + Math.abs(st.d[0]) + Math.abs(st.d[1]) + Math.abs(st.d[2]) < .003) return;
+    // 한 프레임에 움직이는 양과 빨라지는 정도에 한계를 둔다: 갑자기 닿아도 팔다리는 튀지 않는다
+    const x = [0, 1, 2].map(c => st.d[c] - d0[c]), l = Math.hypot(...x), mx = Math.min(4.8 * dt, st.v + 120 * dt * dt); if (l > mx) for (let c = 0; c < 3; c++) st.d[c] = d0[c] + x[c] * mx / l; st.v = Math.min(l, mx); const ma = Math.min((kind === 'arm' ? 13 : 8) * dt, st.w + 360 * dt * dt); st.a = clamp(st.a, a0 - ma, a0 + ma); st.w = Math.abs(st.a - a0); if (Math.abs(st.a) + Math.abs(st.d[0]) + Math.abs(st.d[1]) + Math.abs(st.d[2]) < .003) return;
     const T = keep([0, 1, 2].map(c => W[c] + st.d[c])), to = dir(unit(T, S), st.a); if (kind === 'arm') g.armTo(k, T, to); else g.legIK(k, T, g.bq(iw), to);
   }
 }
+// 머리 한가운데
+export const skull = g => { const h = g.bp(g.ix.head), o = [0, 0, 0]; qrot(o, g.bq(g.ix.head, QA), [0, .062, .008]); return [h[0] + o[0], h[1] + o[1], h[2] + o[2]]; };
+// 머리가 상대의 머리, 몸통, 어깨에 닿으면 목을 꺾어 비킨다. 목으로 모자란 만큼은 a -> b 쪽 [x, z] 밀림으로 돌려준다
+const HH = .195, HEAD = .09, res = [0, 0];
+function heads(dt, a, b, near) {
+  const P = [a, b].map(p => { const g = p.rig, n = g.bp(g.ix.neck01), c = skull(g), s = p.touch.neck, h = Math.pow(2, -dt / .09), d = s.d.map(x => x * h); return { g, n, c, s, d, u: unit(c, n), l: len(c, n), q: [0, 0, 0], on: 0 }; }), at = p => { for (let i = 0; i < 3; i++) p.q[i] = p.c[i] + p.d[i]; return p.q; }; res[0] = res[1] = 0;
+  const ox = b.an.x - a.an.x, oz = b.an.z - a.an.z, ol = hypot2(ox, oz) || 1, apart = () => { const A = at(P[0]), B = at(P[1]), x = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], l = Math.hypot(...x), k = Math.min(1, l / .08), v = [x[0] / (l || 1) * k + ox / ol * (1 - k), x[1] / (l || 1) * k, x[2] / (l || 1) * k + oz / ol * (1 - k)], m = Math.hypot(...v) || 1; return [Math.max(0, HH - l), v.map(y => y / m)]; };
+  if (near && len(P[0].c, P[1].c) < .9) {
+    const S = P.map(p => [[p.g.bp(p.g.ix.root), p.n, .13], [p.g.bp(p.g.arm.L.u1), p.g.bp(p.g.arm.R.u1), .06]]), deep = (p, C) => { let m = 0; for (const [e, f, r] of C) { const s = exit(at(p), r + HEAD, e, f, p.n); if (s > m) { m = s; p.v = [D[0], D[1], D[2]]; } } return m; };
+    for (let it = 0; it < 6; it++) {
+      const [e, v] = apart(); if (e > 0) for (let i = 0; i < 3; i++) { P[0].d[i] -= v[i] * e / 2; P[1].d[i] += v[i] * e / 2; } let more = e;
+      for (const [i, p] of P.entries()) { const m = deep(p, S[1 - i]); if (m > .002) for (let c = 0; c < 3; c++) p.d[c] += p.v[c]; more = Math.max(more, m); const f = perp(p.d, p.u), l = Math.hypot(...f), k = l > .115 ? .115 / l : 1; p.d = f.map(x => x * k); }
+      if (more < .003) break; }
+  }
+  for (const p of P) {        // 갑자기 부딪혀도 고개가 튀지 않게 속도와 빨라지는 정도를 묶는다
+    const s = p.s, x = p.d.map((v, i) => v - s.d[i]), l = Math.hypot(...x), mx = Math.min(2.6 * dt, s.v + 45 * dt * dt), k = l > mx ? mx / l : 1; for (let i = 0; i < 3; i++) s.d[i] = p.d[i] = s.d[i] + x[i] * k; s.v = Math.min(l, mx); const m = Math.hypot(...s.d); if (m > .002) p.g.neckBy(...[1, 2, 0].map((j, i) => { const h = [2, 0, 1][i]; return (p.u[j] * s.d[h] - p.u[h] * s.d[j]) / m; }), Math.atan2(m, p.l)); p.q = at(p).slice(); }
+  if (near) { const [e, v] = apart(); if (e > .004) { res[0] += v[0] * e; res[1] += v[2] * e; } }
+  return res;
+}
+// 바짝 붙으면 허리를 세운다: 머리가 상대 몸통이나 머리에 닿을 만큼 숙어 있으면 그만큼만 상체를 되돌린다. 뒤로 눕지는 않는다
+export function upright(p, o) {
+  const T = p.an.giveT, lie = x => x.act && (x.act.type === 'fall' || x.act.type === 'getup'); T[0] = T[1] = 0; if (lie(p) || lie(o) || (p.act && p.act.type === 'dunk') || hypot2(p.an.x - o.an.x, p.an.z - o.an.z) > 1.6) return;
+  const g = p.rig, r = o.rig, h = skull(g).map((x, i) => x - p.touch.neck.d[i]), root = g.bp(0), n = r.bp(r.ix.neck01), k = skull(r); let e = -9, vx = 0, vz = 0;
+  for (const [A, B, R] of [[r.bp(r.ix.root), n, .26], [n, k, .215]]) { const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], t = clamp(((h[0] - A[0]) * u[0] + (h[1] - A[1]) * u[1] + (h[2] - A[2]) * u[2]) / (u[0] * u[0] + u[1] * u[1] + u[2] * u[2] || 1e-9), 0, 1), x = h[0] - A[0] - u[0] * t, y = h[1] - A[1] - u[1] * t, z = h[2] - A[2] - u[2] * t, l = hypot2(x, z), m = Math.sqrt(Math.max(0, R * R - y * y)) - l; if (Math.abs(y) < R && m > e) { e = m; const ox = p.an.x - o.an.x, oz = p.an.z - o.an.z, ol = hypot2(ox, oz) || 1, f = Math.min(1, l / .12); vx = x / (l || 1) * f + ox / ol * (1 - f); vz = z / (l || 1) * f + oz / ol * (1 - f); } }
+  if (e < -.5) return; const l = hypot2(vx, vz) || 1; vx /= l; vz /= l; const q = [0, 0, 0], G = p.an.give; qirot(q, g.bq(0, QA), [vx, 0, vz]); const ql = hypot2(q[0], q[2]) || 1, f = q[2] / ql, s = q[0] / ql, c = G[0] * f + G[1] * s, close = clamp(((o.body.vx - p.body.vx) * vx + (o.body.vz - p.body.vz) * vz) * .06, 0, .12), H = Math.max(.25, h[1] - root[1]);
+  const tilt = Math.atan2(-((h[0] - root[0]) * vx + (h[2] - root[2]) * vz), H), a = clamp(c + (e + close) / Math.max(.35, Math.hypot(h[0] - root[0], H, h[2] - root[2]) - .14), 0, Math.max(0, Math.min(.8, tilt + c + .12))); T[0] = f * a; T[1] = s * a;
+}
 // 두 선수의 자세가 정해진 뒤 한 번. 공 없는 쪽이 먼저 비켜 주고, 남은 겹침은 [x, z] 밀림으로 돌려준다
 export function touch(dt, a, b, first) {
-  const down = p => p.act && (p.act.type === 'fall' || p.act.type === 'getup'), near = !down(a) && !down(b) && hypot2(a.an.x - b.an.x, a.an.z - b.an.z) < 1.9, [p, q] = first === b ? [b, a] : [a, b]; p.touch.step(dt, p, q, near); q.touch.step(dt, q, p, near); return [q.touch.res[0] - p.touch.res[0], q.touch.res[1] - p.touch.res[1], p, q];
+  const down = p => p.act && (p.act.type === 'fall' || p.act.type === 'getup'), near = !down(a) && !down(b) && hypot2(a.an.x - b.an.x, a.an.z - b.an.z) < 1.9, [p, q] = first === b ? [b, a] : [a, b]; const h = heads(dt, p, q, near); p.touch.step(dt, p, q, near); q.touch.step(dt, q, p, near); return [q.touch.res[0] - p.touch.res[0] + h[0], q.touch.res[1] - p.touch.res[1] + h[1], p, q];
 }

@@ -1,6 +1,6 @@
 // 경기: 공의 주인·슛 결과·블락·스틸·리바운드·몸싸움·규칙
 import { clamp, lerp, sat, smooth, wrap, hypot2, rnd, rand, gauss, damp } from '../core/math.js';
-import { Player } from './player.js'; import { touch } from '../anim/contact.js'; import { CHARS } from './chars.js'; import { Ball, plan, aim } from '../sim/ball.js'; import { C, rimDist, isThree } from '../sim/court.js'; import * as M from './moves.js';
+import { Player } from './player.js'; import { touch, upright } from '../anim/contact.js'; import { CHARS } from './chars.js'; import { Ball, plan, aim } from '../sim/ball.js'; import { C, rimDist, isThree } from '../sim/court.js'; import * as M from './moves.js';
 export const RULE = { target: 11, clock: 14 };
 // 성공률: 능력치·거리·방해·타이밍
 export function chance(p, sh, ct, tm) {                    // ct: 방해 0~1, tm: 타이밍 품질 0~1 (1.0 = 퍼펙트)
@@ -73,7 +73,7 @@ export class Match {
     this.dt = dt; const [a, b] = this.P, B = this.ball; this.t += dt; if (this.live) this.time += dt;
     if (this.phase === 'ready') { for (const p of this.P) { p.in.eShoot = p.in.eMove = p.in.eSteal = 0; p.in.x *= .0; p.in.z *= .0; } if (this.hold) this.t = 0; else if (this.t > .7) { this.phase = 'live'; this.t = 0; this.emit('go'); } }
     for (const p of this.P) { p.intent(dt, this); if (p.pend && (p.pend.t -= dt) <= 0) { const q = p.pend; p.pend = null; if (!p.inAir) { p.knock(q.k, q.x, q.z, this); this.stats[q.by.id].ank++; q.by.energy = Math.min(1, q.by.energy + .12); this.emit('ankle', { p: q.by, o: p, k: q.k }); } } }
-    this.clamp(); this.bump(dt); this.chests(dt); for (const p of this.P) p.move(dt, this); this.limbs(dt);
+    this.clamp(); this.bump(dt); this.chests(dt); upright(...this.P); upright(this.P[1], this.P[0]); for (const p of this.P) p.move(dt, this); this.limbs(dt);
     for (const p of this.P) { const y = p.an.root[1]; p.vy = clamp((y - (p.ry ?? y)) / dt, -5, 5); p.ry = y; }
     this.part(dt); this.shots(dt); this.steals(dt);
     if (this.ballOwner) { const h = this.ballOwner.hd; B.p[0] = h.p[0]; B.p[1] = h.p[1]; B.p[2] = h.p[2]; B.v = h.v.slice(); B.q = h.q; if (this.needClear && isThree(this.ballOwner.x, this.ballOwner.z)) { this.needClear = false; this.emit('clear', { p: this.ballOwner }); } B.settle(dt); }
@@ -95,10 +95,10 @@ export class Match {
   }
   spinBall(dt) { const b = this.ball, w = b.w, a = Math.hypot(...w) * dt; if (a < 1e-6) return; const s = Math.sin(a / 2) / (a / dt || 1) , x = w[0] * s, y = w[1] * s, z = w[2] * s, c = Math.cos(a / 2), q = b.q.slice(); b.q = [c * q[0] + x * q[3] + y * q[2] - z * q[1], c * q[1] - x * q[2] + y * q[3] + z * q[0], c * q[2] + x * q[1] - y * q[0] + z * q[3], c * q[3] - x * q[0] - y * q[1] - z * q[2]]; const l = Math.hypot(...b.q); b.q = b.q.map(v => v / l); }
   clamp() { for (const p of this.P) { const b = p.body, mx = p.has ? C.W - .32 : C.W + .7, z0 = p.has ? .32 : -.55, z1 = p.has ? C.L - .3 : C.L + .6; if (Math.abs(b.x) > mx) { b.x = Math.sign(b.x) * mx; b.vx *= .2; } if (b.z < z0) { b.z = z0; b.vz *= .2; } if (b.z > z1) { b.z = z1; b.vz *= .2; } if (b.z < -.2 && Math.abs(b.x) < .75) b.z = -.2; if (p.act) { const k = Math.min(1, this.dt * 9), a = p.an; if (Math.abs(a.x) > mx) a.x += (Math.sign(a.x) * mx - a.x) * k; if (a.z < z0) a.z += (z0 - a.z) * k; if (a.z > z1) a.z += (z1 - a.z) * k; } } }
-  // 앞으로 숙인 가슴끼리도 서로를 밀어낸다: 골반은 떨어져 있어도 상체가 먼저 닿는다
+  // 앞으로 숙인 가슴과 머리끼리도 서로를 밀어낸다: 골반은 떨어져 있어도 상체가 먼저 닿는다
   chests(dt) {
-    const [a, b] = this.P, down = p => p.act && (p.act.type === 'fall' || p.act.type === 'getup'); if (down(a) || down(b) || hypot2(a.an.x - b.an.x, a.an.z - b.an.z) > 1.5) return; const at = p => { const g = p.rig, s = g.bp(g.ix.spine01), n = g.bp(g.ix.neck01); return [s[0] * .6 + n[0] * .4, s[1] * .6 + n[1] * .4, s[2] * .6 + n[2] * .4]; };
-    const P = at(a), Q = at(b); let dx = Q[0] - P[0], dz = Q[2] - P[2]; const d = hypot2(dx, dz), r = .38, pen = (r - d) * sat((.62 - Math.abs(Q[1] - P[1])) / .2); if (pen <= 0) return; const ox = b.an.x - a.an.x, oz = b.an.z - a.an.z, ol = hypot2(ox, oz) || 1, k = sat(d / r); dx = dx / (d || 1) * k + ox / ol * (1 - k); dz = dz / (d || 1) * k + oz / ol * (1 - k); const l = hypot2(dx, dz) || 1; dx /= l; dz /= l;
+    const [a, b] = this.P, down = p => p.act && (p.act.type === 'fall' || p.act.type === 'getup'); if (down(a) || down(b) || hypot2(a.an.x - b.an.x, a.an.z - b.an.z) > 1.5) return; const at = p => { const g = p.rig, s = g.bp(g.ix.spine01), n = g.bp(g.ix.neck01); return [s[0] * .6 + n[0] * .4, s[1] * .6 + n[1] * .4, s[2] * .6 + n[2] * .4]; }, head = p => p.rig.bp(p.rig.ix.head);
+    let pen = 0, dx = 0, dz = 0, d = 1, r = 1; for (const [P, Q, R, h] of [[at(a), at(b), .38, .62], [head(a), head(b), .29, .32]]) { const x = Q[0] - P[0], z = Q[2] - P[2], l = hypot2(x, z), e = (R - l) * sat((h - Math.abs(Q[1] - P[1])) / .2); if (e > pen) { pen = e; dx = x; dz = z; d = l; r = R; } } if (pen <= 0) return; const ox = b.an.x - a.an.x, oz = b.an.z - a.an.z, ol = hypot2(ox, oz) || 1, k = sat(d / r); dx = dx / (d || 1) * k + ox / ol * (1 - k); dz = dz / (d || 1) * k + oz / ol * (1 - k); const l = hypot2(dx, dz) || 1; dx /= l; dz /= l;
     const wa = (b.s.str + 30) * (a.act && a.act.warp ? .15 : 1), wb = (a.s.str + 30) * (b.act && b.act.warp ? .15 : 1), push = pen * Math.min(1, dt * 20);
     for (const [p, s, w] of [[a, -1, wa], [b, 1, wb]]) { const m = push * w / (wa + wb) * s, A = p.body, c = Math.cos(p.an.yaw), n = Math.sin(p.an.yaw), f = s * pen * 300 * dt; A.x += dx * m; A.z += dz * m; p.an.x += dx * m; p.an.z += dz * m; const v = (A.vx * dx + A.vz * dz) * s; if (v < 0) { const e = v * s * Math.min(1, dt * 14); A.vx -= dx * e; A.vz -= dz * e; } p.an.leanV[0] += (dx * n + dz * c) * f; p.an.leanV[1] += (dx * c - dz * n) * f; }
   }
