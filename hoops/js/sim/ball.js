@@ -2,7 +2,7 @@
 import { C } from './court.js';
 export const H = 1 / 120, R = C.ball, GR = 9.81, KD = .0105;
 export class Ball {
-  constructor() { this.p = [0, 1, 7]; this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.acc = 0; this.on = null; this.rimV = 0; this.rimA = 0; this.net = 0; this.thru = false; this.bounds = { x: 11.6, z0: -3.6, z1: 30, fence: 0 }; this.time = 0; this.touchedRim = 0; this.floor = 0; this.ev = []; }
+  constructor() { this.p = [0, 1, 7]; this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.acc = 0; this.on = null; this.rimV = 0; this.rimA = 0; this.load = 0; this.net = 0; this.thru = false; this.bounds = { x: 11.6, z0: -3.6, z1: 30, fence: 0 }; this.time = 0; this.touchedRim = 0; this.floor = 0; this.ev = []; }
   set(p, v, w = [0, 0, 0]) { this.p = p.slice(); this.v = v.slice(); this.w = w.slice(); this.thru = false; this.net = 0; this.touchedRim = 0; this.touchedBoard = 0; this.floor = 0; this.acc = 0; this.time = 0; this.live = true; }
   step(dt) { this.acc += dt; while (this.acc >= H) { this.acc -= H; this.sub(H); } }
   hit(n, depth, e, mu, tag, vn0) {                         // 법선 n 방향 충돌, 회전과 마찰
@@ -26,10 +26,10 @@ export class Ball {
     const b = this.bounds; if (p[0] > b.x - R) this.hit([-1, 0, 0], p[0] - b.x + R, .55, .3, 'wall'); if (p[0] < -b.x + R) this.hit([1, 0, 0], -b.x + R - p[0], .55, .3, 'wall'); if (p[2] < b.z0 + R) this.hit([0, 0, 1], b.z0 + R - p[2], .45, .3, 'wall'); if (p[2] > b.z1 - R) this.hit([0, 0, -1], p[2] - b.z1 + R, .45, .3, 'wall');
     // 골대 기둥(보호대)
     if (p[2] < .35 && p[1] < 2.75) this.box(-.32, .32, 0, 2.6, -1.7, -.55, .4, .4, 'wall');
-    this.rimV += (-900 * this.rimA - 14 * this.rimV) * h; this.rimA += this.rimV * h;
+    this.rimV += (this.load - 900 * this.rimA - 14 * this.rimV) * h; this.rimA += this.rimV * h;
   }
   box(x0, x1, y0, y1, z0, z1, e, mu, tag) { const p = this.p, cx = Math.min(Math.max(p[0], x0), x1), cy = Math.min(Math.max(p[1], y0), y1), cz = Math.min(Math.max(p[2], z0), z1); let nx = p[0] - cx, ny = p[1] - cy, nz = p[2] - cz; const l = Math.hypot(nx, ny, nz); if (l >= R) return; if (l < 1e-6) { this.hit([0, 0, 1], R, e, mu, tag); if (tag === 'board') this.touchedBoard = (this.touchedBoard || 0) + 1; return; } const q = this.hit([nx / l, ny / l, nz / l], R - l, e, mu, tag); if (q && tag === 'board') this.touchedBoard = (this.touchedBoard || 0) + 1; }
-  settle(dt) { const n = Math.min(12, Math.round(dt / H)); for (let i = 0; i < n; i++) { this.rimV += (-900 * this.rimA - 14 * this.rimV) * H; this.rimA += this.rimV * H; } }
+  settle(dt) { const n = Math.min(12, Math.round(dt / H)); for (let i = 0; i < n; i++) { this.rimV += (this.load - 900 * this.rimA - 14 * this.rimV) * H; this.rimA += this.rimV * H; } }
   clone() { const b = new Ball(); b.p = this.p.slice(); b.v = this.v.slice(); b.w = this.w.slice(); b.bounds = this.bounds; b.rimA = this.rimA; b.rimV = this.rimV; return b; }
 }
 // 던질 속도: from에서 to를 높이 apex(림 위 여유)로 지나도록 (공기저항 포함, 반복 보정)

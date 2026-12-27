@@ -1,5 +1,5 @@
 // 모션 데이터베이스: 자세 표본, 좌우 반전, 모션 매칭용 특징 벡터
-import { qmul, qrot, qnorm, qnlerp, wrap, clamp, qyaw } from '../core/math.js';
+import { qmul, qrot, qnorm, qnlerp, wrap, clamp, qyaw, qaxis, qinvmul } from '../core/math.js';
 import { JPAR, J } from './skel.js';
 export const MIR = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 6, 7, 8, 9, 18, 19, 20, 21, 14, 15, 16, 17];
 // 다리 길이 = 1인 표준 비율 (tools/motion_scan.py의 OFF와 같다)
@@ -15,7 +15,16 @@ export class MotionDB {
       for (let ch = 0; ch < 88; ch++) { let v = 0, o = ch * n; for (let f = c.s; f <= c.e; f++) { v += a.q[o + f]; this.q[f * 88 + ch] = v; } }
     }
     for (let f = 0; f < n; f++) { for (let j = 0; j < 22; j++) qnorm(this.q, f * 88 + j * 4); this.px[f] = a.r[f] / 2000; this.pz[f] = a.r[n + f] / 2000; this.py[f] = a.r[2 * n + f] / 2000; this.dx[f] = a.r[3 * n + f] / 2000; this.dz[f] = a.r[4 * n + f] / 2000; }
-    this.features();
+    this.posture(); this.features();
+  }
+  // 농구 캡처는 골반을 세운 채 등만 45도까지 굽혀 구부정하다. 굽힘의 일부를 골반(엉덩이 접기)으로 옮기고 등을 편다. 다리·머리·팔의 전역 방향은 그대로 둔다
+  posture() {
+    const q = this.q, A = () => [0, 0, 0, 1], at = (b, j) => [q[b + j * 4], q[b + j * 4 + 1], q[b + j * 4 + 2], q[b + j * 4 + 3]], pit = r => 2 * Math.atan2(r[0], r[3]), x = A(), g = A(), t = A();
+    for (const c of this.clips) if (/^(78|06)_/.test(c.n)) for (let f = c.s; f <= c.e; f++) {
+      const b = f * 88, S = [1, 2, 3].map(j => at(b, j)), P = S.map(r => Math.max(0, pit(r))), sum = P[0] + P[1] + P[2], over = sum - .26; if (over <= 0) continue; const e = .70 * over * over / (over + .12), a = Math.min(e * .42, .24), h = at(b, 0), hn = A(); qaxis(x, 1, 0, 0, a); qmul(hn, h, x);
+      let G0 = h.slice(), G1 = hn.slice(); const sn = S.map((r, i) => { const o = A(); qaxis(x, 1, 0, 0, -e * P[i] / sum); qmul(o, r, x); return o; }); for (let i = 0; i < 3; i++) { qmul(G0, G0, S[i]); qmul(G1, G1, sn[i]); }
+      const set = (j, r) => { qnorm(r); q.set(r, b + j * 4); }, keep = (j, o, n) => { qmul(g, o, at(b, j)); qinvmul(t, n, g); set(j, t.slice()); }; for (const j of [14, 18]) keep(j, h, hn); keep(4, G0, G1); for (const j of [6, 10]) { const cl = at(b, j), o = A(), n = A(); qmul(o, G0, cl); qmul(n, G1, cl); keep(j + 1, o, n); } set(0, hn); sn.forEach((r, i) => set(i + 1, r));
+    }
   }
   clip(n) { const c = this.byName[n]; if (!c) throw Error('클립 없음 ' + n); return c; }
   at(n, t) { const c = this.clip(n); return clamp(c.s + (t - (c.t0 || 0)) * 30, c.s, c.e); }     // 원본 시각(초) -> 프레임

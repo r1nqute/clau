@@ -4,6 +4,8 @@ export const JOINTS = ['hips', 'spineA', 'spineB', 'chest', 'neck', 'head', 'cla
 export const JPAR = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20];
 export const J = Object.fromEntries(JOINTS.map((n, i) => [n, i]));
 const Tq = Array.from({ length: 12 }, () => new Float64Array(4)), Tv = Array.from({ length: 12 }, () => new Float64Array(3));
+// 단위 방향 a에서 b로 구면을 따라 t만큼
+function arcTo(a, b, t) { const c = clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1); if (c > .9995) { const v = [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * t), l = Math.hypot(...v) || 1; return v.map(x => x / l); } const h = Math.acos(c), s = Math.sin(h) || 1e-6, x = Math.sin((1 - t) * h) / s, y = Math.sin(t * h) / s, v = [0, 1, 2].map(i => a[i] * x + b[i] * y), l = Math.hypot(...v) || 1; return v.map(q => q / l); }
 export class Rig {
   constructor(meta, armK = 1) {
     const m = this.meta = meta, n = this.n = m.names.length; this.names = m.names; this.par = m.par; this.ix = Object.fromEntries(m.names.map((x, i) => [x, i]));
@@ -77,29 +79,33 @@ export class Rig {
   }
   // 손목을 T로 뻗을 때 팔꿈치가 자연스럽게 향하는 쪽(가슴 기준): 아래면 뒤, 앞이면 아래, 위면 앞, 모두 조금 바깥
   elbowDir(k, T) {
-    const g = this.jointG(3, [0, 0, 0, 1]), S = this.bp(this.arm[k].u1), t = [T[0] - S[0], T[1] - S[1], T[2] - S[2]], u = [0, 0, 0], s = k === 'L' ? 1 : -1, l = Math.hypot(...t) || 1; qirot(u, g, t); return qrot(t, g, [s * .45, -Math.max(0, u[2] / l) - .45, u[1] / l - .3]);
+    const g = this.jointG(3, [0, 0, 0, 1]), S = this.bp(this.arm[k].u1), t = [T[0] - S[0], T[1] - S[1], T[2] - S[2]], u = [0, 0, 0], s = k === 'L' ? 1 : -1, l = Math.hypot(...t) || 1; qirot(u, g, t); const b = clamp(-u[2] / l, 0, 1); return qrot(t, g, [s * (.45 + 1.1 * b), -Math.max(0, u[2] / l) - .45 + .35 * b, u[1] / l - .3 + .9 * b]);
   }
-  // 지금 자세와 먼 곳으로 뻗는 팔: 다 뻗은 자세를 먼저 풀고 관절 회전으로 섞는다. 직선으로 섞으면 손이 어깨를 뚫고 지나가며 팔꿈치가 뒤집힌다
-  reachArm(k, T, Q, w = 1, far = 1) {
-    if (w < .001) return 0; const A = this.arm[k], j = A.j * 4, L = this.L; if (w > .999) return this.armIK(k, T, Q, 1, far);
-    const b = L.slice(j, j + 16), S = this.bp(A.u1), W = this.bp(A.w), up = P => { const x = P[0] - S[0], y = P[1] - S[1], z = P[2] - S[2]; return y / (Math.hypot(x, y, z) || 1); }, via = clamp((up(T) - .15) / .45, 0, 1) * clamp((.35 - up(W)) / .5, 0, 1); let M = null;
-    if (via > .01) {        // 아래에 있던 팔을 머리 위로(또는 그 반대로): 몸 앞을 지나는 자세를 거친다
-      const g = this.jointG(3, [0, 0, 0, 1]), l = A.l1 + A.l2, v = [0, 0, 0], h = L.slice(0); qrot(v, g, [(k === 'L' ? .16 : -.16) * l, -.05 * l, .80 * l]); this.armIK(k, [S[0] + v[0], S[1] + v[1], S[2] + v[2]], null, 1, 1); M = L.slice(j, j + 12); L.set(h); this.arms(L, k); this.fk(this.armTree[k]);
+  // 지금 자세와 먼 곳으로 뻗는 팔(w: 섞는 정도). 어깨에서 본 손의 방향과 거리를 섞는다. 곧장 가면 등 뒤를 지나게 될 길은 몸 앞으로 돌리고, 어깨가 못 가는 뒤쪽은 가장자리를 따라 비켜 간다
+  // el: 팔꿈치가 향할 쪽 [바깥, 위, 앞](가슴 기준). 없으면 elbowDir가 정한다
+  reachArm(k, T, Q, w = 1, far = 1, el = null) {
+    if (w < .001) return 0; const A = this.arm[k], S = this.bp(A.u1), W = this.bp(A.w), g = this.jointG(3, [0, 0, 0, 1]), at = P => { const v = [P[0] - S[0], P[1] - S[1], P[2] - S[2]], l = Math.hypot(v[0], v[1], v[2]) || 1e-6, o = [0, 0, 0]; qirot(o, g, v); return [o[0] / l, o[1] / l, o[2] / l, l]; };
+    const a = at(W), b = at(T), c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; let P = T;
+    if (w < .999 || c < .5) {
+      const mid = [a[0] + b[0], a[1] + b[1], a[2] + b[2]], m = Math.hypot(...mid) || 1e-6, back = m < .1 ? 1 : clamp((-mid[2] / m - .30) / .30, 0, 1) * clamp((.75 - c) / .5, 0, 1), rise = clamp((Math.max(a[1], b[1]) - .15) / .45, 0, 1) * clamp((.35 - Math.min(a[1], b[1])) / .5, 0, 1) * clamp((.45 - c) / .5, 0, 1), via = Math.max(back, rise);
+      let d = arcTo(a, b, w); if (via > .01) { const M = [k === 'L' ? .30 : -.30, -.10, .94], e = arcTo(arcTo(a, M, w), arcTo(M, b, w), w); d = arcTo(d, e, via); }
+      const lim = d[1] < -.5 ? -.80 : d[1] < 0 ? -.80 + (d[1] + .5) * .3 : d[1] < .7 ? -.65 + d[1] * .3 : -.44, on = Math.min(1, 4 * w * (1 - w)); if (d[2] < lim) { const z = lim + (d[2] - lim) * (1 - on), f = Math.sqrt((1 - z * z) / Math.max(1e-6, d[0] * d[0] + d[1] * d[1])); d = [d[0] * f, d[1] * f, z]; }
+      const l = a[3] + (b[3] - a[3]) * w, v = [0, 0, 0]; qrot(v, g, [d[0] * l, d[1] * l, d[2] * l]); P = [S[0] + v[0], S[1] + v[1], S[2] + v[2]];
     }
-    const over = this.armIK(k, T, Q, 1, far), a = [0, 0, 0, 1], c = [0, 0, 0, 1], F = L.slice(j, j + 16);
-    for (let i = 0; i < 16; i += 4) { if (M && i < 12) { qslerp(a, b, M, w, 0, i, i); qslerp(c, M, F, w, 0, i, i); qslerp(a, a, c, w); if (via > .99) for (let n = 0; n < 4; n++) L[j + i + n] = a[n]; else { qslerp(c, b, F, w, 0, i, i); qslerp(L, c, a, via, j + i); } } else qslerp(L, b, F, w, j + i, i, i); }
-    this.arms(L, k); this.fk(this.armTree[k]); return over;
+    const u = clamp(w / .6, 0, 1), over = this.armIK(k, P, Q && w > .999 ? Q : null, 1, far * u * u * (3 - 2 * u), el); if (Q && w <= .999) this.handTo(k, Q, w); return over;
   }
   // 손목을 T로, 손 회전을 Q로. w<1이면 원래 자세와 섞는다
-  armIK(k, T, Q, w = 1, far = 0) {
+  armIK(k, T, Q, w = 1, far = 0, el = null) {
     if (w < .001) return 0; const A = this.arm[k], L = this.L, gc = [0, 0, 0, 1], gu = [0, 0, 0, 1], gl = [0, 0, 0, 1], gh = [0, 0, 0, 1], x = [0, 0, 0]; let over = 0;
     for (let it = 0; it < 2; it++) {
       const W = this.bp(A.w), t = [W[0] + (T[0] - W[0]) * (it ? 1 : w), W[1] + (T[1] - W[1]) * (it ? 1 : w), W[2] + (T[2] - W[2]) * (it ? 1 : w)]; if (it === 0) this._t = t; const S = this.bp(A.u1);
       if (it === 0) { const d = Math.hypot(this._t[0] - S[0], this._t[1] - S[1], this._t[2] - S[2]), ex = clamp((d / (A.l1 + A.l2) - .93) / .17, 0, 1); if (ex > 0) { const C = this.bp(A.cl), q = Tq[0], r = Tq[1]; this.jointG(3, gc); const gk = [0, 0, 0, 1]; qmul(gk, gc, L, 0, 0, A.j * 4); qarc(q, [S[0] - C[0], S[1] - C[1], S[2] - C[2]], [this._t[0] - C[0], this._t[1] - C[1], this._t[2] - C[2]]); qpow(r, q, Math.min(.34, .5 * ex)); qmul(gk, r, gk); const ga = [0, 0, 0, 1]; qmul(ga, gk, [0, 0, 0, 1]); this.jointG(A.j + 1, gu); qinvmul(L, gc, gk, A.j * 4); qinvmul(L, gk, gu, (A.j + 1) * 4); this.arms(L, k); this.fk(this.armTree[k]); } }
-      this.jointG(A.j, gc); qmul(gu, gc, L, 0, 0, (A.j + 1) * 4); qmul(gl, gu, L, 0, 0, (A.j + 2) * 4); qmul(gh, gl, L, 0, 0, (A.j + 3) * 4); if (Q && it === 0) qslerp(gh, gh, Q, w); if (it === 0) this._q = gh.slice(); qrot(x, gl, [0, k === 'L' ? -1 : 1, 0]);
-      over = this.twoBone(this.bp(A.u1), this.bp(A.f1), this.bp(A.w), this._t, gu, gl, x, .08, far > .01 ? this.elbowDir(k, this._t) : null, far); qinvmul(L, gc, gu, (A.j + 1) * 4); qinvmul(L, gu, gl, (A.j + 2) * 4); qinvmul(L, gl, this._q, (A.j + 3) * 4); this.arms(L, k); this.fk(this.armTree[k]);
+      this.jointG(A.j, gc); qmul(gu, gc, L, 0, 0, (A.j + 1) * 4); qmul(gl, gu, L, 0, 0, (A.j + 2) * 4); qmul(gh, gl, L, 0, 0, (A.j + 3) * 4); if (Q && it === 0) qslerp(gh, gh, Q, w); if (it === 0) { this._q = gh.slice(); this._h = Q ? null : L.slice((A.j + 3) * 4, (A.j + 3) * 4 + 4); } qrot(x, gl, [0, k === 'L' ? -1 : 1, 0]);
+      over = this.twoBone(this.bp(A.u1), this.bp(A.f1), this.bp(A.w), this._t, gu, gl, x, .08, far > .01 ? el ? qrot([0, 0, 0], this.jointG(3, [0, 0, 0, 1]), [k === 'L' ? el[0] : -el[0], el[1], el[2]]) : this.elbowDir(k, this._t) : null, far); qinvmul(L, gc, gu, (A.j + 1) * 4); qinvmul(L, gu, gl, (A.j + 2) * 4); qinvmul(L, gl, this._q, (A.j + 3) * 4); if (this._h && far > .01) qslerp(L, L, this._h, far, (A.j + 3) * 4, (A.j + 3) * 4, 0); this.arms(L, k); this.fk(this.armTree[k]);
     } return over;
   }
+  // 손의 방향만 Q 쪽으로
+  handTo(k, Q, w = 1) { if (w < .001) return; const j = this.arm[k].j * 4, L = this.L, g = this.jointG(this.arm[k].j + 2, [0, 0, 0, 1]), h = [0, 0, 0, 1]; qinvmul(h, g, Q); qslerp(L, L, h, w, j + 12, j + 12, 0); this.arms(L, k); this.fk(this.armTree[k]); }
   // 손목을 T로, 팔꿈치를 to 쪽으로. 손이 향한 방향은 그대로 둔다
   armTo(k, T, to) {
     const A = this.arm[k], L = this.L, gc = [0, 0, 0, 1], gu = [0, 0, 0, 1], gl = [0, 0, 0, 1], gh = [0, 0, 0, 1], x = [0, 0, 0]; this.jointG(A.j, gc); qmul(gu, gc, L, 0, 0, (A.j + 1) * 4); qmul(gl, gu, L, 0, 0, (A.j + 2) * 4); qmul(gh, gl, L, 0, 0, (A.j + 3) * 4); qrot(x, gl, [0, k === 'L' ? -1 : 1, 0]);

@@ -6,9 +6,9 @@ export const RULE = { target: 11, clock: 14 };
 export function chance(p, sh, ct, tm) {                    // ct: 방해 0~1, tm: 타이밍 품질 0~1 (1.0 = 퍼펙트)
   const s = p.s, hot = p.spT > 0 && p.ch.id === 'shooter'; let b;
   if (sh.type === 'jumper') { const d = sh.d, r = sh.three ? s.three : d < 3 ? lerp(s.mid, s.layup, .4) : s.mid; b = (sh.three ? .115 + r * .0043 : .20 + r * .0042) - Math.max(0, d - 7.4) * (hot ? .015 : .075) - (sh.three ? 0 : Math.max(0, d - 4.5) * .012); if (sh.fade) b *= .90; if (hot) b += .12; }
-  else if (sh.type === 'floater') b = .22 + (s.layup * .5 + s.mid * .5) * .0036; else if (sh.type === 'layup') b = .46 + s.layup * .0046; else b = .70 + s.dunk * .0030;
-  const c = sh.type === 'jumper' ? ct * (hot ? .46 : .80) : sh.type === 'floater' ? ct * .38 : sh.type === 'layup' ? ct * .60 : ct * clamp(1.32 - s.dunk * .0070 - (s.str - 60) * .0042, .42, 1); b *= 1 - c; b *= lerp(.80, 1, sat(p.stam * 2.2));
-  if (sh.type === 'jumper') { if (tm >= 1) b = lerp(b, 1, .62 * (1 - ct * .75)); else b *= lerp(.30, 1.02, tm); } return clamp(b, .02, .985);
+  else if (sh.type === 'floater') b = .22 + (s.layup * .5 + s.mid * .5) * .0036; else if (sh.type === 'layup') b = .46 + s.layup * .0046; else b = .80 + s.dunk * .0018;
+  const c = sh.type === 'jumper' ? ct * (hot ? .46 : .80) : sh.type === 'floater' ? ct * .38 : sh.type === 'layup' ? ct * .60 : ct * clamp(1.36 - s.dunk * .0058 - (s.str - 60) * .0035, .45, 1) * (tm >= 1 ? .74 : 1) * (p.spT > 0 && p.ch.id === 'dunker' ? .6 : 1); b *= 1 - c; b *= lerp(.80, 1, sat(p.stam * 2.2));
+  if (sh.type === 'jumper') { if (tm >= 1) b = lerp(b, 1, .62 * (1 - ct * .75)); else b *= lerp(.30, 1.02, tm); } else if (sh.type === 'dunk') b *= lerp(.60, 1, tm); return clamp(b, .02, .985);
 }
 export class Match {
   constructor(db, metas, a, b, o = {}) {
@@ -36,16 +36,18 @@ export class Match {
     const o = this.opp(p); if (o.stun > 0 || (o.act && (o.act.type === 'fall' || o.act.type === 'getup'))) return 0; const d = o.dist(p), to = p.rimYaw(), ang = Math.cos(wrap(Math.atan2(o.x - p.x, o.z - p.z) - to)), near = sat((sh.type === 'jumper' ? 1.95 : 1.55) - d) / (sh.type === 'jumper' ? 1.25 : 1.0); let hand = 0; for (const k of 'LR') { const h = o.rig.palmPos(k); hand = Math.max(hand, h[1]); } const lift = sat((hand - p.hd.p[1] + .42) / .55), c = sat(near) * lerp(.35, 1, sat((ang + .5) / 1.0)) * lerp(.42, 1, lift) * lerp(.80, 1.12, o.s.def / 100); return sat(c + (o.inAir && d < 1.3 ? .10 : 0));
   }
   // 퍼펙트 구간의 절반 너비(초)
-  window(p, sh, ct) { const hot = p.spT > 0 && p.ch.id === 'shooter', r = sh.three ? p.s.three : p.s.mid; return (.017 + r * .00026) * (hot ? 2.3 : 1) * lerp(1, .55, ct) * lerp(.75, 1, p.stam); }
+  window(p, sh, ct) { if (sh.type === 'dunk') return (.026 + p.s.dunk * .00024) * (p.spT > 0 && p.ch.id === 'dunker' ? 1.8 : 1) * lerp(1, .6, ct) * lerp(.75, 1, p.stam); const hot = p.spT > 0 && p.ch.id === 'shooter', r = sh.three ? p.s.three : p.s.mid; return (.017 + r * .00026) * (hot ? 2.3 : 1) * lerp(1, .55, ct) * lerp(.75, 1, p.stam); }
   // ---- 공이 손을 떠난다 ----
   release(p) {
     const sh = p.shot, from = p.hd.p.slice(), ct = this.contest(p, sh), st = this.stats[p.id], o = this.opp(p); let tm = .8; sh.released = true;
     if (sh.type === 'jumper') { const gw = this.window(p, sh, ct), e = sh.relT - p.act.tR; sh.err = e; tm = Math.abs(e) <= gw ? 1 : sat(1 - (Math.abs(e) - gw) / .19) * .97; if (tm >= 1) st.green++; }
+    // 덩크: 뜨기 전에 뗀 가벼운 덩크는 보통, 끝까지 누르고만 있으면 힘이 들어가 림에 걸리기 쉽다
+    if (sh.type === 'dunk') { const a = p.act, r = sh.held ? a.tc : sh.relT ?? 0, e = r - a.tG, gw = this.window(p, sh, ct); sh.relT = r; sh.err = e; sh.tap = !sh.held && r < a.t0 - .02; tm = sh.tap ? .50 : sh.held ? .28 : Math.abs(e) <= gw ? 1 : sat(1 - (Math.abs(e) - gw) / .20) * .95; if (tm >= 1) st.green++; }
     sh.ct = ct; sh.tm = tm; let P = chance(p, sh, ct, tm); if (this.needClear) P = 0; sh.P = P; const make = rnd() < P, pts = sh.three ? 3 : 2; this.lastShot = { p, pts, type: sh.type, make, ct, tm, P, d: sh.d, t: this.time, style: p.act && p.act.style }; st.fga++; if (sh.three) st.a3++; if (sh.type === 'layup' || sh.type === 'floater') st.lay++;
     p.has = false; p.hd.free(); this.ballOwner = null; this.lastTouch = p; const b = this.ball; this.freeT = 0;
     if (sh.type === 'dunk') {
       const poster = o.dist(p) < 1.35 && (o.inAir || o.dist(p) < .95) && Math.cos(wrap(Math.atan2(o.x - p.x, o.z - p.z) - p.an.yaw)) > -.2; const [rx, ry, rz] = C.rim; st.dunk++;
-      if (make) { b.set([rx + (from[0] - rx) * .25, ry + .10, rz + (from[2] - rz) * .25], [0, -6.5, 0], [6, 0, 0]); b.rimV -= 1.5; this.lastShot.poster = poster; if (poster) { const dx = o.x - p.x, dz = o.z - p.z, l = hypot2(dx, dz) || 1; o.knock(rnd() < .35 + (p.s.str - o.s.str) * .006 ? 'fall' : 'stumble', dx / l * 1.8, dz / l * 1.8, this); } this.emit('dunk', { p, poster, style: p.act && p.act.style }); }
+      if (make) { { const fx = from[0] - rx, fz = from[2] - rz, q = Math.min(1, .075 / (hypot2(fx, fz) || 1)); b.set([rx + fx * q, clamp(from[1], ry + .06, ry + .16), rz + fz * q], [-fx * q * 4, -6.5, -fz * q * 4], [6, 0, 0]); } b.rimV -= 1.5; this.lastShot.poster = poster; if (poster) { const dx = o.x - p.x, dz = o.z - p.z, l = hypot2(dx, dz) || 1; o.knock(rnd() < .35 + (p.s.str - o.s.str) * .006 ? 'fall' : 'stumble', dx / l * 1.8, dz / l * 1.8, this); } this.emit('dunk', { p, poster, style: p.act && p.act.style }); }
       else { b.set([from[0], ry + .16, from[2]], [(from[0] - rx) * 4 + rand(-1, 1), rand(1.5, 3), (from[2] - rz) * 5 + rand(.5, 2)], [rand(-8, 8), 0, 0]); this.emit('clank', { p }); }
       b.scored = false; b.live = true; return;
     }
@@ -73,7 +75,7 @@ export class Match {
     this.dt = dt; const [a, b] = this.P, B = this.ball; this.t += dt; if (this.live) this.time += dt;
     if (this.phase === 'ready') { for (const p of this.P) { p.in.eShoot = p.in.eMove = p.in.eSteal = 0; p.in.x *= .0; p.in.z *= .0; } if (this.hold) this.t = 0; else if (this.t > .7) { this.phase = 'live'; this.t = 0; this.emit('go'); } }
     for (const p of this.P) { p.intent(dt, this); if (p.pend && (p.pend.t -= dt) <= 0) { const q = p.pend; p.pend = null; if (!p.inAir) { p.knock(q.k, q.x, q.z, this); this.stats[q.by.id].ank++; q.by.energy = Math.min(1, q.by.energy + .12); this.emit('ankle', { p: q.by, o: p, k: q.k }); } } }
-    this.clamp(); this.bump(dt); this.chests(dt); upright(...this.P); upright(this.P[1], this.P[0]); for (const p of this.P) p.move(dt, this); this.limbs(dt);
+    this.clamp(); this.bump(dt); this.chests(dt); upright(...this.P); upright(this.P[1], this.P[0]); for (const p of this.P) p.move(dt, this); this.limbs(dt); for (const p of this.P) p.joints(dt); B.load = 0; for (const p of this.P) if (p.act && p.act.grab) B.load -= p.act.grab(p.act.t) * (16 + p.s.str * .22);      // 매달린 몸무게만큼 림이 휜다
     for (const p of this.P) { const y = p.an.root[1]; p.vy = clamp((y - (p.ry ?? y)) / dt, -5, 5); p.ry = y; }
     this.part(dt); this.shots(dt); this.steals(dt);
     if (this.ballOwner) { const h = this.ballOwner.hd; B.p[0] = h.p[0]; B.p[1] = h.p[1]; B.p[2] = h.p[2]; B.v = h.v.slice(); B.q = h.q; if (this.needClear && isThree(this.ballOwner.x, this.ballOwner.z)) { this.needClear = false; this.emit('clear', { p: this.ballOwner }); } B.settle(dt); }
@@ -123,7 +125,7 @@ export class Match {
   // 슛 버튼을 떼는 순간
   shots(dt) {
     for (const p of this.P) {
-      const sh = p.shot, a = p.act; if (!sh || !p.has) continue; if (!a) { p.shot = null; continue; } if (sh.type !== 'jumper' || sh.released) continue;
+      const sh = p.shot, a = p.act; if (!sh || !p.has) continue; if (!a) { p.shot = null; continue; } if (sh.type === 'dunk' && sh.held && !p.in.shoot) { sh.held = false; sh.relT = a.t; } if (sh.type !== 'jumper' || sh.released) continue;
       if (sh.held && !p.in.shoot) { sh.held = false; sh.relT = a.t; if (a.t < a.t0 * .52) { p.shot = null; const d = M.pump(p), e = p.an.entry('78_22.A', 1.66, 2.16, a.m); d.map = [[0, e.t], [.16, Math.max(e.t + .1, 2.2)], [.42, 2.86]]; d.face = () => p.rimYaw(); d.cancel = .22; p.play(d, this); this.emit('fake', { p }); continue; } }
       if (sh.held && a.t > a.win[1]) { sh.held = false; sh.relT = a.win[1] + .02; } sh.t = a.t; if (!sh.held && a.t >= Math.max(sh.relT, a.win[0] + .05)) this.release(p);
     }
@@ -142,7 +144,7 @@ export class Match {
   }
   steals(dt) {
     const s = this.ballOwner; if (!s || !this.live) return; const o = this.opp(s);
-    if (s.shot && !s.shot.released && s.act && s.inAir && s.act.t > (s.act.t0 || .3) + .03) { const dk = s.shot.type === 'dunk', k = dk ? lerp(1.12, .5, sat((s.s.dunk + s.s.str * .5 - o.s.block - o.s.str * .5 + 42) / 120)) * (s.spT > 0 && s.ch.id === 'dunker' ? .2 : 1) : s.shot.type === 'jumper' ? .60 : .60 + o.s.block * .0034 - (s.s.layup - 70) * .0095; if (this.tryBlock(o, s.hd.p, k)) return; }
+    if (s.shot && !s.shot.released && s.act && s.inAir && s.act.t > (s.act.t0 || .3) + .03) { const dk = s.shot.type === 'dunk', k = dk ? lerp(1.18, .78, sat((s.s.dunk + s.s.str * .5 - o.s.block - o.s.str * .5 + 42) / 120)) * (s.spT > 0 && s.ch.id === 'dunker' ? .5 : 1) : s.shot.type === 'jumper' ? .60 : .60 + o.s.block * .0034 - (s.s.layup - 70) * .0095; if (this.tryBlock(o, s.hd.p, k)) return; }
     if (o.stealT > .06 && o.stealT < .21 && !o.stealHit && !s.inAir) {
       const bp = s.hd.p, k = o.stealK || 'R', h = o.rig.palmPos(k), d = Math.hypot(h[0] - bp[0], (h[1] - bp[1]) * .7, h[2] - bp[2]); if (d < .34) { o.stealHit = true; const air = s.hd.air ? .10 : 0, prot = s.act && s.act.type === 'spin' ? -.10 : 0, p = clamp(.17 + (o.s.steal - s.s.handle) * .0040 + air + prot + (s.moveT < .4 && s.moveKind === 'cross' ? .06 : 0) - (s.spT > 0 && s.ch.id === 'dribbler' ? .12 : 0), .03, .5); if (rnd() < p) { const dx = o.x - s.x, dz = o.z - s.z, l = hypot2(dx, dz) || 1, a = rand(-.6, .6), c = Math.cos(a), n = Math.sin(a); this.loose([(dx * c + dz * n) / l * rand(1.2, 2.6), rand(.2, 1.4), (dz * c - dx * n) / l * rand(1.2, 2.6)]); this.lastTouch = o; this.stats[o.id].stl++; this.stats[s.id].to++; o.energy = Math.min(1, o.energy + .16); this.noCatch = { p: s, t: .35 }; this.emit('steal', { p: o, o: s }); } else this.emit('poke', { p: o }); }
     } if (o.stealT > .30 && !o.stealHit) { o.stealHit = true; o.slow = Math.max(o.slow, .34); o.off = Math.min(1, o.off + .22); }
