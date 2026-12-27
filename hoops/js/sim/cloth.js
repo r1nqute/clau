@@ -7,7 +7,7 @@ function skinPts(S, x, si, sw, nn, n, X, N) {
 }
 export class Cloth {
   constructor(v, q = 'high') {
-    this.v = v; this.cm = v.cm; this.rig = v.rig; const pk = v.cm.pk, a = pk.a; this.it = q === 'low' ? 3 : q === 'mid' ? 4 : 5; this.h = q === 'low' ? 1 / 60 : 1 / 120; this.wind = [0, 0, 0]; this.G = {}; const hemJ = Math.min(...yOf(v.cm.cloth.j.x0)), top = Math.max(...yOf(v.cm.cloth.s.x0));
+    this.v = v; this.cm = v.cm; this.rig = v.rig; const pk = v.cm.pk, a = pk.a; this.it = q === 'low' ? 2 : q === 'mid' ? 4 : 5; this.h = 1 / 120; this.om = q === 'low' ? .8 : .5; this.wind = [0, 0, 0]; this.G = {}; const hemJ = Math.min(...yOf(v.cm.cloth.j.x0)), top = Math.max(...yOf(v.cm.cloth.s.x0));
     for (const k of 'js') {
       const c = v.cm.cloth[k], p = 'c' + k, n = c.n, e = a[p + '.e'], q4 = a[p + '.q'], x0 = c.x0, nb = q4.length / 4, bp = new Uint16Array(nb * 2), bl = new Float32Array(nb); for (let i = 0; i < nb; i++) { const u = q4[i * 4 + 2], w = q4[i * 4 + 3]; bp[i * 2] = u; bp[i * 2 + 1] = w; bl[i] = Math.hypot(x0[u * 3] - x0[w * 3], x0[u * 3 + 1] - x0[w * 3 + 1], x0[u * 3 + 2] - x0[w * 3 + 2]) * 1.01; }
       const back = a[p + '.back'], pin = a[p + '.pin'], lo = new Float32Array(n), hi = new Float32Array(n), tm = Float32Array.from(a[p + '.tm']); for (let i = 0; i < n; i++) { const y = x0[i * 3 + 1]; lo[i] = Math.min(back[i], .0035); hi[i] = 9; if (k === 'j' && y < top) lo[i] = Math.min(Math.max(back[i], .006), .017); if (k === 's' && y > hemJ + .035) { const u = ss(hemJ + .035, hemJ + .11, y); hi[i] = Math.max(.012, back[i] * .6) * (1 - u) + .001 * u; lo[i] *= 1 - u; tm[i] = Math.min(tm[i], .05); } }
@@ -23,7 +23,7 @@ export class Cloth {
   targets(g) { const S = this.rig.skin; this.cm.clothTargets(g.k); skinPts(S, g.ap, g.ai, g.aw, g.an, g.n, g.A, g.AN); }
   frame(k) { const r = this.rig, i = k === 'j' ? r.ix.spine02 : 0; return [r.bp(i), r.bq(i)]; }
   step(dt) {
-    if (dt <= 0) return; if (!this.ok) { for (const k of 'js') { const g = this.G[k]; this.targets(g); g.X.set(g.c.X); g.P.set(g.c.X); g.A0.set(g.A); g.T0.set(g.c.X); const [p, q] = this.frame(k); g.fp = p; g.fq = q; } this.ok = true; for (let i = 0; i < 24; i++) for (const k of 'js') this.sim(this.G[k], 1 / 60, 1, true); }
+    if (dt <= 0) return; if (!this.ok) { for (const k of 'js') { const g = this.G[k]; this.targets(g); g.X.set(g.c.X); g.P.set(g.c.X); g.A0.set(g.A); g.T0.set(g.c.X); const [p, q] = this.frame(k); g.fp = p; g.fq = q; } this.ok = true; for (let i = 0; i < 24; i++) for (const k of 'js') this.sim(this.G[k], 1 / 120, 1, true); }
     dt = Math.min(dt, .05); const sub = clamp(Math.round(dt / this.h), 1, 5); for (const k of 'js') { const g = this.G[k]; this.targets(g); this.carry(g); this.sim(g, dt, sub, false); g.A0.set(g.A); g.T0.set(g.c.X); this.smooth(g); this.cm.clothWrite(k, k === 's' ? this.under() : g.O); } if (this.over()) this.cm.clothWrite('j', this.G.j.O); this.wrinkle(dt);
   }
   // 몸 전체의 움직임 일부는 천에 그대로 전한다(나머지가 관성으로 남아 펄럭인다)
@@ -32,12 +32,12 @@ export class Cloth {
     const h = .80, v = .42, X = g.X, P = g.P; for (const A of [X, P]) for (let i = 0; i < A.length; i += 3) { const u = A[i] - p0[0], r = A[i + 1] - p0[1], s = A[i + 2] - p0[2], tx = 2 * (y * s - z * r), ty = 2 * (z * u - x * s), tz = 2 * (x * r - y * u); A[i] += (u + w * tx + y * tz - z * ty + p[0] - A[i]) * h; A[i + 1] += (r + w * ty + z * tx - x * tz + p[1] - A[i + 1]) * v; A[i + 2] += (s + w * tz + x * ty - y * tx + p[2] - A[i + 2]) * h; }
   }
   sim(g, dt, sub, rest) {
-    const { n, X, P, e, L, ne, bp, bl, nb, tm, lo, hi, pin, A, AN, A0, T0, c } = g, T = c.X, VN = c.VN, h = dt / sub, gy = -9.8 * h * h, it = this.it, W = this.wind, cap = rest ? [] : this.arms(g.k), damp = Math.exp(-h * (rest ? 14 : 2.2)), drag = Math.min(.5, h * 9);
+    const { n, X, P, e, L, ne, bp, bl, nb, tm, lo, hi, pin, A, AN, A0, T0, c } = g, T = c.X, VN = c.VN, h = dt / sub, gy = -9.8 * h * h, it = rest ? 5 : this.it, om = rest ? .65 : this.om, W = this.wind, cap = rest ? [] : this.arms(g.k), damp = Math.exp(-h * (rest ? 14 : 2.2)), drag = Math.min(.5, h * 9);
     for (let s = 1; s <= sub; s++) {
       const f = rest ? 1 : s / sub, iv = 1 / h;
       for (let i = 0, j = 0; i < n; i++, j += 3) { let vx = (X[j] - P[j]) * damp, vy = (X[j + 1] - P[j + 1]) * damp, vz = (X[j + 2] - P[j + 2]) * damp; const nx = VN[j], ny = VN[j + 1], nz = VN[j + 2], r = ((vx - W[0] * h) * nx + (vy - W[1] * h) * ny + (vz - W[2] * h) * nz) * drag; vx -= r * nx; vy -= r * ny; vz -= r * nz; const m = Math.sqrt(vx * vx + vy * vy + vz * vz) * iv, q = m > 9 ? 9 / m : 1; P[j] = X[j]; P[j + 1] = X[j + 1]; P[j + 2] = X[j + 2]; X[j] += vx * q; X[j + 1] += vy * q + gy; X[j + 2] += vz * q; }
       for (let k = 0; k < it; k++) {
-        for (let i = 0; i < ne; i++) { const a = e[i * 2] * 3, b = e[i * 2 + 1] * 3, x = X[b] - X[a], y = X[b + 1] - X[a + 1], z = X[b + 2] - X[a + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6, l = L[i], u = (d - l) / d * (d > l ? .5 : .32), px = x * u, py = y * u, pz = z * u; X[a] += px; X[a + 1] += py; X[a + 2] += pz; X[b] -= px; X[b + 1] -= py; X[b + 2] -= pz; }
+        for (let i = 0; i < ne; i++) { const a = e[i * 2] * 3, b = e[i * 2 + 1] * 3, x = X[b] - X[a], y = X[b + 1] - X[a + 1], z = X[b + 2] - X[a + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6, l = L[i], u = (d - l) / d * (d > l ? om : .32), px = x * u, py = y * u, pz = z * u; X[a] += px; X[a + 1] += py; X[a + 2] += pz; X[b] -= px; X[b + 1] -= py; X[b + 2] -= pz; }
         if (k === 1) for (let i = 0; i < nb; i++) { const a = bp[i * 2] * 3, b = bp[i * 2 + 1] * 3, x = X[b] - X[a], y = X[b + 1] - X[a + 1], z = X[b + 2] - X[a + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6, u = (d - bl[i]) / d * .10, px = x * u, py = y * u, pz = z * u; X[a] += px; X[a + 1] += py; X[a + 2] += pz; X[b] -= px; X[b + 1] -= py; X[b + 2] -= pz; }
         if (k < it - 1 && k !== 1) continue; const last = k === it - 1;
         for (let i = 0, j = 0; i < n; i++, j += 3) {
