@@ -13,7 +13,7 @@ const DVS = `uniform float uMir; out vec3 vP; void main(){ vP=position; gl_Posit
 const DFS = `precision highp float; precision highp sampler2DArray; ${COMMON}${LIGHT}${PANO} uniform float uFlip,uDisc; uniform sampler2DArray uTA,uTN; uniform vec3 uGL; uniform sampler2D uLawn; uniform vec4 uLawnR; in vec3 vP; out vec4 o;
 void main(){ if(uFlip<0.&&vP.y<.05) discard; vec3 d=normalize(vP-${C0}); vec3 c=pano(d,0.); 
  // 해 둘레로 번지는 공기빛. 먼 땅에도 똑같이 얹어야 지평선이 끊기지 않는다
- float sx=length(cross(normalize(vP-cameraPosition),uSunDir))/.00463,son=step(0.,dot(d,uSunDir)); vec3 glow=uDisc>.5?uSunCol*(exp(-sx*.11)*3.2+exp(-sx*.020)*.45)*son:vec3(0.);
+ float sx=length(cross(normalize(vP-cameraPosition),uSunDir))/.00463,sd=dot(d,uSunDir),son=step(0.,sd); vec3 glow=uDisc>.5?uSunCol*(exp(-sx*.11)*3.2+exp(-sx*.020)*.45)*smoothstep(0.,.62,sd):vec3(0.);
  if(vP.y<.05){ vec2 e=max(vec2(abs(vP.x)-10.66,abs(vP.z-14.)-17.66),vec2(0.)); float r=length(e); float k=1.-smoothstep(9.,26.,r); float s=textureLod(uLawn,(vP.xz-uLawnR.xy)/uLawnR.zw,0.).r; vec3 base=pano(d,6.5); 
   // 풀밭: 두 배율의 풀 사진을 섞어 되풀이를 감춘다
   vec2 p=vP.xz; float n=fbm(p*.23+3.),m=smoothstep(.36,.62,n+.18*(vnoise(p*1.9)-.5)); vec2 r2=mat2(.8,.6,-.6,.8)*p; vec3 a=texture(uTA,vec3(p*.42,uGL.x)).rgb,b=texture(uTA,vec3(r2*.35+.3,uGL.y)).rgb,a2=texture(uTA,vec3(r2*.13+.7,uGL.x)).rgb; vec3 g=mix(a*.62+a2*.38,b*1.05,m); g=mix(vec3(lum(g)),g,mix(.50,.95,m))*mix(vec3(1.22,1.16,.86),vec3(.80,1.10,.72),m)*(.8+.4*fbm(p*1.1+7.)); vec2 q=texture(uTN,vec3(p*.42,uGL.x)).rg*2.-1.,q2=texture(uTN,vec3(r2*.35+.3,uGL.y)).rg*2.-1.; q=mix(q,vec2(.8*q2.x+.6*q2.y,-.6*q2.x+.8*q2.y),m)*1.3; vec3 N=normalize(vec3(q.x,1.,q.y)); 

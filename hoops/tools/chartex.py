@@ -27,10 +27,15 @@ def used(uv, tri, R, grow=10):
     return cv2.dilate(m, np.ones((grow*2+1,)*2)) > 0
 def texel(p, uv, tri):          # 텍셀 하나의 실제 길이(m, uv 1당)
     a = np.linalg.norm(np.cross(p[tri[:, 1]]-p[tri[:, 0]], p[tri[:, 2]]-p[tri[:, 0]]), axis=1); q = uv[tri]; d1, d2 = q[:, 1]-q[:, 0], q[:, 2]-q[:, 0]; b = np.abs(d1[:, 0]*d2[:, 1]-d1[:, 1]*d2[:, 0]); g = b > 1e-9; return np.sqrt(np.median(a[g]/b[g]))
+def legs(pk, body, H0):
+    """종아리 색을 팔에 맞춘다: 바탕 그림은 다리가 붉고 어두워 한 사람처럼 보이지 않는다"""
+    P, uv, F = pk['body.p'], pk['body.uv'], pk['body.i'].reshape(-1, 3); c = P[F].mean(1); lo = P[:, 1].min(); hi = P[:, 1].max()-lo; y = (c[:, 1]-lo)/hi; lg = (y < .40) & (np.abs(c[:, 0]) < .40); ar = (y > .55) & (np.abs(c[:, 0]) > .30*hi/1.6) & (np.abs(c[:, 0]) < .55*hi/1.6)
+    ml, ma = used(uv, F[lg], H0), used(uv, F[ar], H0); a, b = np.median(body[ma], 0), np.median(body[ml], 0); k = np.clip(a/b*np.array([.93, .90, .88]), .8, 2.2); m = cv2.GaussianBlur(cv2.dilate(ml.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32), (0, 0), 3)[..., None]; print('  팔', a.round(3), '다리', b.round(3), '배율', k.round(2), '삼각형', lg.sum(), ar.sum()); return np.clip(body*(1+(k-1)*m), 0, .95)
 def skin(who, out):
     os.makedirs(out, exist_ok=True); pk, meta = packed(who); F = f'{SP}/work/face/{who}'; alb = even(rgb(F+'_alb.png')/255., who); alb = brows(alb) if who == 'shooter' else alb; save(f'{out}/{who}_h.webp', alb, 86)
     # 몸 피부: 얼굴과 같은 비율로 색을 맞춘다
     tone = np.load(F+'_tone.npy'); w = np.load(F+'_w.npy'); sk = rgb(SKIN[who]); H0 = sk.shape[0]; x0, y0, x1, y1 = FC.CROP; R = w.shape[0]; gx, gy = np.meshgrid((np.arange(R)+.5)/R*(x1-x0)+x0, (np.arange(R)+.5)/R*(y1-y0)+y0); B = L(cv2.remap(sk, (gx*H0).astype(np.float32), (gy*H0).astype(np.float32), cv2.INTER_CUBIC)/255.); k = tone/np.median(B[w > .5], 0); body = np.clip(L(sk/255.)*k, 0, .95)
+    body = legs(pk, body, H0)
     u = used(pk['body.uv'], pk['body.i'].reshape(-1, 3), H0); med = np.median(body[u], 0); f = np.where(u[..., None], body, med).astype(np.float32); s = cv2.GaussianBlur(u.astype(np.float32), (0, 0), 14)[..., None]; bl = cv2.GaussianBlur(np.where(u[..., None], body, 0).astype(np.float32), (0, 0), 14)/np.maximum(s, 1e-3); f = np.where(u[..., None], body, np.where(s > .02, bl, med)); save(f'{out}/{who}_b.webp', Gm(f), 84); print(who, '몸 텍셀/uv', round(texel(pk['body.p'], pk['body.uv'], pk['body.i'].reshape(-1, 3)), 3), '사용', round(u.mean(), 3))
     # 머리 잔주름·모공 노멀: 밝기의 세밀한 변화를 깊이로 본다
     bp = np.load(F+'_bump.npy').astype(np.float32); s = texel(pk['head.p'], pk['head.uv'], pk['head.i'].reshape(-1, 3))/bp.shape[0]; hm = bp*.00055; gx = (np.roll(hm, -1, 1)-np.roll(hm, 1, 1))/(2*s); gy = (np.roll(hm, -1, 0)-np.roll(hm, 1, 0))/(2*s); cav = np.clip(.5+cv2.GaussianBlur(bp, (0, 0), 1.5)*1.1, 0, 1); n = np.stack([.5+gx*.5, .5+gy*.5, cav], -1); save(f'{out}/{who}_hn.webp', cv2.resize(n, (1536, 1536), interpolation=cv2.INTER_AREA), 84); print(who, '머리 텍셀(mm)', round(s*1000, 3), '기울기', np.abs(gx).mean().round(4), np.percentile(np.abs(gx), 99).round(3))

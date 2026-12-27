@@ -34,7 +34,7 @@ async function warm() { const g = E.g; await g.warm(k => bar(.15 + k * .75)); E.
 function mk(a, b, rule) { srand(URLQ.has('seed') ? +URLQ.get('seed') : (Math.random() * 1e9) | 0); const m = new Match(CPU.db, metas, a, b, rule), cols = [CHARS[a].col, a === b ? ALT[b] : CHARS[b].col]; E.w.src = null; E.w.gazeAt = null; E.w.bind(m, cols); m.cols = cols; cam.snap(); rec.clear(); Q = RP = null; slow = 1; ovT = 0; sc = ''; FN = [0, 0, 0, 0]; M = m; m.on(event); return m; }
 // ---- 화면마다 준비 ----
 function toTitle() { const L = [...E.has], a = L[Math.floor(Math.random() * L.length)], R = L.filter(x => x !== a), b = R.length ? R[Math.floor(Math.random() * R.length)] : a; const m = mk(a, b, { target: 99 }); ais = m.P.map(p => new AI(p, 2)); m.start(); D = { k: Math.floor(Math.random() * 4), t: 0 }; go('title'); snd.music(true); snd.ambience(null); }
-let swapN = 0; async function toPick(fresh = true) { const n = ++swapN, e = E, ids = [cfg.me, cfg.op]; if (fresh) { go('pick'); snd.music(true); snd.ambience(null); } await need(ids).catch(fail); if (n !== swapN || E !== e || state !== 'pick') return; const m = mk(...ids, {}); m.phase = 'idle'; ais = []; pose.stand(m, cam); }
+let swapN = 0; async function toPick(fresh = true) { const n = ++swapN, e = E, ids = [cfg.me, cfg.op]; if (fresh) { go('pick'); snd.music(true); snd.ambience(null); } await need(ids).catch(fail); if (n !== swapN || E !== e || state !== 'pick') return; const m = mk(...ids, {}); m.phase = 'idle'; ais = []; pose.stand(m, cam, E.map); }
 async function toGame() {
   swapN++; const ids = [cfg.me, cfg.op]; app.save(); snd.music(false); go('load'); if (E.map !== cfg.map) { loading(true, cfg.map === 'park' ? '공원으로 가는 중' : '체육관으로 가는 중', SIZES[cfg.map] + SIZES.skin); await wait(250); await open(cfg.map, ids); mk(...ids, {}); await warm(); loading(false); } else if (ids.some(i => !E.has.has(i))) { loading(true, '선수를 부르는 중', ids.filter(i => !E.has.has(i)).reduce((s, i) => s + SIZES.char[i], 0)); await need(ids); loading(false); }
   const m = mk(...ids, { target: cfg.to }); ais = [null, new AI(m.P[1], cfg.lv)]; if (URLQ.has('auto')) ais[0] = new AI(m.P[0], +URLQ.get('auto')); snd.bind(m); app.ui.bind(m, m.cols); m.start(); m.hold = true; IN = { t: 0, k: 0 }; snd.ambience(E.map); fillNames(m); go('intro');
@@ -70,7 +70,7 @@ function event(e, d, m) {
     case 'basket': { const L = d.L, dk = L.type === 'dunk', big = dk && (L.poster || L.style === 'windmill' || L.style === 'tomahawk'), an = ank && ank.p === d.p && rec.t - ank.t < 4.2; ui.call(dk ? (L.poster ? '포스터 덩크' : L.style === 'windmill' ? '윈드밀 덩크' : L.style === 'tomahawk' ? '토마호크 덩크' : '덩크') : d.pts === 3 ? '3점' : '2점', mine ? (dk ? '' : L.tm >= 1 ? '퍼펙트 릴리스' : L.type === 'jumper' ? `${L.d.toFixed(1)}m` : '') : '상대 득점'); if (cfg.rep && (d.win || ((big || an) && rec.t - lastRep > 22))) Q = { kind: dk ? 'dunk' : an && !d.win ? 'ankle' : 'shot', i: d.p.id, ev: dk ? dkT : an && !d.win ? ank.t + .15 : rec.t, win: d.win }; if (d.win) sl(.4, .7); break; }
   }
 }
-function result(m) { app.ui.result(m); go('result'); m.phase = 'idle'; pose.winner(m, cam, E.w); snd.ambience(null); snd.music(true); }
+function result(m) { app.ui.result(m); go('result'); m.phase = 'idle'; pose.winner(m, cam, E.w, E.map); snd.ambience(null); snd.music(true); }
 // ---- 다시 보기 ----
 // Q = {kind, i: 주인공, ev: 핵심 순간, win}. 앞뒤를 잘라 옆에서 천천히 튼다
 function toReplay() {
@@ -78,7 +78,7 @@ function toReplay() {
   r.wait = .2; $('#cut').classList.add('on'); snd.play('whoosh', { v: .3, k: 1, r: .7 });
 }
 function startReplay() { go('replay'); E.w.V.forEach(v => v.cloth && v.cloth.reset()); cam.snap(); heads(); $('#cut').classList.remove('on'); }
-function endReplay() { E.w.src = null; E.w.V.forEach(v => v.cloth && v.cloth.reset()); RP = null; const m = M; go('play'); cam.snap(); m.t = 9; }
+function endReplay() { E.w.src = null; E.w.V.forEach(v => v.cloth && v.cloth.reset()); const m = M, w = RP && RP.win; RP = null; if (w) { m.phase = 'over'; m.emit('over', { p: m.win }); result(m); return; } go('play'); cam.snap(); m.t = 9; }
 // ---- 한 프레임 ----
 const pv = new T.Vector3(), proj = a => { pv.set(...a); const d = pv.distanceTo(E.g.cam.position); pv.project(E.g.cam); return [(pv.x * .5 + .5) * innerWidth, (-pv.y * .5 + .5) * innerHeight, innerHeight * .5 / Math.tan(E.g.cam.fov * Math.PI / 360) / d]; };
 function drive(p) { const s = input.poll(), e = input.edges(), i = p.in, f = input.flick; let x = s.x, y = s.y; if (f && f[2] > 0) { x = f[0]; y = f[1]; f[2] = 0; } const [wx, wz] = cam.basis(DT, x, y); i.x = wx; i.z = wz; i.sprint = s.sprint; i.shoot = s.shoot; if (e.eShoot) i.eShoot = 1; if (e.eSpecial) i.eSpecial = 1; if (e.eMove) { if (p.has) i.eMove = 1; else i.eSteal = 1; } if (e.eSteal) { if (p.has) i.eMove = 1; else i.eSteal = 1; } }

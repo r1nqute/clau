@@ -47,6 +47,8 @@ void main(){ ${CLIP} V=normalize(cameraPosition-vP); vec3 Ng=normalize(vN); if(!
   vec2 g=vUv*uM*260.,c=floor(g),k=hash22(c); vec2 dd=fract(g)-.5-(k-.5)*.6; float rr=.10+.16*k.x; float on=step(1.-.50*uSweat*w,hash12(c+3.7)); float dl=length(dd)/rr; if(dl<1.&&on>0.){ N=perturb(N,vP,vUv,dd/rr*.55); ct=1.5; cr=.12; }
 #endif
  }
+ // 멀리서 입술·땀의 반짝임이 점처럼 튀지 않게: 한 화소 안에서 법선이 많이 바뀌면 그만큼 거칠게 본다
+ vec3 nx=dFdx(N),ny=dFdy(N); float sk=min(.5*(dot(nx,nx)+dot(ny,ny)),.16); r1=pow(r1*r1*r1*r1+sk,.25); r2=pow(r2*r2*r2*r2+sk,.25); cr=pow(cr*cr*cr*cr+sk,.25);
  ba=sat(vBA*1.03); lights(vP,Ng); vec3 mb=max(vec3(ba),((ba*(2.0404*al-.3324)+(-4.7951*al+.6417))*ba+(2.7552*al+.6903))*ba); float ao=vAO*ba; vec3 E=shE(normalize(mix(N,Ng,.4)))*pow(vec3(vAO),vec3(.80,.95,1.))*pow(mb,vec3(1.05,1.18,1.22)); float NoV=sat(dot(N,V))+1e-4; vec3 R=reflect(-V,N); float so=sat(pow(NoV+ao,2.)-1.+ao)*cav; vec2 ab=envBRDF(r1,NoV); vec3 env=envSpec(boxR(vP,R),r1)*(.028*ab.x+ab.y*.8)*so; if(ct>0.){ env+=envSpec(boxR(vP,R),cr)*F_S(.022,NoV)*ct*so; }
  vec3 c=al*(gD+E)+gS+env; o=vec4(enc(c),vP.y); }`;
 const CLOF = HEAD + `uniform sampler2D tU,tK,tW0,tW1,tW2,tW3; uniform vec4 uWr; uniform vec3 uC0,uC1,uC2; uniform float uDet,uSh; vec3 N,V,al; float rg,shn;
@@ -84,7 +86,7 @@ void main(){ ${CLIP} V=normalize(cameraPosition-vP); N=normalize(vN); vec3 al=mi
 const SHF = `precision highp float; in float vW; out vec4 o; void main(){ o=vec4(vW); }`;
 export const SHV = { sk: `${SKIN_GLSL} out float vW; void main(){ vec3 p=mix(uLo,uHi,position); vec4 a,b,c; skinRows(a,b,c); vec4 h=vec4(p,1.); gl_Position=projectionMatrix*viewMatrix*vec4(dot(a,h),dot(b,h),dot(c,h),1.); vW=gl_Position.w>1.0001||gl_Position.w<.9999?gl_Position.w:gl_Position.z*.5+.5; }`, wo: `out float vW; void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); vW=gl_Position.w>1.0001||gl_Position.w<.9999?gl_Position.w:gl_Position.z*.5+.5; }`, mo: `out float vW; void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); vW=gl_Position.w>1.0001||gl_Position.w<.9999?gl_Position.w:gl_Position.z*.5+.5; }` };
 const col = h => new T.Vector3().setFromColor(new T.Color(h)); const lin = h => { const c = new T.Color(); c.setStyle(h, T.SRGBColorSpace); return new T.Vector3(c.r, c.g, c.b); };
-const GRADE = { shooter: [.90, .93, .95, .80], dribbler: [.82, .90, .96, .70], dunker: [.98, 1.05, 1.12, .62], blocker: [.88, .92, .94, .82] };
+const GRADE = { shooter: [.83, .79, .75, 1.02], dribbler: [.82, .90, .96, .70], dunker: [.98, 1.05, 1.12, .62], blocker: [.88, .92, .94, .82] };
 const TONE = { shooter: [.647, .384, .273], dribbler: [.462, .199, .086], dunker: [.127, .0354, .0123], blocker: [.535, .292, .209] }, IRIS = { shooter: [.060, .030, .014], dribbler: [.085, .040, .016], dunker: [.040, .018, .009], blocker: [.105, .165, .205] };
 export class CharTex {      // 모든 선수가 함께 쓰는 텍스처
   static async load(g, base) { const c = base + 'ctex/', [micro, pebble, knit, w0, w1, w2, w3, bn, lash, teeth, shoe, shoeN, strand] = await Promise.all(['micro', 'pebble', 'knit', 'wr_stand', 'wr_crouch', 'wr_reach', 'wr_drive', 'body_n', 'lash', 'teeth', 'shoe', 'shoe_n', 'strand'].map(n => g.tex(`${c}${n}.webp`, n === 'teeth'))); return { base, micro, pebble, knit, w: [w0, w1, w2, w3], bn, lash, teeth, shoe, shoeN, strand }; }
