@@ -7,7 +7,7 @@ const ALT = { shooter: ['#1d2b52', '#f3f1ea', '#e0602a'], dribbler: ['#e9e8e3', 
 const store = { get() { try { return JSON.parse(localStorage.getItem('halfcourt')) || {}; } catch (e) { return {}; } }, set(o) { try { localStorage.setItem('halfcourt', JSON.stringify(o)); } catch (e) { } } };
 const cfg = { q: 'auto', vol: .9, mus: .5, rep: 1, shk: 1, view: 0, me: 'dribbler', op: 'dunker', map: 'gym', lv: 1, to: 11, seen: 0, ...store.get() }; for (const [k, v] of [['me', ORDER], ['op', ORDER], ['map', ['gym', 'park']], ['q', ['auto', 'low', 'mid', 'high']]]) { if (URLQ.has(k)) cfg[k] = URLQ.get(k); if (!v.includes(cfg[k])) cfg[k] = v[0]; } if (!(cfg.lv >= 0 && cfg.lv < 4)) cfg.lv = 1; if (!(cfg.view >= 0 && cfg.view < 4)) cfg.view = 0; if (URLQ.has('view')) cfg.view = +URLQ.get('view');
 const app = { cfg, save: () => store.set(cfg), act: a => act(a) }, snd = app.snd = new Sound(BASE), input = app.input = new Input();
-let E = null, M = null, ais = [], cam = null, state = 'load', paused = false, tier = 'high', rec = new Recorder(), Q = null, RP = null, slow = 1, tick0 = 0, still = 0, tmr = 0, ank = null, lastRep = -99, IN = null, D = { k: 0, t: 0 }, FN = [0, 0, 0, 0], PV = [], led = 0, sc = '', dkT = 0;
+let E = null, M = null, ais = [], cam = null, state = 'load', paused = false, tier = 'high', rec = new Recorder(), Q = null, RP = null, slow = 1, tick0 = 0, still = 0, tmr = 0, ank = null, lastRep = -99, IN = null, D = { k: 0, t: 0 }, FN = [0, 0, 0, 0], PV = [], led = 0, sc = '', dkT = 0, ovT = 0;
 const metas = {}, CPU = { db: null, packs: {} }, wait = ms => new Promise(r => setTimeout(r, ms)), frame1 = () => new Promise(r => requestAnimationFrame(() => r()));
 // ---- 받은 바이트로 진행률을 센다 ----
 const F0 = window.fetch.bind(window), PG = { got: 0, need: 1, on: false, k: 0 }; window.fetch = async (u, o) => { const r = await F0(u, o); if (!r.ok) throw new Error(`${r.status} ${u}`); if (!PG.on || !r.body) return r; const rd = r.body.getReader(), L = []; for (; ;) { const { done, value } = await rd.read(); if (done) break; L.push(value); PG.got += value.length; bar(); } return new Response(new Blob(L, { type: r.headers.get('content-type') || '' })); };
@@ -29,7 +29,7 @@ async function open(map, ids) {
 }
 const need = async ids => { for (const id of ids) if (!E.has.has(id)) { const e = E; metas[id] = await e.w.char(id); e.has.add(id); } };
 async function warm() { const g = E.g; await g.warm(k => bar(.15 + k * .75)); E.w.update(1 / 60); g.frame(E.st); bar(1); await frame1(); }
-function mk(a, b, rule) { srand(URLQ.has('seed') ? +URLQ.get('seed') : (Math.random() * 1e9) | 0); const m = new Match(CPU.db, metas, a, b, rule), cols = [CHARS[a].col, a === b ? ALT[b] : CHARS[b].col]; E.w.src = null; E.w.gazeAt = null; E.w.bind(m, cols); m.cols = cols; cam.snap(); rec.clear(); Q = RP = null; slow = 1; sc = ''; FN = [0, 0, 0, 0]; M = m; m.on(event); return m; }
+function mk(a, b, rule) { srand(URLQ.has('seed') ? +URLQ.get('seed') : (Math.random() * 1e9) | 0); const m = new Match(CPU.db, metas, a, b, rule), cols = [CHARS[a].col, a === b ? ALT[b] : CHARS[b].col]; E.w.src = null; E.w.gazeAt = null; E.w.bind(m, cols); m.cols = cols; cam.snap(); rec.clear(); Q = RP = null; slow = 1; ovT = 0; sc = ''; FN = [0, 0, 0, 0]; M = m; m.on(event); return m; }
 // ---- 화면마다 준비 ----
 function toTitle() { const L = [...E.has], a = L[Math.floor(Math.random() * L.length)], R = L.filter(x => x !== a), b = R.length ? R[Math.floor(Math.random() * R.length)] : a; const m = mk(a, b, { target: 99 }); ais = m.P.map(p => new AI(p, 2)); m.start(); D = { k: Math.floor(Math.random() * 4), t: 0 }; go('title'); snd.music(true); snd.ambience(null); }
 let swapN = 0; async function toPick(fresh = true) { const n = ++swapN, e = E, ids = [cfg.me, cfg.op]; if (fresh) { go('pick'); snd.music(true); snd.ambience(null); } await need(ids).catch(fail); if (n !== swapN || E !== e || state !== 'pick') return; const m = mk(...ids, {}); m.phase = 'idle'; ais = []; pose.stand(m, cam); }
@@ -66,7 +66,6 @@ function event(e, d, m) {
     case 'ankle': ank = { t: rec.t, p: d.p, o: d.o }; if (d.k === 'fall') { ui.call('앵클 브레이크', mine ? '' : '중심을 잃었습니다'); sl(.5, .55); } break; case 'thud': sh(.22); break; case 'land': if (d.v > .55) sh(.10); break; case 'bump': if (d.v > 2.6) sh(.10); break;
     case 'whistle': ui.call(d.why === 'clock' ? '시간 초과' : '아웃', d.next === 0 ? '내 공으로 시작합니다' : '상대 공으로 시작합니다'); led = d.why === 'clock' ? .9 : 0; break; case 'special': ui.call(d.p.ch.tag, mine ? '' : `${d.p.ch.name}의 필살기`); sh(.2); break; case 'clear': break;
     case 'basket': { const L = d.L, dk = L.type === 'dunk', big = dk && (L.poster || L.style === 'windmill' || L.style === 'tomahawk'), an = ank && ank.p === d.p && rec.t - ank.t < 4.2; ui.call(dk ? (L.poster ? '포스터 덩크' : L.style === 'windmill' ? '윈드밀 덩크' : L.style === 'tomahawk' ? '토마호크 덩크' : '덩크') : d.pts === 3 ? '3점' : '2점', mine ? (dk ? '' : L.tm >= 1 ? '퍼펙트 릴리스' : L.type === 'jumper' ? `${L.d.toFixed(1)}m` : '') : '상대 득점'); if (cfg.rep && (d.win || ((big || an) && rec.t - lastRep > 22))) Q = { kind: dk ? 'dunk' : an && !d.win ? 'ankle' : 'shot', i: d.p.id, ev: dk ? dkT : an && !d.win ? ank.t + .15 : rec.t, win: d.win }; if (d.win) sl(.4, .7); break; }
-    case 'over': setTimeout(() => { if (M === m && state === 'play') result(m); }, 250); break;
   }
 }
 function result(m) { app.ui.result(m); go('result'); m.phase = 'idle'; pose.winner(m, cam, E.w); snd.ambience(null); snd.music(true); }
@@ -74,8 +73,9 @@ function result(m) { app.ui.result(m); go('result'); m.phase = 'idle'; pose.winn
 // Q = {kind, i: 주인공, ev: 핵심 순간, win}. 앞뒤를 잘라 옆에서 천천히 튼다
 function toReplay() {
   const q = Q, p = M.P[q.i], pre = q.kind === 'shot' ? 2.0 : 1.35, post = q.kind === 'shot' ? .55 : .85; Q = null; lastRep = rec.t; const r = RP = { ...q, s: Math.max(rec.first + .02, q.ev - pre), e: Math.min(rec.t, q.ev + post), side: (p.x || .1) > 0 ? -1 : 1, x: p.x, z: p.z, alt: q.kind === 'dunk', sp: .85 }; r.t = r.s; const S = rec.apply(Math.min(r.e, r.s + .3), { V: [] }); if (q.kind === 'shot') { r.x = S.pos[q.i].x; r.z = S.pos[q.i].z; r.side = r.x > 0 ? 1 : -1; }
-  $('#cut').classList.add('on'); snd.play('whoosh', { v: .3, k: 1, r: .7 }); setTimeout(() => { if (RP !== r || state !== 'play') return; go('replay'); E.w.V.forEach(v => v.cloth && v.cloth.reset()); cam.snap(); heads(); $('#cut').classList.remove('on'); }, 200);
+  r.wait = .2; $('#cut').classList.add('on'); snd.play('whoosh', { v: .3, k: 1, r: .7 });
 }
+function startReplay() { go('replay'); E.w.V.forEach(v => v.cloth && v.cloth.reset()); cam.snap(); heads(); $('#cut').classList.remove('on'); }
 function endReplay() { E.w.src = null; E.w.V.forEach(v => v.cloth && v.cloth.reset()); RP = null; const m = M; go('play'); cam.snap(); m.t = 9; }
 // ---- 한 프레임 ----
 const pv = new T.Vector3(), proj = a => { pv.set(...a); const d = pv.distanceTo(E.g.cam.position); pv.project(E.g.cam); return [(pv.x * .5 + .5) * innerWidth, (-pv.y * .5 + .5) * innerHeight, innerHeight * .5 / Math.tan(E.g.cam.fov * Math.PI / 360) / d]; };
@@ -97,7 +97,7 @@ function tick(real, draw = true) {
   if (!E || state === 'load' || real <= 0) return; let dt = DT = clamp(real, 1 / 240, 1 / 15), wdt = dt; const g = E.g, w = E.w, m = M;
   if (paused) { input.poll(); if (still++ > 2) return; g.frame(E.st); return; } if (state !== 'play') input.poll();
   if (state === 'title') demo(dt); else if (state === 'pick' || state === 'result') pose.step(m, dt, cam, w, state); else if (state === 'intro') intro(dt); else if (state === 'replay') wdt = replay(dt);
-  if (state === 'play' && m.fx) { const k = m.fx.slowT > 0 ? m.fx.slow : 1; m.fx.slowT -= dt; slow = k < slow ? k : lerp(slow, k, damp(.10, dt)); wdt = dt * slow; drive(m.P[0]); sim(wdt); cam.game(dt, m, 0); rec.push(wdt, m, w); app.ui.hud(dt, proj); if (Q && !RP && m.phase === 'dead' && m.t > (Q.win ? 1.5 : 1.25)) toReplay(); }
+  if (state === 'play' && m.fx) { const k = m.fx.slowT > 0 ? m.fx.slow : 1; m.fx.slowT -= dt; slow = k < slow ? k : lerp(slow, k, damp(.10, dt)); wdt = dt * slow; drive(m.P[0]); sim(wdt); cam.game(dt, m, 0); rec.push(wdt, m, w); app.ui.hud(dt, proj); if (RP) { if ((RP.wait -= dt) <= 0) startReplay(); } else if (Q && m.phase === 'dead' && m.t > (Q.win ? 1.5 : 1.25)) toReplay(); else if (m.phase === 'over' && (ovT += dt) > .25) result(m); }
   heads(); w.update(Math.max(wdt, 1 / 480)); if (state !== 'pick' && state !== 'result') { feet(); board(); } const e = cam.eye, d = cam.dir; snd.ear.p = e; const l = hypot2(d[0], d[2]) || 1; snd.ear.r = [-d[2] / l, 0, d[0] / l]; g.time += wdt; if (draw) { g.frame(E.st); perf(real); }
 }
 // ---- 시작 ----
