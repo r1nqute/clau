@@ -73,19 +73,26 @@ export class Animator {
   // def: {clip, map:[[실제초, 클립초]...], m, half, root:'clip'|0~1, warp:{t,x,z,yaw}, y:'clip'|{t0,t1,h,…}, upper:{clip,map,mask,w}, ev:[[초, 이름]], on(이름), arms(anim,t)}
   play(def) {
     const a = this.act = { t: 0, ...def, i: 0, fired: 0 }; a.c = this.db.clip(a.clip); a.m = a.m || 0; a.len = a.map[a.map.length - 1][0]; const f = this.mapF(a.clip, a.map, 0); this.m = a.m; this.rate = this.slope(a.map, 0); this.jump(f, a.m, a.half || .1); this.half = a.half || .1; a.x0 = this.x; a.z0 = this.z; a.yaw0 = this.yaw; a.px = 0; a.pz = 0; a.py = 0; a.wx = 0; a.wz = 0; a.wy = 0; a.vy = 0; this.req = null; this.commit = 0; a.vx = a.vx || 0; a.vz = a.vz || 0;
-    if (a.warp) { const g = this.clipPath(a, a.warp.t, a.scale ?? 1), c = Math.cos(this.yaw), s = Math.sin(this.yaw); a.ex = a.warp.x - (this.x + g[0] * c + g[1] * s); a.ez = a.warp.z - (this.z - g[0] * s + g[1] * c); a.ey = a.warp.yaw === undefined ? 0 : wrap(a.warp.yaw - (this.yaw + g[2])); } return a;
+    return a;
   }
   entry(clip, a, b, m, step = 1) {                       // 클립 구간 [a,b]초에서 지금 자세와 가장 가까운 시작점
     const db = this.db, i0 = clamp(Math.round(this.f), 0, db.n - 1), o = (i0 * 2 + (this.m ? 1 : 0)) * NF, f0 = Math.round(db.at(clip, a)), f1 = Math.round(db.at(clip, b)), c = db.clip(clip); let best = 1e9, bf = f0; for (let f = f0; f <= f1; f += step) { const w = (f * 2 + (m ? 1 : 0)) * NF; let s = 0; for (let k = FF; k < FA + 6; k++) { const d = (db.F[o + k] - db.F[w + k]) * W1[k] / db.sd[k]; s += d * d; } if (s < best) { best = s; bf = f; } } return { t: (c.t0 || 0) + (bf - c.s) / 30, c: best };
   }
   mapF(clip, map, t) { let i = 0; while (i < map.length - 2 && t >= map[i + 1][0]) i++; const a = map[i], b = map[i + 1], u = (t - a[0]) / Math.max(1e-4, b[0] - a[0]); return this.db.at(clip, a[1] + (b[1] - a[1]) * u); }
   slope(map, t) { let i = 0; while (i < map.length - 2 && t >= map[i + 1][0]) i++; return (map[i + 1][1] - map[i][1]) / Math.max(1e-4, map[i + 1][0] - map[i][0]); }
-  clipPath(a, t, k) { const o = [0, 0, 0], r = [0, 0, 0]; let f = this.mapF(a.clip, a.map, 0), y = 0; for (let i = 1; i <= 24; i++) { const g = this.mapF(a.clip, a.map, t * i / 24); this.db.rel(f, g, a.m, r); const c = Math.cos(y), s = Math.sin(y); o[0] += (r[0] * c + r[1] * s) * this.leg * k; o[1] += (-r[0] * s + r[1] * c) * this.leg * k; y += r[2]; f = g; } o[2] = y; return o; }
+  // 지금(t)부터 목표 시각까지 클립을 따라가면 닿는 자리와 방향. 방향 보정(ey)을 섞어 돌면서 가는 길까지 계산한다
+  ahead(a, t, ey, o) {
+    const W = a.warp, T = W.t, s0 = W.t0 || 0, n = Math.max(3, Math.ceil((T - t) * 40)), r = this._ra || (this._ra = [0, 0, 0]), k = (a.scale ?? 1) * this.leg, b = 1 - smooth(s0, T, t); let f = this.mapF(a.clip, a.map, t), x = 0, z = 0, y = this.yaw, u = smooth(s0, T, t), cy = 0;
+    for (let i = 1; i <= n; i++) { const q = t + (T - t) * i / n, g = this.mapF(a.clip, a.map, q), u1 = smooth(s0, T, q); this.db.rel(f, g, a.m, r); const c = Math.cos(y), s = Math.sin(y), dy = r[2] * (a.yawScale ?? 1); x += (r[0] * c + r[1] * s) * k; z += (-r[0] * s + r[1] * c) * k; cy += dy; y += dy + (b > 1e-4 ? ey * (u1 - u) / b : 0); u = u1; f = g; } o[0] = x; o[1] = z; o[2] = cy; return o;
+  }
   stepAction(dt, ctl) {
     const a = this.act, r = this._r || (this._r = [0, 0, 0]); let rate = 1; if (a.hold && a.t >= a.hold.t && a.hold.on) { rate = 0; } const t0 = a.t, t1 = Math.min(a.len, t0 + dt * rate); a.t = t1;
     const f0 = this.mapF(a.clip, a.map, t0), f1 = this.mapF(a.clip, a.map, t1), k = (a.scale ?? 1) * this.leg; this.db.rel(f0, f1, a.m, r); if (f1 < f0) this.db.rel(f0, f1, a.m, r); r[2] *= a.yawScale ?? 1; this.moveRoot(r, k); this.f = f1; this.rate = this.slope(a.map, t1);
     if (a.vx || a.vz) { this.x += a.vx * dt; this.z += a.vz * dt; const d = Math.exp(-dt * (a.drag ?? 5)); a.vx *= d; a.vz *= d; }
-    if (a.warp) { const u0 = smooth(a.warp.t0 || 0, a.warp.t, t0), u1 = smooth(a.warp.t0 || 0, a.warp.t, t1), d = u1 - u0; this.x += a.ex * d; this.z += a.ez * d; this.yaw = wrap(this.yaw + a.ey * d); }
+    if (a.warp && t0 < a.warp.t) {       // 정해 둔 자리로: 매 프레임 남은 거리를 다시 재서 나눠 메운다(밀려나도 돌아온다)
+      const W = a.warp, s0 = W.t0 || 0, u0 = smooth(s0, W.t, t0), q = u0 < 1 ? (smooth(s0, W.t, t1) - u0) / (1 - u0) : 1, t2 = Math.min(t1, W.t), o = this._ah || (this._ah = [0, 0, 0]); this.ahead(a, t2, 0, o); if (a.ey0 === undefined && W.yaw !== undefined) a.ey0 = wrap(W.yaw - (this.yaw + o[2])); let ey = 0; if (W.yaw !== undefined) { ey = W.yaw - (this.yaw + o[2]); ey = a.ey0 + wrap(ey - a.ey0); this.ahead(a, t2, ey, o); a.ey0 = ey * (1 - q); }
+      const ex = W.x - (this.x + o[0]), ez = W.z - (this.z + o[1]); let mx = ex * q, mz = ez * q; const l = hypot2(mx, mz), lim = 9 * dt; if (l > lim) { mx *= lim / l; mz *= lim / l; } this.x += mx; this.z += mz; this.yaw = wrap(this.yaw + ey * q);
+    }
     if (a.face) { const e = wrap(a.face() - this.yaw), g = clamp(e * damp(a.faceH || .12, dt), -9 * dt, 9 * dt) * (a.faceW ? a.faceW(t1) : 1); this.yaw = wrap(this.yaw + g); }
     if (a.sim && !a.free) this.pull(dt, ctl);
     this.raw(this.f, this.P); if (a.y) this.P.y = a.y(t1, this.P.y * this.leg, this) / this.leg;

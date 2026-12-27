@@ -7,7 +7,7 @@ export function chance(p, sh, ct, tm) {                    // ct: 방해 0~1, tm
   const s = p.s, hot = p.spT > 0 && p.ch.id === 'shooter'; let b;
   if (sh.type === 'jumper') { const d = sh.d, r = sh.three ? s.three : d < 3 ? lerp(s.mid, s.layup, .4) : s.mid; b = (sh.three ? .115 + r * .0043 : .20 + r * .0042) - Math.max(0, d - 7.4) * (hot ? .015 : .075) - (sh.three ? 0 : Math.max(0, d - 4.5) * .012); if (sh.fade) b *= .90; if (hot) b += .12; }
   else if (sh.type === 'floater') b = .22 + (s.layup * .5 + s.mid * .5) * .0036; else if (sh.type === 'layup') b = .46 + s.layup * .0046; else b = .70 + s.dunk * .0030;
-  const c = sh.type === 'jumper' ? ct * (hot ? .42 : .74) : sh.type === 'floater' ? ct * .38 : sh.type === 'layup' ? ct * .60 : ct * clamp(1.30 - s.dunk * .0076, .5, 1); b *= 1 - c; b *= lerp(.80, 1, sat(p.stam * 2.2));
+  const c = sh.type === 'jumper' ? ct * (hot ? .46 : .80) : sh.type === 'floater' ? ct * .38 : sh.type === 'layup' ? ct * .60 : ct * clamp(1.32 - s.dunk * .0070 - (s.str - 60) * .0042, .42, 1); b *= 1 - c; b *= lerp(.80, 1, sat(p.stam * 2.2));
   if (sh.type === 'jumper') { if (tm >= 1) b = lerp(b, 1, .62 * (1 - ct * .75)); else b *= lerp(.30, 1.02, tm); } return clamp(b, .02, .985);
 }
 export class Match {
@@ -65,13 +65,13 @@ export class Match {
   // ---- 드리블 기술이 수비에 주는 영향 ----
   onMove(p, kind) {
     const o = this.opp(p), d = o.dist(p); p.energy = Math.min(1, p.energy + .025); this.emit('move', { p, kind }); if (d > 2.3 || o.act || o.stun > 0) return; const sp = p.spT > 0 && p.ch.id === 'dribbler', edge = (p.s.handle - o.s.def) / 100, lat = Math.abs(o.body.vx * Math.cos(p.an.yaw) - o.body.vz * Math.sin(p.an.yaw)); const add = (kind === 'cross' ? .22 : kind === 'spin' ? .26 : kind === 'stepback' ? .24 : .17) * (1 + edge * 1.4) * lerp(.7, 1.35, sat(lat / 2.2)) * lerp(1.15, .8, sat(d / 2.3)) * (sp ? 1.7 : 1); o.off = Math.min(1.2, o.off + add);
-    const u = rnd(), brk = sat(o.off - .42) * (sp ? .95 : .55) * (1 + edge); this.slowO(o, .16 + .30 * o.off); if (u < brk) { const s = rnd() < .5 ? 1 : -1, c = Math.cos(p.an.yaw), n = Math.sin(p.an.yaw), fall = sp ? rnd() < .6 : rnd() < .12 + edge * .25; const t = kind === 'stepback' ? .25 : .34; o.pend = { t, k: fall ? 'fall' : 'stumble', x: c * s, z: -n * s, by: p }; }
+    const u = rnd(), brk = sat(o.off - .42) * (sp ? .95 : .55) * (1 + edge); this.slowO(o, (.16 + .30 * o.off) * (1 + edge * 1.1)); if (u < brk) { const s = rnd() < .5 ? 1 : -1, c = Math.cos(p.an.yaw), n = Math.sin(p.an.yaw), fall = sp ? rnd() < .6 : rnd() < .12 + edge * .25; const t = kind === 'stepback' ? .25 : .34; o.pend = { t, k: fall ? 'fall' : 'stumble', x: c * s, z: -n * s, by: p }; }
   }
   slowO(o, t) { o.slow = Math.max(o.slow, t); }
   // ---- 매 프레임 ----
   update(dt) {
     this.dt = dt; const [a, b] = this.P, B = this.ball; this.t += dt; if (this.live) this.time += dt;
-    if (this.phase === 'ready') { for (const p of this.P) { p.in.eShoot = p.in.eMove = p.in.eSteal = 0; p.in.x *= .0; p.in.z *= .0; } if (this.t > .7) { this.phase = 'live'; this.emit('go'); } }
+    if (this.phase === 'ready') { for (const p of this.P) { p.in.eShoot = p.in.eMove = p.in.eSteal = 0; p.in.x *= .0; p.in.z *= .0; } if (this.hold) this.t = 0; else if (this.t > .7) { this.phase = 'live'; this.t = 0; this.emit('go'); } }
     for (const p of this.P) { p.intent(dt, this); if (p.pend && (p.pend.t -= dt) <= 0) { const q = p.pend; p.pend = null; if (!p.inAir) { p.knock(q.k, q.x, q.z, this); this.stats[q.by.id].ank++; q.by.energy = Math.min(1, q.by.energy + .12); this.emit('ankle', { p: q.by, o: p, k: q.k }); } } }
     this.clamp(); this.bump(dt); for (const p of this.P) p.move(dt, this);
     this.part(dt); this.shots(dt); this.steals(dt);
@@ -103,7 +103,7 @@ export class Match {
   }
   // 손이 공에 닿으면 쳐낸다. 손이 공을 정확히 찾아가는지는 뛴 순간의 타이밍과 블락 능력이 정한다(player.jump의 aim)
   blocks() {
-    const L = this.lastShot, b = this.ball; if (!L || L.blocked || !this.live || this.freeT > .5 || b.scored || (b.v[1] < -1.2 && b.p[1] > 2.6)) return; const o = this.opp(L.p); this.tryBlock(o, b.p, 1);
+    const L = this.lastShot, b = this.ball; if (!L || L.blocked || !this.live || this.freeT > .5 || b.scored || (b.v[1] < -1.2 && b.p[1] > 2.6)) return; const o = this.opp(L.p); this.tryBlock(o, b.p, L.type === 'jumper' ? .70 : 1);
   }
   tryBlock(o, bp, k) {
     if (!o.inAir || !o.act || o.act.type !== 'block') return false; const sp = o.spT > 0 && o.ch.id === 'blocker'; let best = 9, hp = null; for (const s of 'LR') { const h = o.rig.palmPos(s), d = Math.hypot(h[0] - bp[0], h[1] - bp[1], h[2] - bp[2]); if (d < best) { best = d; hp = h; } } if (best > (.168 + o.s.block * .0004) * k * (sp ? 1.2 : 1)) return false; const s = this.lastShot && !this.ballOwner ? this.lastShot.p : this.ballOwner; this.block(o, s, hp, bp); return true;
@@ -115,7 +115,7 @@ export class Match {
   }
   steals(dt) {
     const s = this.ballOwner; if (!s || !this.live) return; const o = this.opp(s);
-    if (s.shot && !s.shot.released && s.act && s.inAir && s.act.t > (s.act.t0 || .3) + .03) { const dk = s.shot.type === 'dunk', k = dk ? lerp(1.0, .5, sat((s.s.dunk + s.s.str * .5 - o.s.block - o.s.str * .5 + 60) / 120)) * (s.spT > 0 && s.ch.id === 'dunker' ? .2 : 1) : s.shot.type === 'jumper' ? .75 : .9; if (this.tryBlock(o, s.hd.p, k)) return; }
+    if (s.shot && !s.shot.released && s.act && s.inAir && s.act.t > (s.act.t0 || .3) + .03) { const dk = s.shot.type === 'dunk', k = dk ? lerp(1.12, .5, sat((s.s.dunk + s.s.str * .5 - o.s.block - o.s.str * .5 + 60) / 120)) * (s.spT > 0 && s.ch.id === 'dunker' ? .2 : 1) : s.shot.type === 'jumper' ? .60 : .60 + o.s.block * .0034 - (s.s.layup - 70) * .0055; if (this.tryBlock(o, s.hd.p, k)) return; }
     if (o.stealT > .06 && o.stealT < .21 && !o.stealHit && !s.inAir) {
       const bp = s.hd.p, k = o.stealK || 'R', h = o.rig.palmPos(k), d = Math.hypot(h[0] - bp[0], (h[1] - bp[1]) * .7, h[2] - bp[2]); if (d < .34) { o.stealHit = true; const air = s.hd.air ? .10 : 0, prot = s.act && s.act.type === 'spin' ? -.10 : 0, p = clamp(.17 + (o.s.steal - s.s.handle) * .0040 + air + prot + (s.moveT < .4 && s.moveKind === 'cross' ? .06 : 0) - (s.spT > 0 && s.ch.id === 'dribbler' ? .12 : 0), .03, .5); if (rnd() < p) { const dx = o.x - s.x, dz = o.z - s.z, l = hypot2(dx, dz) || 1, a = rand(-.6, .6), c = Math.cos(a), n = Math.sin(a); this.loose([(dx * c + dz * n) / l * rand(1.2, 2.6), rand(.2, 1.4), (dz * c - dx * n) / l * rand(1.2, 2.6)]); this.lastTouch = o; this.stats[o.id].stl++; this.stats[s.id].to++; o.energy = Math.min(1, o.energy + .16); this.noCatch = { p: s, t: .35 }; this.emit('steal', { p: o, o: s }); } else this.emit('poke', { p: o }); }
     } if (o.stealT > .30 && !o.stealHit) { o.stealHit = true; o.slow = Math.max(o.slow, .34); o.off = Math.min(1, o.off + .22); }
