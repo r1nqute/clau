@@ -85,7 +85,7 @@ void main(){ if(uFlip<0.) discard; vec3 V=cameraPosition-vP; float dist=length(V
  vec2 rc=vec2(p.x,zz-1.575); float rr=length(rc); ln1=max(ln1,ln(rr-6.75,lw,aa)*step(ax,6.6)*step(2.99,zz)); ln1=max(ln1,ln(ax-6.6,lw,aa)*step(zz,2.99)*step(0.,zz)); ln1=max(ln1,ln(rr-1.25,lw,aa)*step(1.2,zz)); ln1=max(ln1,ln(cr-1.8,lw,aa)); for(int i=0;i<4;i++){ float hz=i==0?1.75:i==1?2.95:i==2?3.85:4.7; float hw=i==1?.2:.025; ln1=max(ln1,(1.-smoothstep(hw-aa,hw+aa,abs(zz-hz)))*(1.-smoothstep(.05-aa,.05+aa,abs(ax-2.54)))); }
  float chip=smoothstep(.62,.80,fbm(p*9.+3.)*.7+.3*vnoise(p*70.)); al=mix(al,uLine*tex,ln1*(1.-chip*.55)); al*=mix(1.,.34,gap);
  // 발자국·먼지·긁힘은 거칠기로 나타난다
- float d1=fbm(p*1.3),d2=vnoise(p*vec2(11.,3.)),sc=smoothstep(.80,.93,vnoise(vec2(dot(p,vec2(.8,.6))*3.,dot(p,vec2(-.6,.8))*44.)))*smoothstep(.5,.7,vnoise(p*.9+7.)); float ro=.090+.080*smoothstep(.38,.78,d1)+.025*d2+.10*sc+.035*streak*(1.-paint)+gap*.3; al*=1.-.10*smoothstep(.5,.8,d1)-.05*sc;
+ float d1=fbm(p*1.3),d2=vnoise(p*vec2(11.,3.)),sc=smoothstep(.80,.93,vnoise(vec2(dot(p,vec2(.8,.6))*3.,dot(p,vec2(-.6,.8))*44.)))*smoothstep(.5,.7,vnoise(p*.9+7.)); float ro=.046+.054*smoothstep(.38,.78,d1)+.025*d2+.10*sc+.035*streak*(1.-paint)+gap*.3; al*=1.-.10*smoothstep(.5,.8,d1)-.05*sc;
  vec2 tilt=(vec2(id,id2)-.5)*.0052*(1.-paint*.3)+(vec2(vnoise(p*3.1),vnoise(p*3.1+9.))-.5)*.0058+vec2((fx/w-.5)*.0035,0.); vec3 N=normalize(vec3(tilt.x,1.,tilt.y)); vec3 G=vec3(0,1,0);
  // 빛
  vec3 E=texture(uLM,vUv2).rgb; E=E*E*E*uLMx; vec3 E0=E+1e-4; vec3 sp=vec3(0.); float a=ro*ro,NoV=sat(dot(N,V))+1e-4; float bo=bodyOcc(vP),occ=capOcc(vP,G)*bo;
@@ -98,7 +98,7 @@ void main(){ if(uFlip<0.) discard; vec3 V=cameraPosition-vP; float dist=length(V
 #endif
  // 비친 상: 높이 있는 것일수록 흐리다
  vec3 R=reflect(-V,N); vec2 su=gl_FragCoord.xy/uRes; vec4 r1=texture(uR1,su); float h=clamp(r1.a,.0,9.); float t2=h/max(V.y,.03); t2=min(t2,40.); float px=uFocal*(a*.55+.0015)*t2/(dist+t2); float lod=log2(max(px*.62,.25)); vec2 off=(R.xz-reflect(-V,G).xz); float persp=uFocal/dist; vec2 dv=vec2(dot(off,vec2(viewMatrix[0][0],viewMatrix[2][0])),dot(off,vec2(viewMatrix[0][2],viewMatrix[2][2])))*min(t2,3.)*persp/uRes*vec2(1.,-.9); vec2 u2=su+dv; float st=px*1.6/uRes.y; vec3 rf=refl(u2,lod)*.34+refl(u2+vec2(0.,st),lod)*.23+refl(u2-vec2(0.,st),lod)*.23+refl(u2+vec2(0.,st*2.1),lod+.4)*.10+refl(u2-vec2(0.,st*2.1),lod+.4)*.10;
- float Fr=min(F_S(.060,NoV)*1.55,1.); Fr*=mix(1.,.55,sat(ro*1.6)); vec3 c=al*(E+sun)*(1.-Fr)+rf*Fr*mix(1.,ft,.5)+sp*mix(.35,1.,sr*ft); o=vec4(enc(c),0.); }`;
+ float Fr=F_S(.092,NoV)*2.8; Fr/=1.+Fr*.88; Fr*=mix(1.,.55,sat(ro*1.6)); vec3 c=al*(E+sun)*(1.-Fr)+rf*Fr*mix(1.,ft,.5)+sp*mix(.35,1.,sr*ft); o=vec4(enc(c),0.); }`;
 // 유리 백보드
 const GFS = `precision highp float; ${COMMON}${LIGHT}${ENV} uniform sampler2D uLM; uniform float uBack,uLed,uTime; in vec3 vP,vN; in vec2 vUv; flat in int vM; out vec4 o;
 float ln(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(d));}
