@@ -2,10 +2,10 @@
 import { clamp, lerp, sat, wrap, hypot2, rnd, rand, gauss } from '../core/math.js';
 import { C, rimDist, isThree } from '../sim/court.js'; import { chance } from './match.js'; import * as M from './moves.js'; import { H } from '../sim/ball.js';
 export const LEVELS = [
-  { id: 'rookie', name: '입문', react: .34, tm: .105, think: .34, bite: .62, steal: .10, jump: .55, noise: .34, gap: .35 },
-  { id: 'pro', name: '보통', react: .24, tm: .070, think: .24, bite: .42, steal: .20, jump: .78, noise: .20, gap: .16 },
-  { id: 'star', name: '어려움', react: .17, tm: .046, think: .18, bite: .28, steal: .30, jump: .92, noise: .12, gap: .05 },
-  { id: 'legend', name: '전설', react: .12, tm: .030, think: .13, bite: .18, steal: .36, jump: 1, noise: .06, gap: 0 } ];
+  { id: 'rookie', name: '입문', react: .34, tm: .105, think: .34, bite: .62, steal: .10, jump: .55, noise: .34, gap: .35, cut: .25 },
+  { id: 'pro', name: '보통', react: .24, tm: .070, think: .24, bite: .42, steal: .20, jump: .78, noise: .20, gap: .16, cut: .6 },
+  { id: 'star', name: '어려움', react: .17, tm: .046, think: .18, bite: .28, steal: .30, jump: .92, noise: .12, gap: .05, cut: .85 },
+  { id: 'legend', name: '전설', react: .12, tm: .030, think: .13, bite: .18, steal: .36, jump: 1, noise: .06, gap: 0, cut: 1 } ];
 export class AI {
   constructor(p, level = 1) { this.p = p; this.L = LEVELS[level]; this.h = []; this.reset(); }
   reset() { this.tT = 0; this.mode = 'size'; this.side = rnd() < .5 ? 1 : -1; this.sideT = 0; this.moveCd = rand(.3, .9); this.rel = 0; this.seen = 0; this.jumped = false; this.shotSeen = -1; this.biteK = null; this.h.length = 0; this.wait = 0; this.pumpCd = 0; this.stT = rand(.4, 1.4); this.plan = null; this.sizeT = rand(.3, 1.3); }
@@ -43,7 +43,10 @@ export class AI {
     if (s && !s.released) { if (this.shotSeen < 0) { this.shotSeen = 0; this.jumped = false; this.biteK = rnd() < L.jump; this.jt = L.react * rand(.75, 1.35); } this.shotSeen += dt; const jump = s.type === 'jumper'; if (!this.jumped && this.shotSeen > this.jt && this.biteK && g < (jump ? 2.3 : 2.7) && !p.act) { const need = a && a.tR ? a.tR - a.t : a && a.tc ? a.tc - a.t : .1, T = .20 + M.airT(p.jumpMax * .86) * .34; if (need < T + .05) { i.eShoot = 1; this.jumped = true; } } const tx = jump ? o.x + (rim[0] - o.x) / od * .75 : lerp(o.x, rim[0], .72), tz = jump ? o.z + (rim[2] - o.z) / od * .75 : lerp(o.z, rim[2], .72); this.go(i, tx - p.x, tz - p.z, sat(hypot2(tx - p.x, tz - p.z) * 2)); i.sprint = true; return; }
     if (a && a.type === 'pump' && this.shotSeen >= 0 && !this.jumped && this.shotSeen > this.jt * .6 && g < 1.9 && !p.act) { if (rnd() < L.bite) { i.eShoot = 1; } this.jumped = true; } if (!a || a.type !== 'pump') this.shotSeen = -1;
     const thr = isThree(o.x, o.z) ? o.s.three : o.s.mid, qk = (o.s.speed - p.s.speed) * .010; let gap = od > 9 ? 2.6 : lerp(1.95, 1.02, sat((thr - 45) / 50)) + clamp(qk, -.15, .35) + L.gap * .6; if (o.spT > 0 && o.ch.id === 'shooter') gap = .95; if (od < 4.2) gap = Math.min(gap, .95 + L.gap * .3); if (m.needClear) gap = Math.max(gap, 1.5);
-    const tx = ox + (rim[0] - ox) / od * Math.min(gap, od * .6), tz = oz + (rim[2] - oz) / od * Math.min(gap, od * .6), dx = tx - p.x, dz = tz - p.z, l = hypot2(dx, dz); this.go(i, dx, dz, sat(l * 2.6)); i.sprint = l > .8 && p.stam > .12; if (l < .07) { i.x = i.z = 0; }
+    let tx = ox + (rim[0] - ox) / od * Math.min(gap, od * .6), tz = oz + (rim[2] - oz) / od * Math.min(gap, od * .6); this.chaseT = 0;
+    // 돌파: 공격수가 지금 속도로 갈 때 내가 먼저 설 수 있는 길목을 찾는다
+    const vx = h[3], vz = h[4], vo = hypot2(vx, vz); if (vo > 2.0 && (vx * (rim[0] - ox) + vz * (rim[2] - oz)) / (od * vo) > .2) { const vd = p.vmax * .90; for (let t = .1; t < 1.35; t += .09) { const u = Math.min(t, (od - .5) / vo), ax = ox + vx * u, az = oz + vz * u, r = hypot2(ax - rim[0], az - rim[2]) || 1, X = ax + (rim[0] - ax) / r * Math.min(.80, r * .7), Z = az + (rim[2] - az) / r * Math.min(.80, r * .7); if (hypot2(X - p.x, Z - p.z) <= vd * t * .92 + .10 || t > 1.25) { tx = lerp(tx, X, L.cut); tz = lerp(tz, Z, L.cut); this.chaseT = 1; break; } } }
+    const dx = tx - p.x, dz = tz - p.z, l = hypot2(dx, dz); this.go(i, dx, dz, sat(l * 2.6)); i.sprint = l > (this.chaseT ? .45 : .8) && p.stam > .12; if (l < .07) { i.x = i.z = 0; }
     this.stT -= dt; if (this.stT <= 0) { this.stT = rand(.35, .9); const e = o.hd.p, dd = hypot2(e[0] - p.x, e[2] - p.z); if (dd < 1.12 && g < 1.5 && !p.act && rnd() < L.steal * lerp(.45, 1.5, p.s.steal / 100) * (m.clock < 4 ? .5 : 1)) i.eSteal = 1; }
   }
   // ---- 떠 있는 공 ----

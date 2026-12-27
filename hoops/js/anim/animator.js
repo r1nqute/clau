@@ -7,7 +7,7 @@ export const HV = .13, HY = .11;          // 속도·방향이 목표로 다가�
 const UP = new Float32Array(N); for (const [k, v] of Object.entries({ spineA: .25, spineB: .55, chest: .85, neck: 1, head: 1, clavL: 1, armL: 1, foreL: 1, handL: 1, clavR: 1, armR: 1, foreR: 1, handR: 1 })) UP[J[k]] = v;
 export const MASK = { up: UP, armR: Float32Array.from(UP, (v, i) => i >= 10 && i <= 13 ? 1 : 0), armL: Float32Array.from(UP, (v, i) => i >= 6 && i <= 9 ? 1 : 0), arms: Float32Array.from(UP, (v, i) => i >= 6 && i <= 13 ? 1 : 0) };
 const W0 = new Float32Array(NF).fill(1); { const s = (a, n, v) => { for (let i = 0; i < n; i++) W0[a + i] = v; }; s(FT, 6, 1.15); s(FD, 6, 1.0); s(FF, 6, .8); s(FV, 6, .75); s(FH, 3, .9); s(FA, 6, .28); s(FB, 1, .35); s(FP, 2, 1.5); s(FS, 1, 0); s(FR, 1, .25); }
-const W1 = W0.slice(); W1[FP] = W1[FP + 1] = 0;
+const W1 = W0.slice(); W1[FP] = W1[FP + 1] = 0; const W2 = W1.slice(); W2[FB] = 1.5;
 export class Animator {
   constructor(db, rig) {
     this.db = db; this.rig = rig; this.leg = rig.leg; this.f = 0; this.m = 0; this.rate = 1; this.set = 'N'; this.hand = 1; this.x = 0; this.z = 0; this.yaw = 0; this.tS = 0; this.act = null; this.time = 0;
@@ -43,16 +43,16 @@ export class Animator {
   query(ctl) {
     const q = this.q, db = this.db, o = (clamp(Math.round(this.f), 0, db.n - 1) * 2 + (this.m ? 1 : 0)) * NF; for (let k = 0; k < NF; k++) q[k] = db.F[o + k]; const cs = Math.cos(this.yaw), sn = Math.sin(this.yaw), kv = LN2 / HV, ky = LN2 / HY;
     for (let i = 0; i < 3; i++) { const t = TT[i] / 30, e = (1 - Math.exp(-kv * t)) / kv, x = ctl.x - this.x + ctl.dvx * t + (ctl.vx - ctl.dvx) * e, z = ctl.z - this.z + ctl.dvz * t + (ctl.vz - ctl.dvz) * e, y = wrap(ctl.dyaw + wrap(ctl.yaw - ctl.dyaw) * Math.exp(-ky * t) - this.yaw); q[FT + i * 2] = (x * cs - z * sn) / this.leg; q[FT + i * 2 + 1] = (x * sn + z * cs) / this.leg; q[FD + i * 2] = Math.sin(y); q[FD + i * 2 + 1] = Math.cos(y); }
-    q[FB] = lerp(q[FB], ctl.stance || .88, .6); return q;
+    q[FB] = lerp(q[FB], ctl.stance || .88, ctl.set === 'G' ? .85 : .6); return q;
   }
   locomote(dt, ctl) {
-    const db = this.db, c = db.clips[db.clipOf[Math.floor(this.f)]], D = ctl.set === 'D', W = D ? W0 : W1; this.tS -= dt; this.commit -= dt; const end = this.f > c.e - 3 || (D && !db.ok[Math.floor(this.f)]) || c.k !== ctl.set, turned = Math.hypot(ctl.dvx - (this._dx || 0), ctl.dvz - (this._dz || 0)) > 1.1 || Math.abs(wrap(ctl.dyaw - (this._dy || 0))) > .7; let force = end || this.set !== ctl.set || (this.req && !this.req.on);
+    const db = this.db, c = db.clips[db.clipOf[Math.floor(this.f)]], D = ctl.set === 'D', gd = ctl.set === 'G', still = gd && Math.hypot(ctl.dvx, ctl.dvz) < .3 && Math.hypot(ctl.vx, ctl.vz) < .8 && Math.abs(wrap(ctl.dyaw - this.yaw)) < .45, set = still ? 'S' : ctl.set, W = D ? W0 : gd ? W2 : W1; this.tS -= dt; this.commit -= dt; const end = this.f > c.e - 3 || (D && !db.ok[Math.floor(this.f)]) || (gd ? !db.guard[Math.floor(this.f)] : c.k !== ctl.set), turned = Math.hypot(ctl.dvx - (this._dx || 0), ctl.dvz - (this._dz || 0)) > 1.1 || Math.abs(wrap(ctl.dyaw - (this._dy || 0))) > .7; let force = end || this.set !== set || (this.req && !this.req.on);
     if (turned) { this.tS = Math.min(this.tS, .03); this._dx = ctl.dvx; this._dz = ctl.dvz; this._dy = ctl.dyaw; }
-    if ((this.tS <= 0 && this.commit <= 0) || force) {
+    if ((this.tS <= 0 && this.commit <= 0 && !(still && this.set === 'S')) || force) {
       this.tS = .1; this.stat.search++; const q = this.query(ctl), hand = this.handle && this.handle.phase() ? this.handle.phase().h : this.hand, rq = this.req, i0 = Math.round(this.f), ph = this.handle && this.handle.phase(); if (D && ph) { q[FP] = Math.cos(ph.v * 6.2832); q[FP + 1] = Math.sin(ph.v * 6.2832); }
       const spd = Math.hypot(ctl.dvx, ctl.dvz), pen = !D ? (f, m) => 0 : (f, m) => { const h = db.hand[f] * (m ? -1 : 1); const tw = db.two[f]; if (this.holding ? !tw : tw) return 1e9; if (h !== hand && !tw) return 1e9; if (tw) return 0; if (ph && db.inHand[f] !== ph.inHand) return 3; if (ph) { if (ph.inHand) { const u = ph.held + db.nextRel[f] / 30; if (u < .13) return 5; } else { const u = Math.abs(db.nextCat[f] / 30 - ph.eta); if (u > .05) return 0 + u * 14; } } if (rq) { if (!db.cross[f] || db.nextRel[f] > 14 || db.nextRel[f] < 2) return 60; return 0; } let p = db.ok[f] === 2 ? 0 : .5; if (db.cross[f] && db.nextRel[f] < 16) p += spd > 1.2 ? 2.2 : .7; return p; };
-      const r = db.search(ctl.set, q, D && this.holding ? W1 : W, pen); let cur = 1e9; if (!force) cur = db.cost(i0, this.m, q, D && this.holding ? W1 : W) + pen(i0, this.m); if (r.f >= 0 && (force || r.c < cur * .84 - .12) && !(Math.abs(r.f - i0) < 4 && r.m === this.m && !end)) { this.jump(r.f, r.m, end && this.act ? .1 : undefined); this.lastCost = r.c; this.half = .085; }
-      this.set = ctl.set; if (rq && !rq.on && r.f >= 0) { rq.on = true; this.commit = Math.min(.75, (db.nextRel[r.f] + 9) / 30); rq.f = r.f; }
+      const r = db.search(set, q, D && this.holding ? W1 : W, pen); let cur = 1e9; if (!force) cur = db.cost(i0, this.m, q, D && this.holding ? W1 : W) + pen(i0, this.m); if (r.f >= 0 && (force || r.c < cur * .84 - .12) && !(Math.abs(r.f - i0) < 4 && r.m === this.m && !end)) { this.jump(r.f, r.m, end && this.act ? .1 : undefined); this.lastCost = r.c; this.half = .085; }
+      this.set = set; if (rq && !rq.on && r.f >= 0) { rq.on = true; this.commit = Math.min(.75, (db.nextRel[r.f] + 9) / 30); rq.f = r.f; }
     }
     if (this.req && this.req.on && this.commit <= 0) this.req = null;
   }
@@ -62,7 +62,7 @@ export class Animator {
     this.finish(dt, ctl);
   }
   pace(dt, ctl) {                                          // 보폭 속도가 어긋난 만큼 재생 속도를 살짝 바꾼다
-    const r = this._rp || (this._rp = [0, 0, 0]); this.db.rel(this.f - 3, this.f + 5, this.m, r); const vc = hypot2(r[0], r[1]) * this.leg / (8 / 30), vs = hypot2(ctl.vx, ctl.vz); let k = 1; if (vc > .7 && vs > .5) k = clamp(vs / vc, .86, 1.2); if (this.sync) k = clamp(this.sync, .72, 1.4); this.rate += (k - this.rate) * damp(.06, dt);
+    const r = this._rp || (this._rp = [0, 0, 0]); this.db.rel(this.f - 3, this.f + 5, this.m, r); const vc = hypot2(r[0], r[1]) * this.leg / (8 / 30), vs = hypot2(ctl.vx, ctl.vz); let k = 1; if (vc > .7 && vs > .5) k = clamp(vs / vc, .86, 1.2); if (this.sync) k = clamp(this.sync, .72, 1.4); if (this.set === 'S') k = .10; this.rate += (k - this.rate) * damp(.06, dt);
   }
   moveRoot(r, k) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.x += (r[0] * c + r[1] * s) * k; this.z += (-r[0] * s + r[1] * c) * k; this.yaw = wrap(this.yaw + r[2]); }
   pull(dt, ctl) {                                          // 그림 몸을 판정 몸에 맞춰 끌어당긴다

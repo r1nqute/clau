@@ -57,6 +57,8 @@ export class Gfx {
     r.setRenderTarget(this.flareRT); r.setClearColor(0, 1); r.clear(true, false, false); if (st.flare && post.flare > 0) { st.flare.material.uniforms.td.value = this.main.depthTexture; st.flare.material.uniforms.k.value = post.flare; r.render(st.flareScene, cam); }
     const O = mats.out.uniforms; O.t.value = this.main.texture; O.tb.value = up.texture; O.tv.value = this.vol.texture; O.tf.value = this.flareRT.texture; O.td.value = this.main.depthTexture; O.res.value.set(this.W, this.H); O.haveV.value = V ? 1 : 0; O.time.value = this.time; O.near.value = cam.near; O.far.value = cam.far; for (const k of ['expo', 'bloom', 'vig', 'grain', 'sat', 'con', 'flash', 'fogD']) O[k].value = post[k]; O.tint.value.copy(post.tint); O.fogC.value.copy(post.fogC); this.blit(mats.out, null, 0, 0, this.W, this.H);
   }
+  // 셰이더를 미리 번역해 둔다(브라우저가 지원하면 화면을 멈추지 않고 나란히)
+  async warm(on = () => { }) { const P = ['main', 'refl', 'shadow']; for (let i = 0; i < P.length; i++) { this.pass(P[i]); try { await this.r.compileAsync(this.scene, this.cam); } catch (e) { } on((i + 1) / P.length); } }
   clear(rt, v) { const gl = this.gl, r = this.r; r.setRenderTarget(rt); r.state.buffers.depth.setMask(true); r.state.buffers.color.setMask(true); gl.disable(gl.SCISSOR_TEST); gl.clearBufferfv(gl.COLOR, 0, [v, v, v, v]); gl.clearBufferfv(gl.DEPTH, 0, [1]); }
   // ---- 텍스처 ----
   async bmp(u, flip = true) { const b = await (await fetch(u)).blob(); return createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }

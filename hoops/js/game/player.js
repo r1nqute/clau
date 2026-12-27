@@ -1,5 +1,5 @@
 // 선수: 입력(사람·AI) -> 판정 몸과 동작 -> 자세와 공
-import { clamp, lerp, sat, smooth, wrap, hypot2, damp, rnd, rand, PI } from '../core/math.js';
+import { clamp, lerp, sat, smooth, wrap, hypot2, damp, rnd, rand, gauss, PI } from '../core/math.js';
 import { Rig, J } from '../anim/skel.js'; import { Animator } from '../anim/animator.js'; import { Handle } from '../anim/handle.js'; import { Body } from '../sim/body.js'; import { C, rimDist, isThree } from '../sim/court.js'; import * as M from './moves.js';
 export const newInput = () => ({ x: 0, z: 0, sprint: false, shoot: false, move: false, steal: false, special: false, eShoot: 0, eMove: 0, eSteal: 0, eSpecial: 0 });
 export class Player {
@@ -17,12 +17,12 @@ export class Player {
   intent(dt, m) {
     const i = this.in, b = this.body, opp = m.opp(this), sp = hypot2(i.x, i.z), a = this.act; this.stealCd -= dt; this.burst = Math.max(0, this.burst - dt); this.hesi = Math.max(0, this.hesi - dt); this.stun = Math.max(0, this.stun - dt); this.slow = Math.max(0, this.slow - dt); this.off = Math.max(0, this.off - dt * .55); this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; this.spT = Math.max(0, this.spT - dt);
     const run = i.sprint && this.stam > .06 && sp > .4; this.stam = clamp(this.stam + dt * (run ? -.105 * (1.5 - this.s.stam / 100) * 1.6 : sp > .3 ? .05 : .11), 0, 1); this.sprinting = run;
-    let v = this.vmax * (this.has ? .80 + this.s.handle * .0012 : 1) * (run ? 1 : .60) * lerp(.86, 1, sat(this.stam * 3)); if (this.burst > 0) v *= 1.10; if (this.hesi > 0) v *= .30; if (this.slow > 0) v *= .45; if (this.stun > 0) v *= .10; if (this.spT > 0 && this.ch.id === 'dribbler') v *= 1.06;
+    let v = this.vmax * (this.has ? .67 + this.s.handle * .0016 : 1) * (run ? 1 : .60) * lerp(.86, 1, sat(this.stam * 3)); if (this.burst > 0) v *= 1.10; if (this.hesi > 0) v *= .30; if (this.slow > 0) v *= .45; if (this.stun > 0) v *= .10; if (this.spT > 0 && this.ch.id === 'dribbler') v *= 1.06;
     let tx = i.x * v, tz = i.z * v, yaw = b.dyaw; const toRim = this.rimYaw(), mv = Math.atan2(i.x, i.z);
     if (this.has) {
       b.set = this.hd.mode === 'none' ? 'N' : 'D'; if (sp > .15) { const back = Math.cos(wrap(mv - toRim)); if (run || back > .25 || v * sp > 3.2) yaw = mv; else { yaw = toRim + clamp(wrap(mv - toRim), -.7, .7) * .5; const k = Math.min(1, 2.5 / (v * sp)); tx *= k; tz *= k; } } else yaw = toRim; b.stance = .86;
-    } else if (m.ballOwner === opp && m.live) {           // 수비: 공격수를 바라보며 미끄러지듯
-      b.set = 'N'; const d = this.dist(opp), to = Math.atan2(opp.x - this.x, opp.z - this.z); if (run && sp > .3 && (d > 2.6 || Math.cos(wrap(mv - to)) < .2)) yaw = Math.abs(wrap(mv - to)) > 2.4 && d < 2.2 ? to : mv; else { yaw = d < 6.5 ? to : sp > .2 ? mv : to; const lim = 2.9 + this.s.def * .013 + (this.spT > 0 ? .3 : 0), k = Math.min(1, lim / Math.max(.1, hypot2(tx, tz))); tx *= k; tz *= k; } b.stance = .84;
+    } else if (m.ballOwner === opp && (m.live || m.phase === 'ready')) {           // 수비: 공격수를 바라보며 미끄러지듯
+      b.set = 'N'; const d = this.dist(opp), to = Math.atan2(opp.x - this.x, opp.z - this.z); if (run && sp > .3 && (d > 2.6 || Math.cos(wrap(mv - to)) < .2)) yaw = Math.abs(wrap(mv - to)) > 2.4 && d < 2.2 ? to : mv; else { yaw = d < 6.5 ? to : sp > .2 ? mv : to; const lim = 3.5 + this.s.def * .012 + (this.spT > 0 ? .3 : 0), k = Math.min(1, lim / Math.max(.1, hypot2(tx, tz))); tx *= k; tz *= k; if (d < 6) { b.set = 'G'; } } b.stance = b.set === 'G' ? .77 : .84;
     } else { b.set = 'N'; if (sp > .15) yaw = mv; else { const q = m.ball.p; yaw = Math.atan2(q[0] - this.x, q[2] - this.z); } b.stance = .9; }
     if (a) { tx = 0; tz = 0; } b.dvx = tx; b.dvz = tz; b.dyaw = yaw; this.an.lowT = (this.has && this.hd.mode === 'dribble' ? .045 : b.set === 'N' && m.ballOwner === opp && this.dist(opp) < 5 ? .05 : .01) + (this.stun > 0 ? .05 : 0);
     // 버튼
@@ -39,9 +39,8 @@ export class Player {
   // ---- 공격 기술 ----
   dribbleMove(q, m) {
     const an = this.an, hd = this.hd, to = this.rimYaw(), sp = hypot2(q.x, q.z), mv = Math.atan2(q.x, q.z), rel = wrap(mv - an.yaw), rr = wrap(mv - to), v = hypot2(this.body.vx, this.body.vz); if (hd.mode === 'hold') { if (sp > .3) return false; this.play({ ...M.pump(this), face: () => this.rimYaw() }, m); return true; } if (hd.mode !== 'dribble') return true;
-    let kind = 'cross'; const side = -hd.h; if (sp > .3 && Math.abs(rr) > 2.25) kind = 'stepback'; else if (sp > .3 && Math.abs(rel) < .5 && v > 1.6) kind = 'hesi'; else if (sp > .3 && Math.sign(rel) === Math.sign(hd.h) * -1 * -1 && Math.abs(rel) > .45 && v > 1.2) kind = 'spin';
-    // rel>0은 왼쪽(+x가 왼손 쪽). hd.h>0 오른손: 왼쪽으로 가면 크로스오버, 오른쪽으로 가면 스핀으로 감아 나간다
-    if (sp > .3 && kind !== 'stepback' && kind !== 'hesi') { const left = rel > 0; kind = (hd.h > 0) === left || Math.abs(rel) < .3 || v < 1.2 ? 'cross' : 'spin'; }
+    // 미는 방향을 골대 기준 좌우로 본다(+ = 왼쪽). 공 든 손(hd.h>0 오른손)의 반대쪽이면 크로스오버, 같은 쪽이면 스핀
+    let kind = 'cross'; const side = -hd.h, lat = Math.sin(rr) * sp, toFree = lat * hd.h > 0; if (sp > .3 && Math.abs(rr) > 2.25) kind = 'stepback'; else if (sp > .3 && Math.abs(lat) < .42 && Math.abs(rel) < .6 && v > 1.6) kind = 'hesi'; else if (sp > .3 && Math.abs(lat) > .30 && !toFree && v > 1.3) kind = 'spin';
     this.combo++; this.comboT = 1.6; const d = m.opp(this).dist(this);
     if (kind === 'stepback') { hd.catchTo(); this.play({ ...M.stepback(this, { d: 1.0 + this.s.handle * .0035 }), face: () => this.rimYaw() }, m); }
     else if (kind === 'hesi') { this.hesi = .26; this.burst = .95; m.emit('squeak', { p: this }); }
@@ -51,8 +50,8 @@ export class Player {
   }
   shoot(m) {
     const an = this.an, b = this.body, opp = m.opp(this), rim = C.rim, d = rimDist(this.x, this.z), to = this.rimYaw(), fwd = b.vx * Math.sin(to) + b.vz * Math.cos(to), v = hypot2(b.vx, b.vz), sb = this.act && this.act.type === 'stepback', sp = this.spT > 0, dOpp = opp.dist(this), oAhead = Math.cos(wrap(Math.atan2(opp.x - this.x, opp.z - this.z) - to)); this.hd.catchTo2 = 0;
-    const side = Math.sin(wrap(to - Math.atan2(this.last.x, this.last.z || 1e-3))); void side; const under = this.z < 1.25; let type = 'jumper'; const hand = Math.abs(this.x) < .5 ? this.hd.h : this.x > 0 ? 1 : -1, leapMax = 2.9 + v * .22 + (sp && this.ch.id === 'dunker' ? 1.1 : 0);
-    if (!sb && d < leapMax && (fwd > 1.3 || d < 1.9)) { type = 'layup'; if (this.canDunk && !under && d > .75) { const w = this.in.sprint || this.wantDunk || d < 2.3 || this.s.dunk > 90; if (w && (this.s.dunk > 80 || this.in.sprint)) type = 'dunk'; } if (type === 'layup' && d > 2.1 && dOpp < 1.7 && oAhead > .4) type = 'floater'; } this.shot = { type, t: 0, held: true, released: false, green: false, x: this.x, z: this.z, d, three: isThree(this.x, this.z) };
+    const side = Math.sin(wrap(to - Math.atan2(this.last.x, this.last.z || 1e-3))); void side; const under = this.z < 1.25; let type = 'jumper'; const hand = Math.abs(this.x) < .5 ? this.hd.h : this.x > 0 ? 1 : -1, leapMax = 2.35 + v * .19 + (sp && this.ch.id === 'dunker' ? 1.2 : 0);
+    if (!sb && d < leapMax && (fwd > 1.3 || d < 1.9)) { type = 'layup'; if (this.canDunk && !under && d > .75) { const w = this.in.sprint || this.wantDunk || d < 2.3 || this.s.dunk > 90; if (w && (this.s.dunk > 80 || this.in.sprint)) type = 'dunk'; const shut = dOpp < 1.35 && oAhead > .45; if (type === 'dunk' && shut && !(sp && this.ch.id === 'dunker') && rnd() > (this.s.dunk - 62) * .017) type = 'layup'; } if (type === 'layup' && d > 2.1 && dOpp < 1.7 && oAhead > .4) type = 'floater'; } this.shot = { type, t: 0, held: true, released: false, green: false, x: this.x, z: this.z, d, three: isThree(this.x, this.z) };
     if (type === 'jumper') {
       const fade = dOpp < 1.25 && fwd < .4 && d < 6.5, run = clamp(fwd, 0, 4), q = this.ch.id === 'shooter' ? 1.16 : .96 + this.s.three * .0012, a = M.jumper(this, { q, run, h: fade ? .34 : .24 + this.s.vert * .0012, face: () => this.rimYaw(), fade, vx: fade ? -Math.sin(to) * 1.5 : b.vx * .35 * (run > .8 ? 0 : 1), vz: fade ? -Math.cos(to) * 1.5 : b.vz * .35 * (run > .8 ? 0 : 1), drag: fade ? 1.6 : 6, half: sb ? .13 : .11 }); const e = an.entry('124_05', run > .8 ? 2.22 : 2.45, run > .8 ? 2.42 : 2.66, a.m); a.map[0][1] = e.t; this.play(a, m); this.shot.fade = fade;
     } else {
@@ -64,8 +63,10 @@ export class Player {
   }
   // ---- 수비 점프·리바운드 ----
   jump(m) {
-    const o = m.opp(this), B = m.ball, shooting = o.has && o.shot, loose = !m.ballOwner, d = this.dist(o), b = this.body, v = hypot2(b.vx, b.vz), sp = this.spT > 0 && this.ch.id === 'blocker', h = this.jumpMax * (loose ? .92 : .86) * lerp(.85, 1, this.stam) * (sp ? 1.14 : 1); const q = m.live && (o.has || loose) ? null : null; void q; const tgt = () => { const p = o.has ? o.hd.p : B.p; return p; }, both = loose || (o.shot && o.shot.type === 'dunk' && this.s.str > 85); const hand = wrap(Math.atan2(tgt()[0] - this.x, tgt()[2] - this.z) - this.an.yaw) > 0 ? 'L' : 'R';
-    const a = M.jumpUp(this, { h, type: loose ? 'reb' : 'block', target: tgt, hands: both ? 'both' : hand, catch: loose, run: v, vx: b.vx * .75, vz: b.vz * .75, t0: (sp ? .13 : .20 - this.s.block * .0004), face: () => Math.atan2(tgt()[0] - this.x, tgt()[2] - this.z) }); this.play(a, m); this.stam = Math.max(0, this.stam - .055); m.emit('jumpStart', { p: this }); void shooting; void d;
+    const o = m.opp(this), B = m.ball, shooting = o.has && o.shot, loose = !m.ballOwner, d = this.dist(o), b = this.body, v = hypot2(b.vx, b.vz), sp = this.spT > 0 && this.ch.id === 'blocker', h = this.jumpMax * (loose ? .92 : .86) * lerp(.85, 1, this.stam) * (sp ? 1.14 : 1); const sh = shooting && !o.shot.released ? o.shot : null, oa = o.act, t0 = v > 2.4 ? .22 : (sp ? .13 : .20 - this.s.block * .0004), em = sh && oa ? (t0 + M.airT(h) * .40) - Math.max(0, (oa.type === 'jumper' ? oa.tR : oa.tc || .4) - oa.t) : .2; this.jerr = em;
+    // 뛴 때가 공이 떠나는 순간과 맞을수록, 블락 능력이 높을수록 손이 공을 정확히 찾아간다
+    const sg = loose ? 0 : lerp(.12, .42, sat((Math.abs(em) - .03) / .25)) * lerp(1.5, .62, this.s.block / 100) * (sp ? .5 : 1) * (sh && sh.type === 'jumper' ? 1.7 : 1), am = this.aim = [gauss() * sg, Math.abs(gauss()) * -sg * .55, gauss() * sg * .6], tgt = () => { const p = o.has ? o.hd.p : B.p; return sg ? [p[0] + am[0], p[1] + am[1], p[2] + am[2]] : p; }, both = loose || (o.shot && o.shot.type === 'dunk' && this.s.str > 85); const hand = wrap(Math.atan2(tgt()[0] - this.x, tgt()[2] - this.z) - this.an.yaw) > 0 ? 'L' : 'R';
+    const a = M.jumpUp(this, { h, type: loose ? 'reb' : 'block', target: tgt, hands: both ? 'both' : hand, catch: loose, run: v, vx: b.vx * .75, vz: b.vz * .75, t0, face: () => Math.atan2(tgt()[0] - this.x, tgt()[2] - this.z) }); a.faceW = t => 1 - smooth(a.t0 * .6, a.t0 + a.T * .25, t); this.play(a, m); this.stam = Math.max(0, this.stam - .055); m.emit('jumpStart', { p: this }); void d;
   }
   knock(kind, dx, dz, m) {                                // 균형을 잃는다: stumble | fall
     if (this.act && (this.act.type === 'fall' || this.act.type === 'getup')) return; if (kind === 'fall') { this.play(M.fall(this, { vx: dx * 1.2, vz: dz * 1.2, m: rnd() < .5 ? 1 : 0, lie: this.team === 0 ? .72 : .9 }), m); this.stun = 1.1; } else { this.stun = .42; this.slow = .95; this.an.leanV[1] += (rnd() < .5 ? -1 : 1) * 5; this.an.leanV[0] += 3; this.body.vx = dx * 1.6; this.body.vz = dz * 1.6; } m.emit(kind, { p: this });
@@ -73,8 +74,12 @@ export class Player {
   // ---- 팔 덧씌우기: 손 들기·스틸 ----
   overlay(an, dt) {
     const m = this.m; if (!m) return; const o = m.opp(this); let wl = 0, wr = 0, P = null; const a = this.act;
+    if (this.body.set !== 'G' || a) this.gd = 0;
     if (this.stealT >= 0) { this.stealT += dt; const t = this.stealT, w = smooth(0, .11, t) * (1 - smooth(.17, .36, t)); if (t > .36) this.stealT = -1; const b = o.has ? o.hd.p : m.ball.p, k = this.stealK || (this.stealK = wrap(Math.atan2(b[0] - this.x, b[2] - this.z) - an.yaw) > 0 ? 'L' : 'R'); const S = this.rig.bp(this.rig.arm[k].u1), d = [b[0] - S[0], b[1] - S[1], b[2] - S[2]], l = Math.hypot(...d), L = (this.rig.arm[k].l1 + this.rig.arm[k].l2) * .97, q = Math.min(1, L / l); an.rig.armIK(k, [S[0] + d[0] * q * .93, S[1] + d[1] * q, S[2] + d[2] * q * .93], null, w); an.leanT = [.26 * w, 0]; if (this.stealT < 0) { this.stealK = null; an.leanT = [0, 0]; } }
-    else if (!a && !this.has && this.up > .01) { const k = 'R', w = this.up; for (const k of ['L', 'R']) { const s = k === 'R' ? -1 : 1; an.rig.armIK(k, M.loc(an, [s * (k === 'R' ? .22 : .46), an.root[1] + this.reach * (k === 'R' ? .93 : .60), k === 'R' ? .26 : .30]), M.handQ(k, [0, 1, 0], [Math.sin(an.yaw), .05, Math.cos(an.yaw)]), w * (k === 'R' ? 1 : .6)); } void k; } void wl; void wr; void P;
+    else if (!a && !this.has && this.up < .3 && this.body.set === 'G' && o.has && this.dist(o) < 3.4) {
+      const g = this.gd = lerp(this.gd || 0, 1, damp(.12, dt)), T = this.gt = (this.gt || 0) + dt, b = o.hd.p, side = (b[0] - this.x) * Math.cos(an.yaw) - (b[2] - this.z) * Math.sin(an.yaw) > 0 ? 1 : -1; this.gs = lerp(this.gs ?? side, side, damp(.10, dt)); const near = sat((3.4 - this.dist(o)) / 1.4), s = this.gs, Y = an.root[1], q = this.reach;
+      for (const [k, d] of [['L', 1], ['R', -1]]) { const w = .5 + .5 * s * d, wob = Math.sin(T * 5.1 + d) * .018 + Math.sin(T * 3.3 + d * 2) * .014, P = [d * lerp(.50, .30, w) * q * .82, Y + lerp(.14, .20, w) * q + wob + Math.sin(T * 2.3 + d) * .03 * w, lerp(.24, .46, w) * q + wob]; an.rig.armIK(k, M.loc(an, P), M.handQ(k, M.dirs(an, [d * lerp(.55, .10, w), lerp(.35, .62, w), .75]), M.dirs(an, [-d * lerp(.1, .05, w), lerp(.25, -.35, w), lerp(.95, .85, w)])), g * near * .62); }
+    } else if (!a && !this.has && this.up > .01) { const k = 'R', w = this.up; for (const k of ['L', 'R']) { const s = k === 'R' ? -1 : 1; an.rig.armIK(k, M.loc(an, [s * (k === 'R' ? .22 : .46), an.root[1] + this.reach * (k === 'R' ? .93 : .60), k === 'R' ? .26 : .30]), M.handQ(k, [0, 1, 0], [Math.sin(an.yaw), .05, Math.cos(an.yaw)]), w * (k === 'R' ? 1 : .6)); } void k; } void wl; void wr; void P;
   }
   // ---- 매 프레임 뒷부분 ----
   move(dt, m) {

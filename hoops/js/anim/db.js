@@ -3,6 +3,7 @@ import { qmul, qrot, qnorm, qnlerp, wrap, clamp, qyaw } from '../core/math.js';
 import { JPAR, J } from './skel.js';
 export const MIR = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 6, 7, 8, 9, 18, 19, 20, 21, 14, 15, 16, 17];
 // 다리 길이 = 1인 표준 비율 (tools/motion_scan.py의 OFF와 같다)
+const hypot = Math.hypot;
 const OFF = [[0, 0, 0], [0, .085, -.01], [0, .12, 0], [0, .13, 0], [0, .27, -.02], [0, .13, .02], [.02, .20, 0], [.185, .02, -.01], [.335, 0, 0], [.295, 0, 0], [-.02, .20, 0], [-.185, .02, -.01], [-.335, 0, 0], [-.295, 0, 0], [.095, 0, 0], [0, -.5, 0], [0, -.5, 0], [0, -.075, .155], [-.095, 0, 0], [0, -.5, 0], [0, -.5, 0], [0, -.075, .155]].flat();
 export const TT = [6, 13, 22];                    // 미래 궤적을 보는 시점(프레임, 30fps): 0.2, 0.43, 0.73초
 export const NF = 38, FT = 0, FD = 6, FF = 12, FV = 18, FH = 24, FA = 27, FB = 33, FP = 34, FS = 36, FR = 37;
@@ -58,6 +59,8 @@ export class MotionDB {
     }
     // 집합: D 드리블 이동, N 공 없는 이동
     this.sets = {}; for (const k of 'DN') { const l = []; for (const c of this.clips) if (c.k === k) for (let f = c.s; f <= c.e - 5; f++) if (this.ok[f]) l.push(f); this.sets[k] = Int32Array.from(l); }
+    // G: 낮은 자세의 수비 스텝, S: 그 가운데 거의 멈춘 자세(제자리 수비)
+    this.guard = new Uint8Array(n); const gl = [], gs = []; for (const c of this.clips) if (/^78_(24|25|26|27|28|29|30)$/.test(c.n)) for (let f = c.s; f <= c.e - 5; f++) { const o = f * 2 * NF, y = this.py[f]; if (y > .925) continue; this.guard[f] = 1; gl.push(f); if (hypot(F[o + FH], F[o + FH + 2]) < .6 && y < .84 && y > .68 && Math.abs(F[o + FA] - F[o + FA + 3]) > .62 && F[o + FA + 1] > .52 && F[o + FA + 4] > .52) gs.push(f); } this.sets.G = Int32Array.from(gl); this.sets.S = Int32Array.from(gs);
     // 특징별 크기를 맞춘다
     const sd = this.sd = new Float32Array(NF), all = [...this.sets.D, ...this.sets.N], mean = new Float64Array(NF), s2 = new Float64Array(NF); for (const f of all) for (let k = 0; k < NF; k++) { const v = F[f * 2 * NF + k]; mean[k] += v; s2[k] += v * v; } for (let k = 0; k < NF; k++) sd[k] = Math.sqrt(Math.max(1e-6, s2[k] / all.length - (mean[k] / all.length) ** 2));
     const g = (a, m) => { let s = 0; for (let k = a; k < a + m; k++) s += sd[k]; for (let k = a; k < a + m; k++) sd[k] = s / m; }; g(FT, 2); g(FT + 2, 2); g(FT + 4, 2); g(FD, 6); g(FF, 6); g(FV, 6); g(FH, 3); g(FA, 6); g(FP, 2); sd[FS] = 1; sd[FR] = Math.max(.05, sd[FR]);

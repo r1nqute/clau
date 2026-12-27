@@ -7,7 +7,7 @@ export function chance(p, sh, ct, tm) {                    // ct: 방해 0~1, tm
   const s = p.s, hot = p.spT > 0 && p.ch.id === 'shooter'; let b;
   if (sh.type === 'jumper') { const d = sh.d, r = sh.three ? s.three : d < 3 ? lerp(s.mid, s.layup, .4) : s.mid; b = (sh.three ? .115 + r * .0043 : .20 + r * .0042) - Math.max(0, d - 7.4) * (hot ? .015 : .075) - (sh.three ? 0 : Math.max(0, d - 4.5) * .012); if (sh.fade) b *= .90; if (hot) b += .12; }
   else if (sh.type === 'floater') b = .22 + (s.layup * .5 + s.mid * .5) * .0036; else if (sh.type === 'layup') b = .46 + s.layup * .0046; else b = .70 + s.dunk * .0030;
-  const c = sh.type === 'jumper' ? ct * (hot ? .42 : .74) : sh.type === 'floater' ? ct * .38 : sh.type === 'layup' ? ct * .60 : ct * .46 * (1.3 - s.dunk * .006); b *= 1 - c; b *= lerp(.80, 1, sat(p.stam * 2.2));
+  const c = sh.type === 'jumper' ? ct * (hot ? .42 : .74) : sh.type === 'floater' ? ct * .38 : sh.type === 'layup' ? ct * .60 : ct * clamp(1.30 - s.dunk * .0076, .5, 1); b *= 1 - c; b *= lerp(.80, 1, sat(p.stam * 2.2));
   if (sh.type === 'jumper') { if (tm >= 1) b = lerp(b, 1, .62 * (1 - ct * .75)); else b *= lerp(.30, 1.02, tm); } return clamp(b, .02, .985);
 }
 export class Match {
@@ -35,10 +35,12 @@ export class Match {
   contest(p, sh) {
     const o = this.opp(p); if (o.stun > 0 || (o.act && (o.act.type === 'fall' || o.act.type === 'getup'))) return 0; const d = o.dist(p), to = p.rimYaw(), ang = Math.cos(wrap(Math.atan2(o.x - p.x, o.z - p.z) - to)), near = sat((sh.type === 'jumper' ? 1.95 : 1.55) - d) / (sh.type === 'jumper' ? 1.25 : 1.0); let hand = 0; for (const k of 'LR') { const h = o.rig.palmPos(k); hand = Math.max(hand, h[1]); } const lift = sat((hand - p.hd.p[1] + .42) / .55), c = sat(near) * lerp(.35, 1, sat((ang + .5) / 1.0)) * lerp(.42, 1, lift) * lerp(.80, 1.12, o.s.def / 100); return sat(c + (o.inAir && d < 1.3 ? .10 : 0));
   }
+  // 퍼펙트 구간의 절반 너비(초)
+  window(p, sh, ct) { const hot = p.spT > 0 && p.ch.id === 'shooter', r = sh.three ? p.s.three : p.s.mid; return (.017 + r * .00026) * (hot ? 2.3 : 1) * lerp(1, .55, ct) * lerp(.75, 1, p.stam); }
   // ---- 공이 손을 떠난다 ----
   release(p) {
     const sh = p.shot, from = p.hd.p.slice(), ct = this.contest(p, sh), st = this.stats[p.id], o = this.opp(p); let tm = .8; sh.released = true;
-    if (sh.type === 'jumper') { const hot = p.spT > 0 && p.ch.id === 'shooter', r = sh.three ? p.s.three : p.s.mid; const gw = (.017 + r * .00026) * (hot ? 2.3 : 1) * lerp(1, .55, ct) * lerp(.75, 1, p.stam), e = sh.relT - p.act.tR; sh.err = e; tm = Math.abs(e) <= gw ? 1 : sat(1 - (Math.abs(e) - gw) / .19) * .97; if (tm >= 1) st.green++; }
+    if (sh.type === 'jumper') { const gw = this.window(p, sh, ct), e = sh.relT - p.act.tR; sh.err = e; tm = Math.abs(e) <= gw ? 1 : sat(1 - (Math.abs(e) - gw) / .19) * .97; if (tm >= 1) st.green++; }
     sh.ct = ct; sh.tm = tm; let P = chance(p, sh, ct, tm); if (this.needClear) P = 0; sh.P = P; const make = rnd() < P, pts = sh.three ? 3 : 2; this.lastShot = { p, pts, type: sh.type, make, ct, tm, P, d: sh.d, t: this.time, style: p.act && p.act.style }; st.fga++; if (sh.three) st.a3++; if (sh.type === 'layup' || sh.type === 'floater') st.lay++;
     p.has = false; p.hd.free(); this.ballOwner = null; this.lastTouch = p; const b = this.ball; this.freeT = 0;
     if (sh.type === 'dunk') {
@@ -72,7 +74,7 @@ export class Match {
     if (this.phase === 'ready') { for (const p of this.P) { p.in.eShoot = p.in.eMove = p.in.eSteal = 0; p.in.x *= .0; p.in.z *= .0; } if (this.t > .7) { this.phase = 'live'; this.emit('go'); } }
     for (const p of this.P) { p.intent(dt, this); if (p.pend && (p.pend.t -= dt) <= 0) { const q = p.pend; p.pend = null; if (!p.inAir) { p.knock(q.k, q.x, q.z, this); this.stats[q.by.id].ank++; q.by.energy = Math.min(1, q.by.energy + .12); this.emit('ankle', { p: q.by, o: p, k: q.k }); } } }
     this.clamp(); this.bump(dt); for (const p of this.P) p.move(dt, this);
-    this.shots(dt); this.steals(dt);
+    this.part(dt); this.shots(dt); this.steals(dt);
     if (this.ballOwner) { const h = this.ballOwner.hd; B.p[0] = h.p[0]; B.p[1] = h.p[1]; B.p[2] = h.p[2]; B.v = h.v.slice(); B.q = h.q; if (this.needClear && isThree(this.ballOwner.x, this.ballOwner.z)) { this.needClear = false; this.emit('clear', { p: this.ballOwner }); } B.settle(dt); }
     else { this.freeT += dt; this.blocks(); B.step(dt); this.spinBall(dt); if (this.scored) this.basket(); this.catches(dt); }
     if (this.live) { if (this.ballOwner) { this.clock -= dt; if (this.clock <= 0 && !(this.ballOwner.shot)) this.dead(1 - this.off, 'clock'); } this.bounds2(); }
@@ -84,9 +86,13 @@ export class Match {
   // 몸싸움
   bump(dt) {
     const [a, b] = this.P, A = a.body, B = b.body; let dx = B.x - A.x, dz = B.z - A.z, d = hypot2(dx, dz); const down = p => p.act && (p.act.type === 'fall' || p.act.type === 'getup'), ay = a.an.lastH[1], by = b.an.lastH[1]; let r = A.r + B.r; if (down(a) || down(b)) r *= .75; if (Math.abs(ay - by) > .9) return; if (d >= r || d < 1e-4) return; dx /= d; dz /= d;
-    const wa = b.s.str + 30, wb = a.s.str + 30, ka = a.act && a.act.warp ? .15 : 1, kb = b.act && b.act.warp ? .15 : 1, sum = wa * ka + wb * kb, push = (r - d) * Math.min(1, dt * 22), pa = push * wa * ka / sum, pb = push * wb * kb / sum; A.x -= dx * pa; A.z -= dz * pa; B.x += dx * pb; B.z += dz * pb; if (a.act) { a.an.x -= dx * pa; a.an.z -= dz * pa; } if (b.act) { b.an.x += dx * pb; b.an.z += dz * pb; }
-    const rv = (A.vx - B.vx) * dx + (A.vz - B.vz) * dz; if (rv > 0) { const j = rv * .75; A.vx -= dx * j * wa / (wa + wb); A.vz -= dz * j * wa / (wa + wb); B.vx += dx * j * wb / (wa + wb); B.vz += dz * j * wb / (wa + wb); if (rv > 2.0 && (this.bumpT || 0) < this.time - .5) { this.bumpT = this.time; const lean = Math.min(.34, rv * .06); for (const [p, s] of [[a, -1], [b, 1]]) { const c = Math.cos(p.an.yaw), n = Math.sin(p.an.yaw), lx = s * (dx * c - dz * n), lz = s * (dx * n + dz * c), k = lean * (p === a ? wa : wb) / (wa + wb) * 14; p.an.leanV[0] += lz * k; p.an.leanV[1] += lx * k; } this.emit('bump', { v: rv, p: [(A.x + B.x) / 2, 1.1, (A.z + B.z) / 2] }); } }
+    const wa = b.s.str + 30, wb = a.s.str + 30, ka = a.act && a.act.warp ? .15 : 1, kb = b.act && b.act.warp ? .15 : 1, sum = wa * ka + wb * kb, push = (r - d) * Math.min(1, dt * 34), pa = push * wa * ka / sum, pb = push * wb * kb / sum; A.x -= dx * pa; A.z -= dz * pa; B.x += dx * pb; B.z += dz * pb; if (a.act) { a.an.x -= dx * pa; a.an.z -= dz * pa; } if (b.act) { b.an.x += dx * pb; b.an.z += dz * pb; }
+    const rv = (A.vx - B.vx) * dx + (A.vz - B.vz) * dz; if (rv > 0) {
+      const h = this.ballOwner, g = h && this.opp(h), hv = h ? hypot2(h.body.vx, h.body.vz) : 0; if (h && !h.act && hv > 1.6 && this.live) { const sg = h === a ? 1 : -1, front = (h.body.vx * dx + h.body.vz * dz) * sg / hv; if (front > .35 && !(g.stun > 0) && !g.act) { const w = sat(.5 + (g.s.str * .5 + g.s.def * .5 - h.s.str * .7 - h.s.handle * .3) * .012), f = Math.exp(-dt * lerp(5, 13, w) * front); h.body.vx *= f; h.body.vz *= f; h.burst = 0; } }
+      const j = rv * .85; A.vx -= dx * j * wa / (wa + wb); A.vz -= dz * j * wa / (wa + wb); B.vx += dx * j * wb / (wa + wb); B.vz += dz * j * wb / (wa + wb); if (rv > 2.0 && (this.bumpT || 0) < this.time - .5) { this.bumpT = this.time; const lean = Math.min(.34, rv * .06); for (const [p, s] of [[a, -1], [b, 1]]) { const c = Math.cos(p.an.yaw), n = Math.sin(p.an.yaw), lx = s * (dx * c - dz * n), lz = s * (dx * n + dz * c), k = lean * (p === a ? wa : wb) / (wa + wb) * 14; p.an.leanV[0] += lz * k; p.an.leanV[1] += lx * k; } this.emit('bump', { v: rv, p: [(A.x + B.x) / 2, 1.1, (A.z + B.z) / 2] }); } }
   }
+  // 그림 몸이 서로 겹치지 않게 벌린다
+  part(dt) { const [a, b] = this.P, down = p => p.act && (p.act.type === 'fall' || p.act.type === 'getup'), dx = b.an.x - a.an.x, dz = b.an.z - a.an.z, d = hypot2(dx, dz), R = down(a) || down(b) ? .40 : .56; if (d >= R || d < 1e-4 || Math.abs(a.an.lastH[1] - b.an.lastH[1]) > .8) return; const k = (R - d) * Math.min(1, dt * 16) / d, wa = a.act && a.act.warp ? .15 : 1, wb = b.act && b.act.warp ? .15 : 1, s = wa + wb; a.an.x -= dx * k * wa / s; a.an.z -= dz * k * wa / s; b.an.x += dx * k * wb / s; b.an.z += dz * k * wb / s; }
   // 슛 버튼을 떼는 순간
   shots(dt) {
     for (const p of this.P) {
@@ -95,19 +101,21 @@ export class Match {
       if (sh.held && a.t > a.win[1]) { sh.held = false; sh.relT = a.win[1] + .02; } sh.t = a.t; if (!sh.held && a.t >= Math.max(sh.relT, a.win[0] + .05)) this.release(p);
     }
   }
-  // 손이 공에 닿으면 쳐낸다
+  // 손이 공에 닿으면 쳐낸다. 손이 공을 정확히 찾아가는지는 뛴 순간의 타이밍과 블락 능력이 정한다(player.jump의 aim)
   blocks() {
-    const L = this.lastShot, b = this.ball; if (!L || L.blocked || !this.live || this.freeT > .6 || b.scored || (b.v[1] < -1.2 && b.p[1] > 2.6)) return; const o = this.opp(L.p); this.tryBlock(o, b.p, L.type === 'jumper' ? 1 : .95);
+    const L = this.lastShot, b = this.ball; if (!L || L.blocked || !this.live || this.freeT > .5 || b.scored || (b.v[1] < -1.2 && b.p[1] > 2.6)) return; const o = this.opp(L.p); this.tryBlock(o, b.p, 1);
   }
   tryBlock(o, bp, k) {
-    if (!(o.inAir || o.up > .5) || (o.act && o.act.type === 'fall')) return false; const sp = o.spT > 0 && o.ch.id === 'blocker'; let best = 9, hp = null; for (const s of 'LR') { const h = o.rig.palmPos(s), d = Math.hypot(h[0] - bp[0], h[1] - bp[1], h[2] - bp[2]); if (d < best) { best = d; hp = h; } } const R = (.165 + o.s.block * .00125) * k * (sp ? 1.3 : 1) * (o.inAir ? 1 : .85); if (best > R) return false; const s = this.lastShot && !this.ballOwner ? this.lastShot.p : this.ballOwner; this.block(o, s, hp, bp); return true;
+    if (!o.inAir || !o.act || o.act.type !== 'block') return false; const sp = o.spT > 0 && o.ch.id === 'blocker'; let best = 9, hp = null; for (const s of 'LR') { const h = o.rig.palmPos(s), d = Math.hypot(h[0] - bp[0], h[1] - bp[1], h[2] - bp[2]); if (d < best) { best = d; hp = h; } } if (best > (.168 + o.s.block * .0004) * k * (sp ? 1.2 : 1)) return false; const s = this.lastShot && !this.ballOwner ? this.lastShot.p : this.ballOwner; this.block(o, s, hp, bp); return true;
   }
   block(o, s, hp, bp) {
-    const out = Math.atan2(bp[0] - C.rim[0], bp[2] - C.rim[2]) + rand(-.7, .7), hard = rand(3.2, 6.4) * (o.spT > 0 && o.ch.id === 'blocker' ? 1.25 : 1), v = [Math.sin(out) * hard, rand(.4, 2.4), Math.cos(out) * hard]; if (this.ballOwner) this.loose(v, [rand(-20, 20), rand(-9, 9), rand(-20, 20)]); else this.ball.set(bp, v, [rand(-20, 20), 0, rand(-20, 20)]); if (!this.lastShot || this.lastShot.p !== s) this.lastShot = { p: s, pts: 2, type: 'dunk', make: false }; this.lastShot.blocked = true; this.lastShot.make = false; this.lastTouch = o; this.stats[o.id].blk++; o.energy = Math.min(1, o.energy + .24); this.freeT = 0; this.emit('block', { p: o, s, at: bp.slice(), v });
+    const st = this.stats[s.id], sh = s.shot, was = !!this.ballOwner, hard0 = o.spT > 0 && o.ch.id === 'blocker' ? 1.25 : 1; let v = [0, 0, 0]; for (let i = 0; i < 9; i++) { const out = Math.atan2(bp[0] - C.rim[0], bp[2] - C.rim[2]) + rand(-1.0, 1.0), h = rand(2.0, 4.6) * hard0; v = [Math.sin(out) * h, rand(.2, 1.9), Math.cos(out) * h]; const t = (v[1] + Math.sqrt(v[1] * v[1] + 19.6 * bp[1])) / 9.8 * 1.5, x = bp[0] + v[0] * t, z = bp[2] + v[2] * t; if (Math.abs(x) < C.W - .8 && z > .9 && z < C.L - 1) break; }   // 코트 안에 떨어지는 쪽을 고른다
+    if (was) { st.fga++; if (sh && sh.three) st.a3++; this.lastShot = { p: s, pts: sh && sh.three ? 3 : 2, type: sh ? sh.type : 'dunk', make: false, ct: 1, tm: 0, d: sh ? sh.d : 1, t: this.time }; this.loose(v, [rand(-20, 20), rand(-9, 9), rand(-20, 20)]); } else this.ball.set(bp, v, [rand(-20, 20), 0, rand(-20, 20)]);
+    this.lastShot.blocked = true; this.lastShot.make = false; this.lastTouch = o; this.stats[o.id].blk++; o.energy = Math.min(1, o.energy + .22); this.freeT = 0; this.emit('block', { p: o, s, at: bp.slice(), v });
   }
   steals(dt) {
     const s = this.ballOwner; if (!s || !this.live) return; const o = this.opp(s);
-    if (s.shot && !s.shot.released && s.hd.p[1] > 1.9 && s.act && s.act.t > (s.act.t0 || .3) - .06) { const dk = s.shot.type === 'dunk'; if (o.inAir || o.up > .5) { const k = dk ? lerp(1.0, .55, sat((s.s.dunk + s.s.str * .5 - o.s.block - o.s.str * .5 + 60) / 120)) * (s.spT > 0 && s.ch.id === 'dunker' ? .25 : 1) : 1.0; if (this.tryBlock(o, s.hd.p, k)) { return; } } }
+    if (s.shot && !s.shot.released && s.act && s.inAir && s.act.t > (s.act.t0 || .3) + .03) { const dk = s.shot.type === 'dunk', k = dk ? lerp(1.0, .5, sat((s.s.dunk + s.s.str * .5 - o.s.block - o.s.str * .5 + 60) / 120)) * (s.spT > 0 && s.ch.id === 'dunker' ? .2 : 1) : s.shot.type === 'jumper' ? .75 : .9; if (this.tryBlock(o, s.hd.p, k)) return; }
     if (o.stealT > .06 && o.stealT < .21 && !o.stealHit && !s.inAir) {
       const bp = s.hd.p, k = o.stealK || 'R', h = o.rig.palmPos(k), d = Math.hypot(h[0] - bp[0], (h[1] - bp[1]) * .7, h[2] - bp[2]); if (d < .34) { o.stealHit = true; const air = s.hd.air ? .10 : 0, prot = s.act && s.act.type === 'spin' ? -.10 : 0, p = clamp(.17 + (o.s.steal - s.s.handle) * .0040 + air + prot + (s.moveT < .4 && s.moveKind === 'cross' ? .06 : 0) - (s.spT > 0 && s.ch.id === 'dribbler' ? .12 : 0), .03, .5); if (rnd() < p) { const dx = o.x - s.x, dz = o.z - s.z, l = hypot2(dx, dz) || 1, a = rand(-.6, .6), c = Math.cos(a), n = Math.sin(a); this.loose([(dx * c + dz * n) / l * rand(1.2, 2.6), rand(.2, 1.4), (dz * c - dx * n) / l * rand(1.2, 2.6)]); this.lastTouch = o; this.stats[o.id].stl++; this.stats[s.id].to++; o.energy = Math.min(1, o.energy + .16); this.noCatch = { p: s, t: .35 }; this.emit('steal', { p: o, o: s }); } else this.emit('poke', { p: o }); }
     } if (o.stealT > .30 && !o.stealHit) { o.stealHit = true; o.slow = Math.max(o.slow, .34); o.off = Math.min(1, o.off + .22); }

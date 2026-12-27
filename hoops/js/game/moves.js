@@ -39,7 +39,7 @@ export function layup(p, o) {
   a.arms = (an, t) => { const w = smooth(a.t0 - .12, a.t0 + .10, t) * (1 - smooth(a.tc + .16, a.tL + .05, t)); if (w < .01) return; const u = smooth(a.t0 - .05, a.tc, t), hi = an.root[1] + armReach(an.rig) * lerp(.35, .955, u), P = loc(an, [-s * lerp(.16, .10, u), hi, lerp(.30, .36, u)]); an.rig.armIK(K, P, handQ(K, dirs(an, [0, .82, .57]), dirs(an, [0, .57, -.35 + .3 * u])), w); const q = w * (1 - smooth(a.tc - .1, a.tc, t) * .6); an.rig.armIK(O, loc(an, [s * .20, an.root[1] + lerp(.45, .62, u), .34]), null, q * .85); };
   a.ball = t => t < a.t0 - .02 ? { wL: 1, wR: 1 } : { ['w' + K]: 1, ['w' + O]: 1 - smooth(a.t0 - .02, a.t0 + T2(a) * .22, t) }; a.release = a.tc; return a;
 }
-const T2 = a => a.T; const dirs = (an, v) => { const c = Math.cos(an.yaw), s = Math.sin(an.yaw); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
+const T2 = a => a.T; export const dirs = (an, v) => { const c = Math.cos(an.yaw), s = Math.sin(an.yaw); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
 export function floater(p, o) { const a = layup(p, { ...o, type: 'floater', k: .42 }); a.type = 'floater'; return a; }
 // 덩크. style: one, two, tomahawk, windmill
 export function dunk(p, o) {
