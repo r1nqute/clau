@@ -58,9 +58,11 @@ export class MotionDB {
       }
     }
     // 집합: D 드리블 이동, N 공 없는 이동
-    this.sets = {}; for (const k of 'DN') { const l = []; for (const c of this.clips) if (c.k === k) for (let f = c.s; f <= c.e - 5; f++) if (this.ok[f]) l.push(f); this.sets[k] = Int32Array.from(l); }
+    // 뒤에 이어질 길이가 짧은 프레임으로는 옮겨 가지 않는다(끝에서 제자리를 맴도는 것을 막는다)
+    const run = (ok, f, e) => { let g = f; while (g <= e - 3 && ok[g]) g++; return g - f; };
+    this.sets = {}; for (const k of 'DN') { const l = []; for (const c of this.clips) if (c.k === k) for (let f = c.s; f <= c.e - 5; f++) if (this.ok[f] && run(this.ok, f, c.e) >= 9) l.push(f); this.sets[k] = Int32Array.from(l); }
     // G: 낮은 자세의 수비 스텝, S: 그 가운데 거의 멈춘 자세(제자리 수비)
-    this.guard = new Uint8Array(n); const gl = [], gs = []; for (const c of this.clips) if (/^78_(24|25|26|27|28|29|30)$/.test(c.n)) for (let f = c.s; f <= c.e - 5; f++) { const o = f * 2 * NF, y = this.py[f]; if (y > .925) continue; this.guard[f] = 1; gl.push(f); if (hypot(F[o + FH], F[o + FH + 2]) < .6 && y < .84 && y > .68 && Math.abs(F[o + FA] - F[o + FA + 3]) > .62 && F[o + FA + 1] > .52 && F[o + FA + 4] > .52) gs.push(f); } this.sets.G = Int32Array.from(gl); this.sets.S = Int32Array.from(gs);
+    this.guard = new Uint8Array(n); const gl = [], gs = []; for (const c of this.clips) if (/^78_(24|25|26|27|28|29|30)$/.test(c.n)) { for (let f = c.s; f <= c.e - 5; f++) if (this.py[f] <= .925) this.guard[f] = 1; for (let f = c.s; f <= c.e - 5; f++) { const o = f * 2 * NF, y = this.py[f]; if (!this.guard[f] || run(this.guard, f, c.e) < 7) continue; gl.push(f); if (hypot(F[o + FH], F[o + FH + 2]) < .6 && y < .84 && y > .68 && Math.abs(F[o + FA] - F[o + FA + 3]) > .62 && F[o + FA + 1] > .52 && F[o + FA + 4] > .52) gs.push(f); } } this.sets.G = Int32Array.from(gl); this.sets.S = Int32Array.from(gs);
     // 특징별 크기를 맞춘다
     const sd = this.sd = new Float32Array(NF), all = [...this.sets.D, ...this.sets.N], mean = new Float64Array(NF), s2 = new Float64Array(NF); for (const f of all) for (let k = 0; k < NF; k++) { const v = F[f * 2 * NF + k]; mean[k] += v; s2[k] += v * v; } for (let k = 0; k < NF; k++) sd[k] = Math.sqrt(Math.max(1e-6, s2[k] / all.length - (mean[k] / all.length) ** 2));
     const g = (a, m) => { let s = 0; for (let k = a; k < a + m; k++) s += sd[k]; for (let k = a; k < a + m; k++) sd[k] = s / m; }; g(FT, 2); g(FT + 2, 2); g(FT + 4, 2); g(FD, 6); g(FF, 6); g(FV, 6); g(FH, 3); g(FA, 6); g(FP, 2); sd[FS] = 1; sd[FR] = Math.max(.05, sd[FR]);

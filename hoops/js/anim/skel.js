@@ -55,12 +55,15 @@ export class Rig {
   bp(i, o = [0, 0, 0]) { o[0] = this.GP[i * 3]; o[1] = this.GP[i * 3 + 1]; o[2] = this.GP[i * 3 + 2]; return o; }
   bq(i, o = [0, 0, 0, 1]) { for (let c = 0; c < 4; c++) o[c] = this.GQ[i * 4 + c]; return o; }
   // 두 마디 관절 풀이. G: 윗마디·아랫마디의 표준 관절 전역 회전(제자리에서 바뀐다)
-  twoBone(S, E, W, T, Gu, Gl, ax, minBend = .04) {
-    const a = [E[0] - S[0], E[1] - S[1], E[2] - S[2]], b = [W[0] - E[0], W[1] - E[1], W[2] - E[2]], la = Math.hypot(...a), lb = Math.hypot(...b), t = [T[0] - S[0], T[1] - S[1], T[2] - S[2]]; let d = Math.hypot(...t) || 1e-6; const mx = Math.sqrt(la * la + lb * lb + 2 * la * lb * Math.cos(minBend)); const over = Math.max(0, d - mx); d = clamp(d, Math.abs(la - lb) + .02, mx);
+  twoBone(S, E, W, T, Gu, Gl, ax, minBend = .04, to = null, far = 1) {
+    const a = [E[0] - S[0], E[1] - S[1], E[2] - S[2]], b = [W[0] - E[0], W[1] - E[1], W[2] - E[2]], la = Math.hypot(...a), lb = Math.hypot(...b), t = [T[0] - S[0], T[1] - S[1], T[2] - S[2]]; let d = Math.hypot(...t) || 1e-6; const mx = Math.sqrt(la * la + lb * lb + 2 * la * lb * Math.cos(minBend)); const over = Math.max(0, d - mx); d = clamp(d, Math.max(Math.abs(la - lb) + .02, (la + lb) * (minBend > .07 ? .33 : .20)), mx);      // 팔꿈치는 끝까지 접히지 않는다
     let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], ln = Math.hypot(...n); const bend0 = Math.atan2(ln, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
     if (ax) { const f = clamp((bend0 - .12) / .25, 0, 1), s = n[0] * ax[0] + n[1] * ax[1] + n[2] * ax[2] < 0 && bend0 > .3 ? 1 : f; const k = ln > 1e-7 ? s / ln : 0; n = [n[0] * k + ax[0] * (1 - s), n[1] * k + ax[1] * (1 - s), n[2] * k + ax[2] * (1 - s)]; ln = Math.hypot(...n); }
     if (ln < 1e-7) return over; n = n.map(x => x / ln); const bend1 = Math.PI - Math.acos(clamp((la * la + lb * lb - d * d) / (2 * la * lb), -1, 1)), q = Tq[0], r = Tq[1], v = [0, 0, 0];
-    const cr = a[0] * n[0] + a[1] * n[1] + a[2] * n[2]; void cr; qaxis(q, n[0], n[1], n[2], bend1 - bend0); qmul(Gl, q, Gl); qrot(v, q, b); const w = [a[0] + v[0], a[1] + v[1], a[2] + v[2]]; qarc(r, w, t); qmul(Gu, r, Gu); qmul(Gl, r, Gl); qnorm(Gu); qnorm(Gl); return over;
+    const cr = a[0] * n[0] + a[1] * n[1] + a[2] * n[2]; void cr; qaxis(q, n[0], n[1], n[2], bend1 - bend0); qmul(Gl, q, Gl); qrot(v, q, b); const w = [a[0] + v[0], a[1] + v[1], a[2] + v[2]]; qarc(r, w, t); qmul(Gu, r, Gu); qmul(Gl, r, Gl);
+    if (to) {       // 어깨-손목 축을 돌려 팔꿈치를 정해 준 쪽으로 보낸다
+      const l = Math.hypot(...t) || 1, u = t.map(x => x / l); qrot(v, r, n); const e = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], d = to[0] * u[0] + to[1] * u[1] + to[2] * u[2], g = [to[0] - u[0] * d, to[1] - u[1] * d, to[2] - u[2] * d], c = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]]; qaxis(q, u[0], u[1], u[2], Math.atan2(c[0] * u[0] + c[1] * u[1] + c[2] * u[2], e[0] * g[0] + e[1] * g[1] + e[2] * g[2]) * far); qmul(Gu, q, Gu); qmul(Gl, q, Gl);
+    } qnorm(Gu); qnorm(Gl); return over;
   }
   jointG(j, o) { const c = []; for (let i = j; i >= 0; i = JPAR[i]) c.push(i); o[0] = o[1] = o[2] = 0; o[3] = 1; for (let i = c.length - 1; i >= 0; i--) qmul(o, o, this.L, 0, 0, c[i] * 4); return o; }
   // 발목을 T로, 발 방향을 Q로 (없으면 그대로)
@@ -68,14 +71,29 @@ export class Rig {
     const B = this.legb[k], L = this.L, gh = this.jointG(0, [0, 0, 0, 1]), gu = [0, 0, 0, 1], gl = [0, 0, 0, 1], gf = [0, 0, 0, 1], x = [0, 0, 0]; qmul(gu, gh, L, 0, 0, B.j * 4); qmul(gl, gu, L, 0, 0, B.j * 4 + 4); if (Q) for (let i = 0; i < 4; i++) gf[i] = Q[i]; else qmul(gf, gl, L, 0, 0, B.j * 4 + 8);
     qrot(x, gu, [1, 0, 0]); const over = this.twoBone(this.bp(B.u1), this.bp(B.s1), this.bp(B.f), T, gu, gl, x, .06); qinvmul(L, gh, gu, B.j * 4); qinvmul(L, gu, gl, B.j * 4 + 4); qinvmul(L, gl, gf, B.j * 4 + 8); this.legs(L, k); this.fk(this.legTree[k]); return over;
   }
+  // 손목을 T로 뻗을 때 팔꿈치가 자연스럽게 향하는 쪽(가슴 기준): 아래면 뒤, 앞이면 아래, 위면 앞, 모두 조금 바깥
+  elbowDir(k, T) {
+    const g = this.jointG(3, [0, 0, 0, 1]), S = this.bp(this.arm[k].u1), t = [T[0] - S[0], T[1] - S[1], T[2] - S[2]], u = [0, 0, 0], s = k === 'L' ? 1 : -1, l = Math.hypot(...t) || 1; qirot(u, g, t); return qrot(t, g, [s * .45, -Math.max(0, u[2] / l) - .45, u[1] / l - .3]);
+  }
+  // 지금 자세와 먼 곳으로 뻗는 팔: 다 뻗은 자세를 먼저 풀고 관절 회전으로 섞는다. 직선으로 섞으면 손이 어깨를 뚫고 지나가며 팔꿈치가 뒤집힌다
+  reachArm(k, T, Q, w = 1, far = 1) {
+    if (w < .001) return 0; const A = this.arm[k], j = A.j * 4, L = this.L; if (w > .999) return this.armIK(k, T, Q, 1, far);
+    const b = L.slice(j, j + 16), S = this.bp(A.u1), W = this.bp(A.w), up = P => { const x = P[0] - S[0], y = P[1] - S[1], z = P[2] - S[2]; return y / (Math.hypot(x, y, z) || 1); }, via = clamp((up(T) - .15) / .45, 0, 1) * clamp((.35 - up(W)) / .5, 0, 1); let M = null;
+    if (via > .01) {        // 아래에 있던 팔을 머리 위로(또는 그 반대로): 몸 앞을 지나는 자세를 거친다
+      const g = this.jointG(3, [0, 0, 0, 1]), l = A.l1 + A.l2, v = [0, 0, 0], h = L.slice(0); qrot(v, g, [(k === 'L' ? .16 : -.16) * l, -.05 * l, .80 * l]); this.armIK(k, [S[0] + v[0], S[1] + v[1], S[2] + v[2]], null, 1, 1); M = L.slice(j, j + 12); L.set(h); this.arms(L, k); this.fk(this.armTree[k]);
+    }
+    const over = this.armIK(k, T, Q, 1, far), a = [0, 0, 0, 1], c = [0, 0, 0, 1], F = L.slice(j, j + 16);
+    for (let i = 0; i < 16; i += 4) { if (M && i < 12) { qslerp(a, b, M, w, 0, i, i); qslerp(c, M, F, w, 0, i, i); qslerp(a, a, c, w); if (via > .99) for (let n = 0; n < 4; n++) L[j + i + n] = a[n]; else { qslerp(c, b, F, w, 0, i, i); qslerp(L, c, a, via, j + i); } } else qslerp(L, b, F, w, j + i, i, i); }
+    this.arms(L, k); this.fk(this.armTree[k]); return over;
+  }
   // 손목을 T로, 손 회전을 Q로. w<1이면 원래 자세와 섞는다
-  armIK(k, T, Q, w = 1) {
+  armIK(k, T, Q, w = 1, far = 0) {
     if (w < .001) return 0; const A = this.arm[k], L = this.L, gc = [0, 0, 0, 1], gu = [0, 0, 0, 1], gl = [0, 0, 0, 1], gh = [0, 0, 0, 1], x = [0, 0, 0]; let over = 0;
     for (let it = 0; it < 2; it++) {
       const W = this.bp(A.w), t = [W[0] + (T[0] - W[0]) * (it ? 1 : w), W[1] + (T[1] - W[1]) * (it ? 1 : w), W[2] + (T[2] - W[2]) * (it ? 1 : w)]; if (it === 0) this._t = t; const S = this.bp(A.u1);
       if (it === 0) { const d = Math.hypot(this._t[0] - S[0], this._t[1] - S[1], this._t[2] - S[2]), ex = clamp((d / (A.l1 + A.l2) - .93) / .17, 0, 1); if (ex > 0) { const C = this.bp(A.cl), q = Tq[0], r = Tq[1]; this.jointG(3, gc); const gk = [0, 0, 0, 1]; qmul(gk, gc, L, 0, 0, A.j * 4); qarc(q, [S[0] - C[0], S[1] - C[1], S[2] - C[2]], [this._t[0] - C[0], this._t[1] - C[1], this._t[2] - C[2]]); qpow(r, q, Math.min(.34, .5 * ex)); qmul(gk, r, gk); const ga = [0, 0, 0, 1]; qmul(ga, gk, [0, 0, 0, 1]); this.jointG(A.j + 1, gu); qinvmul(L, gc, gk, A.j * 4); qinvmul(L, gk, gu, (A.j + 1) * 4); this.arms(L, k); this.fk(this.armTree[k]); } }
       this.jointG(A.j, gc); qmul(gu, gc, L, 0, 0, (A.j + 1) * 4); qmul(gl, gu, L, 0, 0, (A.j + 2) * 4); qmul(gh, gl, L, 0, 0, (A.j + 3) * 4); if (Q && it === 0) qslerp(gh, gh, Q, w); if (it === 0) this._q = gh.slice(); qrot(x, gl, [0, k === 'L' ? -1 : 1, 0]);
-      over = this.twoBone(this.bp(A.u1), this.bp(A.f1), this.bp(A.w), this._t, gu, gl, x, .08); qinvmul(L, gc, gu, (A.j + 1) * 4); qinvmul(L, gu, gl, (A.j + 2) * 4); qinvmul(L, gl, this._q, (A.j + 3) * 4); this.arms(L, k); this.fk(this.armTree[k]);
+      over = this.twoBone(this.bp(A.u1), this.bp(A.f1), this.bp(A.w), this._t, gu, gl, x, .08, far > .01 ? this.elbowDir(k, this._t) : null, far); qinvmul(L, gc, gu, (A.j + 1) * 4); qinvmul(L, gu, gl, (A.j + 2) * 4); qinvmul(L, gl, this._q, (A.j + 3) * 4); this.arms(L, k); this.fk(this.armTree[k]);
     } return over;
   }
   palmPos(k, o = [0, 0, 0], up = 0) { const w = this.arm[k].w, P = this.palm[k], v = [P.p[0] + P.n[0] * up, P.p[1] + P.n[1] * up, P.p[2] + P.n[2] * up]; qrot(o, this.GQ, v, 0, w * 4, 0); o[0] += this.GP[w * 3]; o[1] += this.GP[w * 3 + 1]; o[2] += this.GP[w * 3 + 2]; return o; }

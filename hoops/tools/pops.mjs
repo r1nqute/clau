@@ -1,0 +1,17 @@
+// 동작이 한순간에 튀는 곳 찾기: 관절 위치의 두 번 차분(한 프레임 사이 속도 변화)이 큰 순간을 동작별로 모은다
+// node tools/pops.mjs [공격] [수비] [씨앗] [초] [문턱 mm] [자세히 볼 개수]
+import { game } from './simlib.mjs';
+const [, , a = 'dribbler', b = 'dunker', seed = '1', sec = '120', th = '85', show = '0'] = process.argv, TH = +th / 1000;
+const NM = [['머리', r => r.ix.head], ['골반', () => 0], ['왼손', r => r.arm.L.w], ['오른손', r => r.arm.R.w], ['왼팔꿈치', r => r.arm.L.f1], ['오른팔꿈치', r => r.arm.R.f1], ['왼무릎', r => r.legb.L.s1], ['오른무릎', r => r.legb.R.s1], ['왼발', r => r.legb.L.f], ['오른발', r => r.legb.R.f]];
+const H = new Map(), top = [], hist = {}, log = [[], []], f2 = v => (v >= 0 ? ' ' : '') + v.toFixed(2); let n = 0;
+game(a, b, { seed: +seed, la: 2, lb: 2, max: +sec, rule: { target: 99 }, each: (m, f) => {
+  for (const p of m.P) {
+    const r = p.rig, an = p.an, now = NM.map(([, i]) => { const q = r.bp(i(r)); return [q[0], q[1], q[2]]; }), h = H.get(p) || [];
+    if (+show) { const c = Math.cos(an.yaw), s = Math.sin(an.yaw), lo = q => { const x = q[0] - an.x, z = q[2] - an.z; return [x * c - z * s, q[1] - an.root[1], x * s + z * c].map(f2).join(''); }, o = m.opp(p); log[p.id][f] = `${f} ${m.phase} ${(p.act ? p.act.type + ' ' + p.act.t.toFixed(2) : '-').padEnd(11)} ${p.hd.mode.padEnd(7)}${p.hd.air ? '공중' : '    '} 공${lo(p.has ? p.hd.p : o.has ? o.hd.p : m.ball.p)} | 왼 어깨${lo(r.bp(r.arm.L.u1))} 팔꿈치${lo(now[4])} 손${lo(now[2])} | 오른 어깨${lo(r.bp(r.arm.R.u1))} 팔꿈치${lo(now[5])} 손${lo(now[3])} | 무릎${lo(now[6])}${lo(now[7])} 발${lo(now[8])}${lo(now[9])} | 골반${now[1].map(f2).join('')} 속도 ${Math.hypot(an.rvx, an.rvz).toFixed(1)} rg ${(p.rg || 0).toFixed(2)} up ${p.up.toFixed(2)} gd ${(p.gd || 0).toFixed(2)} w ${p.hd.wL.toFixed(1)}/${p.hd.wR.toFixed(1)} 이음 ${['L', 'R'].map(k => Math.hypot(...an.tail[k].o).toFixed(1) + '/' + Math.hypot(...an.tail2[k].o).toFixed(1)).join(' ')} ${an.set} f${an.f.toFixed(0)}`; }
+    h.push(now); if (h.length > 3) h.shift(); H.set(p, h); if (h.length < 3) continue; const [x, y, z] = h, gap = (u, v, i) => Math.hypot(u[i][0] - v[i][0], u[i][1] - v[i][1], u[i][2] - v[i][2]); if (gap(z, y, 1) > .25 || gap(y, x, 1) > .25) { H.set(p, [now]); continue; } n++;
+    for (let i = 0; i < NM.length; i++) { const d = Math.hypot(z[i][0] - 2 * y[i][0] + x[i][0], z[i][1] - 2 * y[i][1] + x[i][1], z[i][2] - 2 * y[i][2] + x[i][2]); const b2 = Math.min(9, Math.floor(d * 1000 / 20)); (hist[NM[i][0]] ||= Array(10).fill(0))[b2]++; if (d > TH) top.push({ d: Math.round(d * 1000), j: NM[i][0], act: p.act ? `${p.act.type} ${p.act.t.toFixed(2)}` : `-(${p.has ? '공' : '맨손'} ${p.hd.mode})`, ph: m.phase, f, id: p.id }); } }
+} });
+console.log(a, b, '프레임', n, '문턱', th, 'mm, 넘은 횟수', top.length); for (const k in hist) console.log(k.padEnd(6), hist[k].map((v, i) => `${i * 20}+:${v}`).join(' '));
+const G = {}; for (const t of top) { const k = t.act.split(' ')[0] + ' ' + t.j; (G[k] ||= { n: 0, mx: 0, ex: '' }).n++; if (t.d > G[k].mx) { G[k].mx = t.d; G[k].ex = `f${t.f} ${t.id} ${t.act} ${t.ph}`; } }
+console.log(Object.entries(G).sort((p, q) => q[1].mx - p[1].mx).slice(0, 24).map(([k, v]) => `${k}: ${v.n}번, 가장 큰 ${v.mx}mm (${v.ex})`).join('\n'));
+const seen = []; for (const t of top.sort((p, q) => q.d - p.d)) { if (seen.length >= +show) break; if (seen.some(s => s.id === t.id && Math.abs(s.f - t.f) < 12)) continue; seen.push(t); console.log(`\n### ${t.d}mm ${t.j} f${t.f} 선수 ${t.id} ${t.act}`); for (let f = t.f - +(process.env.B || 4); f <= t.f + 3; f++) console.log(log[t.id][f] || ''); }
