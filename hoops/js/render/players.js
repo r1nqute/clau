@@ -1,5 +1,5 @@
 // 선수 그리기: 피부(속빛 번짐·모공·땀), 유니폼(편물·주름·박음질), 신발, 눈, 속눈썹, 이, 그림자
-import { T } from './gfx.js'; import { COMMON, LIGHT, ENV } from './glsl.js'; import { CharMesh, SKIN_GLSL } from './charmesh.js'; import { clamp, lerp, sat } from '../core/math.js'; import { Hair, HAIR } from './hair.js'; import { readPack } from '../core/pack.js';
+import { T } from './gfx.js'; import { COMMON, LIGHT, ENV } from './glsl.js'; import { CharMesh, SKIN_GLSL } from './charmesh.js'; import { clamp, lerp, sat } from '../core/math.js'; import { Hair, HAIR } from './hair.js'; import { Cloth } from '../sim/cloth.js'; import { readPack } from '../core/pack.js';
 const VSH = `out vec3 vP,vN,vQ; out vec2 vUv; out float vAO;`;
 const CLIP = `if(uFlip<0.&&vP.y<.0) discard;`;
 // 뼈로 움직이는 정점
@@ -47,7 +47,7 @@ const CLOF = HEAD + `uniform sampler2D tU,tK,tW0,tW1,tW2,tW3; uniform vec4 uWr; 
 void shade(vec3 L,vec3 E,float v,float sz){ float x=dot(N,L); float d=sat((x+.12)/1.2544); gD+=E/PI*(d*v+sat(-x)*.10*v); float NoL=sat(x); if(NoL>0.){ vec3 H=normalize(L+V); float NoH=sat(dot(N,H)),NoV=sat(dot(N,V))+1e-4; float a=rg*rg+sz*.5; float s=D_GGX(a*a,NoH)*V_Smith(a,NoV,NoL)*F_S(.045,sat(dot(V,H))); float iv=1./.38,sn=sqrt(max(1.-NoH*NoH,0.)); float ch=(2.+iv)*pow(sn,iv)/(2.*PI)/(4.*(NoL+NoV-NoL*NoV)+.02); gS+=E*(s*.8+ch*shn*(.03+.12*sqrt(al)))*NoL*v; } }
 ${LOOP}
 void main(){ ${CLIP} V=normalize(cameraPosition-vP); vec3 Ng=normalize(vN); if(dot(Ng,V)<-.02&&!gl_FrontFacing) Ng=-Ng; else if(!gl_FrontFacing&&dot(Ng,V)<0.) Ng=-Ng; vec3 m=texture(tU,vUv).rgb; al=uC0*max(1.-m.r-m.g,0.)+uC1*m.r+uC2*m.g; vec2 t=vec2(0.); float ao=1.,h=m.b,tw=smoothstep(.565,.60,h);
- vec3 w=texture(tW0,vUv).rgb*uWr.x+texture(tW1,vUv).rgb*uWr.y+texture(tW2,vUv).rgb*uWr.z+texture(tW3,vUv).rgb*uWr.w; t+=(w.rg*2.-1.)*1.35; ao*=clamp(1.+(w.b-.5)*2.2,.45,1.08);
+ vec3 w=texture(tW0,vUv).rgb*uWr.x+texture(tW1,vUv).rgb*uWr.y+texture(tW2,vUv).rgb*uWr.z+texture(tW3,vUv).rgb*uWr.w; al*=mix(vec3(1.),vec3(.74),sat(lum(al)*1.3)); t+=(w.rg*2.-1.)*2.1; ao*=clamp(1.+(w.b-.5)*3.4,.35,1.10);
 #ifndef REFL
  float e=1./2048.; float hx=texture(tU,vUv+vec2(e,0.)).b-texture(tU,vUv-vec2(e,0.)).b,hy=texture(tU,vUv+vec2(0.,e)).b-texture(tU,vUv-vec2(0.,e)).b; t-=vec2(hx,hy)*1.5*uDet; vec4 k=texture(tK,vUv*1.8/.024*(uSh>.5?1.25:1.)); float kd=mix(1.,.12,tw)*uDet; t+=vec2(1.-k.r*2.,k.g*2.-1.)*kd*.8; al*=mix(1.,.62+.42*k.b,kd); ao*=mix(1.,.8+.2*k.b,kd); al*=1.+(h-.5)*.35;
 #endif
@@ -95,7 +95,7 @@ export class PlayerView {
     // 눈알
     const eg = eyeGeo(); this.eyes = pk.meta.eye.c.map((c, i) => { const R = { value: new T.Matrix3() }, e = mk(eg, VMO, EYEF, { uIris: { value: new T.Vector3(...IRIS[id]) }, uEyeR: R, uPup: { value: .4 }, uLid: { value: 0 } }, { move: true }, null, -2); e.matrixAutoUpdate = false; return { e, c: new T.Vector3(...c), R }; }); this.eyeR = pk.meta.eye.r * .985; this.gaze = new T.Vector3(0, 1.6, 10); this.look = true; this.gq = new T.Quaternion();
     const jaw = { value: 0 }; this.jaw = jaw; for (const q of ['teeth', 'tongue']) mk(cm.parts[q], VSK, MOUF, { ...rng(q), tU: { value: ct.teeth }, uOpen: jaw, uTong: { value: q === 'tongue' ? 1 : 0 } }, { noRefl: true, side: T.DoubleSide }, null, -2);
-    mk(cm.parts.lash, VSK, LASF, { ...rng('lash'), tU: { value: ct.lash }, uC0: { value: new T.Vector3(.004, .003, .003) } }, { noRefl: true, side: T.DoubleSide, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }, null, 12); this.hair = o.noHair ? null : new Hair(this, ct, wt); this.blinkT = 1 + Math.random() * 3; this.blink = 0; this.X = { j: null, s: null }; this.age = 0;
+    mk(cm.parts.lash, VSK, LASF, { ...rng('lash'), tU: { value: ct.lash }, uC0: { value: new T.Vector3(.004, .003, .003) } }, { noRefl: true, side: T.DoubleSide, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }, null, 12); this.hair = o.noHair ? null : new Hair(this, ct, wt); this.blinkT = 1 + Math.random() * 3; this.blink = 0; this.age = 0; this.cloth = o.noCloth ? null : new Cloth(this, g.q);
   }
   dispose() { for (const o of this.objs) { this.g.remove(o); for (const m of Object.values(o.userData.m)) if (m) m.dispose(); } }
   show(v) { for (const o of this.objs) o.userData.off = !v; }

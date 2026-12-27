@@ -62,9 +62,9 @@ void main(){ if(uFlip<0.) discard; vec3 V=cameraPosition-vP; float dist=length(V
  float d1=fbm(p*1.3),d2=vnoise(p*vec2(11.,3.)),sc=smoothstep(.80,.93,vnoise(vec2(dot(p,vec2(.8,.6))*3.,dot(p,vec2(-.6,.8))*44.)))*smoothstep(.5,.7,vnoise(p*.9+7.)); float ro=.090+.080*smoothstep(.38,.78,d1)+.025*d2+.10*sc+.035*streak*(1.-paint)+gap*.3; al*=1.-.10*smoothstep(.5,.8,d1)-.05*sc;
  vec2 tilt=(vec2(id,id2)-.5)*.0052*(1.-paint*.3)+(vec2(vnoise(p*3.1),vnoise(p*3.1+9.))-.5)*.0058+vec2((fx/w-.5)*.0035,0.); vec3 N=normalize(vec3(tilt.x,1.,tilt.y)); vec3 G=vec3(0,1,0);
  // 빛
- vec3 E=texture(uLM,vUv2).rgb; E=E*E*E*uLMx; vec3 sp=vec3(0.); float a=ro*ro,NoV=sat(dot(N,V))+1e-4; float bo=bodyOcc(vP),occ=capOcc(vP,G)*bo;
+ vec3 E=texture(uLM,vUv2).rgb; E=E*E*E*uLMx; vec3 E0=E+1e-4; vec3 sp=vec3(0.); float a=ro*ro,NoV=sat(dot(N,V))+1e-4; float bo=bodyOcc(vP),occ=capOcc(vP,G)*bo;
  for(int i=0;i<4;i++){ if(uLampW[i]<=.002) continue; vec3 l=uLamp[i].xyz-vP; float d2=dot(l,l); vec3 ld=l/sqrt(d2); float e=ld.y*ld.y*uLamp[i].w/(PI*d2); float v=1.; vec4 cq; float near=0.; for(int g=0;g<2;g++){ vec3 h=uCast[g].xyz-vP; float t=clamp(dot(h,ld),0.,3.6); near=max(near,step(length(h-ld*t),1.55)); } if(near>0.) v=lampVis(i,vP,G,1.); E-=uLampCol*e*(1.-v)*uLampW[i]*1.45; }
- E=max(E,vec3(0.))*mix(1.,occ,.85); float gb=gobo(vP); vec3 sun=vec3(0.); float sv=0.; if(gb>.002){ sv=sunShadow(vP,G,1.6)*gb; sun=uSunCol*uSunDir.y*sv; }
+ float sr=sat(lum(max(E,vec3(0.)))/lum(E0)); E=E0*pow(sr,1.35)*mix(1.,occ,.9); float ft=footOcc(vP); E*=ft; float gb=gobo(vP); vec3 sun=vec3(0.); float sv=0.; if(gb>.002){ sv=sunShadow(vP,G,1.6)*gb; sun=uSunCol*uSunDir.y*sv*mix(1.,ft,.6); }
  // 천장등의 하이라이트(코팅 위)
 #ifdef GYM
  float al2=a*a; for(int k=0;k<7;k++){ for(int i=0;i<4;i++){ vec3 lp=vec3(i==0?-7.:i==1?-2.4:i==2?2.4:7.,7.46,2.+4.*float(k)); vec3 l=lp-vP; float d2=dot(l,l),id=inversesqrt(d2); vec3 ld=l*id,H=normalize(ld+V); float NoH=sat(dot(N,H)),NoL=sat(dot(N,ld)); float aw=a+.171*.5*id; float f=al2/(aw*aw); float D=D_GGX(aw*aw,NoH)*f*(aw*aw)/al2*(al2/(aw*aw)); sp+=uLampCol*(560.*.0919*ld.y*d2*0.+51.4*ld.y)*D*V_Smith(a,NoV,NoL)*F_S(.045,sat(dot(V,H)))*NoL/d2; } }
@@ -72,7 +72,7 @@ void main(){ if(uFlip<0.) discard; vec3 V=cameraPosition-vP; float dist=length(V
 #endif
  // 비친 상: 높이 있는 것일수록 흐리다
  vec3 R=reflect(-V,N); vec2 su=gl_FragCoord.xy/uRes; vec4 r1=texture(uR1,su); float h=clamp(r1.a,.0,9.); float t2=h/max(V.y,.03); t2=min(t2,40.); float px=uFocal*(a*.55+.0015)*t2/(dist+t2); float lod=log2(max(px*.62,.25)); vec2 off=(R.xz-reflect(-V,G).xz); float persp=uFocal/dist; vec2 dv=vec2(dot(off,vec2(viewMatrix[0][0],viewMatrix[2][0])),dot(off,vec2(viewMatrix[0][2],viewMatrix[2][2])))*min(t2,3.)*persp/uRes*vec2(1.,-.9); vec2 u2=su+dv; float st=px*1.6/uRes.y; vec3 rf=refl(u2,lod)*.34+refl(u2+vec2(0.,st),lod)*.23+refl(u2-vec2(0.,st),lod)*.23+refl(u2+vec2(0.,st*2.1),lod+.4)*.10+refl(u2-vec2(0.,st*2.1),lod+.4)*.10;
- float Fr=F_S(.060,NoV)*1.30; Fr*=mix(1.,.55,sat(ro*1.6)); vec3 c=al*(E+sun)*(1.-Fr)+rf*Fr*mix(1.,occ,.35)+sp*mix(.6,1.,occ); o=vec4(enc(c),0.); }`;
+ float Fr=min(F_S(.060,NoV)*1.55,1.); Fr*=mix(1.,.55,sat(ro*1.6)); vec3 c=al*(E+sun)*(1.-Fr)+rf*Fr*mix(1.,ft,.5)+sp*mix(.35,1.,sr*ft); o=vec4(enc(c),0.); }`;
 // 유리 백보드
 const GFS = `precision highp float; ${COMMON}${LIGHT}${ENV} uniform sampler2D uLM; uniform float uBack,uLed,uTime; in vec3 vP,vN; in vec2 vUv; flat in int vM; out vec4 o;
 float ln(float d,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(d));}
