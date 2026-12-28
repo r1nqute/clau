@@ -93,7 +93,7 @@ def hero(n):
     for i,o in enumerate(order):
         q=P[min(o,len(P)-1)];q=q.crop(q.getbbox());im=shrink(hair(q,PICK.get(n+'_low') or LOW.get(n[-1],.42) if n not in('h_novice','h_knight') else .42,PICK.get(n+'_hmin',140),PICK.get(n+'_hmax',245)) if n[-1] in 'bcdefghij' and n not in('h_archer',) or n in PICK.get('hair',[]) else q,h=max(8,round(70*q.height/base)));SPR[f'{n}_{i}']=(im,teal(im))
 def hero1(n):
-    a=PICK.get('alt',{}).get(n);m=a if a and not src(n) else n;SPR.clear();hero(m);return {k.replace(m+'_',n+'_'):v for k,v in SPR.items()}
+    a=PICK.get('alt',{}).get(n);m=a or n;SPR.clear();hero(m);return {k.replace(m+'_',n+'_'):v for k,v in SPR.items()}
 def main():
     J=[]
     for c in['novice','knight','archer','mage','drum','priest']:
