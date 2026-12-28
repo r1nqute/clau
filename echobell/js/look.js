@@ -13,7 +13,7 @@ const LOOK = {
 };
 const LOOKN = { st: '머리 모양', hair: '머리색', eye: '눈', skin: '피부', coat: '옷 색', scarf: '목도리', ac: '장식' };
 // 장식: [머리 너비에 견준 너비, 머리 꼭대기에서 내려오는 정도(장식 높이의 몇 배), 옆으로 밀기]
-const ACPOS = { cat: [.95, .62, 0], ribbon: [.7, .6, .2], crown: [.62, .72, 0], flower: [1.02, .7, 0], witch: [1.35, .74, 0], straw: [1.45, .72, 0], goggle: [1.0, .1, 0], halo: [.95, 0, 0], horn: [.95, .6, 0], bell: [.5, .55, .28] };
+const ACPOS = { cat: [.95, .85, 0], ribbon: [.7, .55, .12], crown: [.62, .72, 0], flower: [1.02, .85, 0], witch: [1.35, .74, 0], straw: [1.45, .72, 0], goggle: [1.0, .8, 0], halo: [.95, 0, 0], horn: [.95, .6, 0], bell: [.42, .6, .3] };
 const newLook = () => ({ st: 0, hair: 0, eye: 0, skin: 0, coat: 0, scarf: 0, ac: 0 });
 const Look = {
   cur: null, sheet: -1, cache: {},
@@ -21,40 +21,45 @@ const Look = {
   ramp(c, v) { const [a, b, d] = c, u = v < .5 ? v * 2 : v * 2 - 1, p = v < .5 ? a : b, q = v < .5 ? b : d; return [0, 1, 2].map(i => p[i] + (q[i] - p[i]) * u); },
   hsl(r, g, b) { const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m; let h = 0; if (d) h = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, M ? d / M : 0, M / 255]; },
   rgb(h, s, v) { const f = n => { const k = (n + h / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); }; return [f(5), f(3), f(1)]; },
+  navy(d, i) { return this.hsl(d[i * 4], d[i * 4 + 1], d[i * 4 + 2])[0] > 199; },
   // 픽셀마다 어느 부위인지: 1 머리 2 피부 3 눈 4 목도리 5 옷
   parts(d, w, h, cls, port) {
     const m = new Uint8Array(w * h), at = i => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]], N = w * h, teal = new Uint8Array(N), headY = port ? h * .72 : h * .56;
-    for (let i = 0; i < N; i++) { if (d[i * 4 + 3] < 128) continue; const [r, g, b] = at(i), [H, s, v] = this.hsl(r, g, b); if (H > 150 && H < 203 && v > .1 && (s > .3 || s > .12 && v > .5 && (i / w | 0) < h * (port ? .5 : .4))) teal[i] = 1; }
+    for (let i = 0; i < N; i++) { if (d[i * 4 + 3] < 128) continue; const [r, g, b] = at(i), [H, s, v] = this.hsl(r, g, b); if (H > 150 && H < (port === 2 ? 209 : 203) && v > .1 && (s > .3 || s > .12 && v > .5 && (i / w | 0) < h * (port ? .5 : .4))) teal[i] = 1; }
     // 머리: 위쪽의 청록에서 시작해 이어진 청록을 따라간다 (긴 머리도 잡고, 옷의 청록은 두고)
-    const q = []; for (let i = 0; i < N; i++) if (teal[i] && (i / w | 0) < h * (port ? .4 : .34)) { m[i] = 1; q.push(i); }
+    const q = []; for (let i = 0; i < N; i++) if (teal[i] && ((i / w | 0) < h * (port ? .4 : .34) || port && i % w > w * .74 && !this.navy(d, i))) { m[i] = 1; q.push(i); }
     while (q.length) { const i = q.pop(), x = i % w; for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < N && teal[j] && !m[j]) { m[j] = 1; q.push(j); } }
     let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let i = 0; i < N; i++) if (m[i] === 1) { const y = i / w | 0, x = i % w; if (y < headY) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
-    const base = { knight: [195, 250], archer: [75, 157], mage: [235, 310], drum: null, priest: [185, 240], novice: [195, 250] }[port ? 'novice' : cls]; let fx0 = w, fx1 = 0, fy0 = h, fy1 = 0;
+    const base = { knight: [195, 250], archer: [75, 157], mage: [235, 310], drum: null, priest: [185, 240], novice: [195, 250], port: [port === 2 ? 208 : 202, 250] }[port ? 'port' : cls]; let fx0 = w, fx1 = 0, fy0 = h, fy1 = 0;
     for (let i = 0; i < N; i++) {
       if (d[i * 4 + 3] < 128 || m[i]) continue; const [r, g, b] = at(i), [H, s, v] = this.hsl(r, g, b), y = i / w | 0, x = i % w;
       if (H < 42 && s > .1 && s < .56 && v > .62 && r > g && g > b) { m[i] = 2; if (y < headY && x >= x0 && x <= x1) { fx0 = Math.min(fx0, x); fx1 = Math.max(fx1, x); fy0 = Math.min(fy0, y); fy1 = Math.max(fy1, y); } }
-      else if (s < .2 && v > .5 && y > h * (port ? .5 : .4) && y < h * (port ? 1 : cls === 'priest' || cls === 'knight' ? .56 : .7)) m[i] = 4;
+      else if ((s < .2 || port && s < .3 && H > 190 && H < 270) && v > (port ? .42 : .5) && y > h * (port ? .5 : .4) && y < h * (port ? 1 : cls === 'priest' || cls === 'knight' ? .56 : .7)) m[i] = 4;
       else if (base ? H > base[0] && H < base[1] && s > .2 && v > .12 : s < .4 && v < .42 && v > .1 && y > h * .45) m[i] = 5;
     }
-    // 눈: 얼굴 안쪽의 갈색
-    for (let i = 0; i < N; i++) { if (d[i * 4 + 3] < 128 || m[i] === 1 || m[i] === 5) continue; const y = i / w | 0, x = i % w; if (x <= fx0 || x >= fx1 || y < fy0 + (fy1 - fy0) * .2 || y > fy0 + (fy1 - fy0) * .75) continue; const [H, s, v] = this.hsl(...at(i)); if ((H < 45 || H > 340) && s > .35 && v > .2 && v < .72) m[i] = 3; }
+    // 눈: 얼굴 안쪽에 따로 떨어져 있는 갈색 덩어리. 얼굴 가장자리에 닿거나 너무 크면 그늘이다
+    const fw = fx1 - fx0, fh = fy1 - fy0, e = new Uint8Array(N); for (let i = 0; i < N; i++) { if (d[i * 4 + 3] < 128 || m[i] === 1 || m[i] === 5) continue; const y = i / w | 0, x = i % w; if (x < fx0 || x > fx1 || y < fy0 || y > fy1) continue; const [H, s, v] = this.hsl(...at(i)); if ((H < 45 || H > 340) && s > .35 && v > .2 && v < .72) e[i] = 1; }
+    for (let i = 0; i < N; i++) if (e[i] === 1) { const c = [i]; e[i] = 2; let a0 = w, a1 = 0, b0 = h, b1 = 0; for (let k = 0; k < c.length; k++) { const p = c[k], x = p % w, y = p / w | 0; a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y); for (const j of [p - 1, p + 1, p - w, p + w]) if (e[j] === 1) { e[j] = 2; c.push(j); } } const my = (b0 + b1) / 2, mx = (a0 + a1) / 2; if (c.length > (port ? 25 : 0) && my > fy0 + fh * .25 && my < fy0 + fh * .78 && (!port || a0 > fx0 + fw * .03 && a1 < fx1 - fw * .08) && a1 - a0 < fw * .5 && b1 - b0 < fh * .5) for (const p of c) m[p] = 3; }
+    // 이처럼 작은 흰 조각은 목도리가 아니다
+    if (port) for (let i = 0; i < N; i++) if (m[i] === 4) { const c = [i]; m[i] = 9; for (let k = 0; k < c.length; k++) for (const j of [c[k] - 1, c[k] + 1, c[k] - w, c[k] + w]) if (m[j] === 4) { m[j] = 9; c.push(j); } if (c.length < 160 && (c[0] / w | 0) < h * .72) for (const j of c) m[j] = 0; }
+    if (port) for (let i = 0; i < N; i++) if (m[i] === 9) m[i] = 4;
     return { m, x0, x1, y0, y1 };
   },
   // 그림 한 장 물들이기. 장식 몫으로 여백을 둔 캔버스를 돌려준다
   dye(img, sx, sy, w, h, L, cls, port) {
     const P = port ? 90 : 26, c = document.createElement('canvas'); c.width = w + P * 2; c.height = h + P; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = false; x.drawImage(img, sx, sy, w, h, P, P, w, h);
     const D = x.getImageData(P, P, w, h), d = D.data, K = this.parts(d, w, h, cls, port), m = K.m, R = n => { const o = LOOK[n][L[n]]; return o && o[1] ? o.slice(1).map(this.hex) : 0; }, hr = R('hair'), sk = R('skin'), ey = LOOK.eye[L.eye][1] && this.hex(LOOK.eye[L.eye][1]), sc = LOOK.scarf[L.scarf][1] && this.hex(LOOK.scarf[L.scarf][1]);
-    let ch = LOOK.coat[L.coat][1], csat = 1, cbr = 1, rel = null; if (!L.coat && L.cos) { const k = COSTUMES[L.cos]; rel = k.hue; csat = k.sat === undefined ? 1 : k.sat; cbr = k.br || 1; }
+    const bare = !port && !L.st && ['novice', 'knight', 'drum'].includes(cls); let ch = LOOK.coat[L.coat][1], csat = 1, cbr = 1, rel = null; if (!L.coat && L.cos) { const k = COSTUMES[L.cos]; rel = k.hue; csat = k.sat === undefined ? 1 : k.sat; cbr = k.br || 1; }
     for (let i = 0; i < m.length; i++) {
       const k = m[i]; if (!k) continue; const o = i * 4, r = d[o], g = d[o + 1], b = d[o + 2], v = Math.max(r, g, b) / 255; let q = null;
-      if (k === 1 && hr) q = this.ramp(hr, Math.min(1, Math.max(0, (v - .12) / .62))); else if (k === 2 && sk) q = this.ramp(sk, Math.min(1, Math.max(0, (v - .62) / .38) ** 1.3 * .75 + (1 - this.hsl(r, g, b)[1]) * .22)); else if (k === 3 && ey) q = ey.map(e => e * (.45 + v * .95)); else if (k === 4 && sc) q = sc.map(e => Math.min(255, e * (.32 + v * .82)));
+      if (k === 1 && hr) q = this.ramp(hr, Math.min(1, Math.max(0, (v - .12) / .62))); else if (k === 2 && sk) q = this.ramp(sk, Math.min(1, Math.max(0, (v - .62) / .38) ** 1.3 * .75 + (1 - this.hsl(r, g, b)[1]) * .22)); else if (k === 3 && ey) q = ey.map(e => e * (.45 + v * .95)); else if (k === 4 && sc && !bare) q = sc.map(e => Math.min(255, e * (.32 + v * .82)));
       else if (k === 5 && (ch || rel !== null)) { let [H, s, V] = this.hsl(r, g, b); const dark = cls === 'drum' && !port; if (dark) { s = Math.max(s, .5); V = Math.min(1, V * 1.45); if (rel !== null) H = 350; } q = ch === -1 ? [V * 235, V * 235, V * 245] : this.rgb(rel !== null ? (H + rel + 360) % 360 : ch, Math.min(1, s * csat), Math.min(1, V * cbr)); }
       if (q) { d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; }
     }
     x.putImageData(D, P, P); const ac = LOOK.ac[L.ac][0], n = 'ac_' + ac + (port ? '_b' : '');
     if (ac && ATLAS[n] && K.x1 > K.x0) { // 머리 윗부분의 가운데와 너비에 맞춘다
       const lim = K.y0 + (K.x1 - K.x0) * .45; let a0 = w, a1 = 0; const col = []; for (let i = 0; i < m.length; i++) if (m[i] === 1 && (i / w | 0) < lim) col.push(i % w); col.sort((a, b) => a - b); a0 = col[col.length * .03 | 0]; a1 = col[col.length * .97 | 0]; const full = port ? a1 - a0 : clamp(a1 - a0, 26, 36);
-      const A = ATLAS[n], s = Img.sheets[A[0]], [kw, ky, kx] = ACPOS[ac], W2 = A[3], H2 = A[4], X = Math.round((a0 + a1) / 2 + full * kx - W2 / 2), Y = Math.round(K.y0 - H2 + H2 * ky + (ac === 'goggle' ? H2 + full * .12 : ac === 'halo' ? -full * .06 : 0)); if (s && s.ok) x.drawImage(s, A[1], A[2], A[3], A[4], X + P, Y + P, W2, H2);
+      const A = ATLAS[n], s = Img.sheets[A[0]], [kw, ky, kx] = ACPOS[ac], W2 = A[3], H2 = A[4], X = Math.round((a0 + a1) / 2 + full * kx - W2 / 2), Y = Math.round(K.y0 - H2 + H2 * ky + (ac === 'halo' ? -full * .06 : 0)); if (s && s.ok) x.drawImage(s, A[1], A[2], A[3], A[4], X + P, Y + P, W2, H2);
     }
     return { c, P, w, h };
   },
@@ -70,7 +75,7 @@ const Look = {
   // 큰 얼굴 그림
   port(L) {
     const st = LOOK.st[L.st][0], k = st + JSON.stringify(L); if (this.cache[k]) return this.cache[k]; const ks = Object.keys(this.cache); if (ks.length > 6) delete this.cache[ks[0]];
-    return this.cache[k] = (async () => { let im = await Img.load(`assets/port/p_hero${st}.webp`).done; if (!im.ok) im = await Img.load('assets/port/p_hero.webp').done; if (!im.ok) return null; await Img.sheets[0].done; const n = ATLAS['ac_' + LOOK.ac[L.ac][0] + '_b']; if (n) await Img.sheets[n[0]].done; return this.dye(im, 0, 0, im.width, im.height, L, 'novice', 1); })();
+    return this.cache[k] = (async () => { let im = await Img.load(`assets/port/p_hero${st}.webp`).done; if (!im.ok) im = await Img.load('assets/port/p_hero.webp').done; if (!im.ok) return null; await Img.sheets[0].done; const n = ATLAS['ac_' + LOOK.ac[L.ac][0] + '_b']; if (n) await Img.sheets[n[0]].done; return this.dye(im, 0, 0, im.width, im.height, L, 'novice', st === 'd' || st === 'f' ? 2 : 1); })();
   },
   // 화면 안의 data-me(얼굴), data-h="직업,포즈"(전신) 캔버스를 채운다
   fill(root, L = this.of(S), cls = S && S.cls) {
@@ -78,7 +83,7 @@ const Look = {
     root.querySelectorAll('canvas[data-h]').forEach(e => { const [k, i] = e.dataset.h.split(','), a = ATLAS[`h_${k || cls}_0`]; if (!a) return; Img.sheets[a[0]].done.then(() => { const f = this.frames(k || cls, L)[+i || 0], z = +e.dataset.z || 2, x = e.getContext('2d'); e.width = e.width; x.imageSmoothingEnabled = false; x.drawImage(f.c, Math.round(e.width / 2 - (f.ax + f.P) * z), e.height - f.c.height * z, f.c.width * z, f.c.height * z); }); });
   },
   // 이야기 그림 속 주인공의 머리색도 맞춘다 [왼, 위, 오른, 아래] (그림 크기에 대한 비율)
-  CG: { cg_past: [.27, .51, .42, .75], cg_heart: [.43, .5, .55, .74] },
+  CG: { cg_past: [.27, .51, .42, .75], cg_heart: [.4, .48, .62, .8], cg_record: [.4, .6, .61, .86] },
   cg(n, im) { const b = this.CG[n], h = LOOK.hair[this.of(S).hair]; if (!b || !h[1]) return null; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const X = b[0] * c.width | 0, Y = b[1] * c.height | 0, D = x.getImageData(X, Y, (b[2] - b[0]) * c.width | 0, (b[3] - b[1]) * c.height | 0), d = D.data, R = h.slice(1).map(this.hex); for (let i = 0; i < d.length; i += 4) { const [H, s, v] = this.hsl(d[i], d[i + 1], d[i + 2]); if (H > 150 && H < 208 && s > .12 && v > .1) { const q = this.ramp(R, Math.min(1, Math.max(0, (v - .12) / .7))); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; } } x.putImageData(D, X, Y); return c; },
   ok: i => !i || has(`h_novice${LOOK.st[i][0]}_0`),
   // 고르는 화면

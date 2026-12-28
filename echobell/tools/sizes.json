@@ -1,7 +1,7 @@
 {"one":{"n_toby":54,"n_odelia":76,"n_berdan":80,"n_harin":73,"n_ern":72,"n_rine":64,"n_smith":70,"n_shop":68,"n_vill":64,
 "m_clam":46,"m_kite":70,"m_rat":54,"m_squirrel":56,"m_moth":60,"m_mask":60,"m_lizard":56,"m_snowman":66,"m_book":58,"m_guard":70,"m_bird":62,"m_shade":62,"m_beast":60,
 "b_doll":230,"b_deer":250,"b_mask":270,"b_clock":290,"b_guard":300,"b_heart":300},
-"sheet":{"pr_misc":[["pr_chest",46],["pr_chest2",56],["pr_board",96],["pr_anvil",70],["pr_portal",124],["pr_boat",120],["pr_bellx",130],["pr_bell",130]],
+"sheet":{"pr_misc":[["pr_chest",46],["pr_chest2",56],["pr_board",62],["pr_anvil",70],["pr_portal",124],["pr_boat",120],["pr_bellx",130],["pr_bell",130]],
 "pr1":[["pr1_house",210],["pr1_tree",190],["pr1_deco1",60],["pr1_deco2",56],["pr1_lamp",120]],
 "pr2":[["pr2_house",200],["pr2_tree",220],["pr2_deco1",84],["pr2_deco2",60],["pr2_lamp",126]],
 "pr3":[["pr3_house",200],["pr3_tree",220],["pr3_deco1",80],["pr3_deco2",70],["pr3_lamp",130]],

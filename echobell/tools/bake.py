@@ -5,6 +5,7 @@ import sys,os,json,glob
 import numpy as np
 from PIL import Image,ImageFilter
 from scipy import ndimage
+from multiprocessing import Pool
 R,OUT=(sys.argv+['',''])[1:3]; A=OUT+'/assets'
 PICK=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'pick.json')))
 def src(n):
@@ -17,14 +18,15 @@ def cut(im,tol=30,small=512,hole=.93):
     """바깥에서 이어진 흰 바탕만 지운다. 반쪽 크기에서 칠해 빠르게."""
     im=im.convert('RGB');k=max(1,round(max(im.size)/small));s=im.resize((im.width//k,im.height//k),Image.BOX);a=np.asarray(s).astype(int)
     bg=np.median(np.concatenate([a[:3].reshape(-1,3),a[-3:].reshape(-1,3)]),0);d=np.abs(a-bg).max(2)<tol
-    L,n=label(d);edge=set(L[0])|set(L[-1])|set(L[:,0])|set(L[:,-1]);edge.discard(0)
+    L,n=label(d);edge=set(L[0])|(set() if hole==.5 and im.height<900 else set(L[-1]))|set(L[:,0])|set(L[:,-1]);edge.discard(0)
     out=np.isin(L,list(edge))
     # 안쪽에 갇힌 넓은 순백 구멍도 지운다 (팔과 몸 사이 등)
     pure=np.abs(a-bg).max(2)<9
     for i in range(1,n+1):
         if i in edge: continue
         q=L==i;c=q.sum()
-        if 60<c<6000 and pure[q].mean()>hole or 6000<=c<30000 and pure[q].mean()>.95: out|=q
+        if hole==.5 and np.argwhere(q)[:,0].mean()>L.shape[0]*.72 and .25<np.argwhere(q)[:,1].mean()/L.shape[1]<.8: continue  # 얼굴 그림의 흰 옷은 남긴다
+        if (60 if hole>.8 else 25)<c<6000 and pure[q].mean()>hole or 6000<=c<30000 and pure[q].mean()>.95: out|=q
     m=Image.fromarray((~out*255).astype('uint8')).resize(im.size,Image.NEAREST);r=im.convert('RGBA');r.putalpha(m);return r
 def shrink(im,h=None,w=None,cols=48):
     """줄이고, 투명도는 켜짐/꺼짐만, 색은 cols개로"""
@@ -50,18 +52,30 @@ def parts(im,minarea=.0016,join=5):
 SPR={}  # 이름 -> (그림, 기준x)
 def teal(im):
     a=np.asarray(im.convert('RGBA')).astype(int);r,g,b,al=[a[...,i] for i in range(4)];m=(al>0)&(g>r+18)&(b>r+14)&(abs(g-b)<50);m[int(im.height*.55):]=0;x=np.nonzero(m)[1];return float(np.median(x)) if len(x)>12 else im.width/2
-def hair(im):
-    """잘못 나온 붉은 머리를 주인공의 청록으로 물들인다 (밝기는 그대로)"""
-    a=np.asarray(im.convert('RGBA')).astype(float);r,g,b=a[...,0],a[...,1],a[...,2];m=(r>g*1.55)&(r>b*1.35)&(r>45);m[int(im.height*.5):]=0
-    v=r/255;t=np.dstack([20+v*60,38+v*150,46+v*140]);a[...,:3]=np.where(m[...,None],t*np.minimum(1,.35+v)[...,None],a[...,:3]);return Image.fromarray(a.clip(0,255).astype('uint8'),'RGBA')
+def hair(im,low=.45,h0=140,h1=245):
+    """머리를 찾아 게임이 알아보는 청록으로 맞춘다 (남색·붉은색으로 나온 것도). 머리 꼭대기 색에서 시작해 비슷한 색으로 이어진 곳까지만"""
+    a=np.asarray(im.convert('RGBA')).astype(float);h,w=a.shape[:2];rgb=a[...,:3];M=rgb.max(2);m=rgb.min(2);d=np.maximum(M-m,1);r,g,b=rgb[...,0],rgb[...,1],rgb[...,2]
+    H=np.where(M==r,((g-b)/d)%6,np.where(M==g,(b-r)/d+2,(r-g)/d+4))*60;S_=(M-m)/np.maximum(M,1);on=a[...,3]>127
+    seed=on&(np.arange(h)[:,None]<h*.3)&(S_>.22)&(M>38)&(((H>h0)&(H<h1))|(((H<14)|(H>350))&(S_>.55)))
+    if seed.sum()<30: return im
+    P=rgb[seed];P=np.unique((P//8).astype(int),axis=0)*8+4
+    near=np.zeros((h,w),bool);yy=on&(np.arange(h)[:,None]<h*low);Q=rgb[yy];ok=np.zeros(len(Q),bool)
+    for i in range(0,len(P),64): ok|=(np.abs(Q[:,None]-P[None,i:i+64]).sum(2).min(1)<20)
+    near[yy]=ok;near|=yy&(S_>.12)&(M>120)&(H>max(150,h0))&(H<min(225,h1));L,n=label(near);keep=set(np.unique(L[seed]))-{0};k=np.isin(L,list(keep))
+    v=M/255;lo,hi=np.percentile(v[k],[4,97]);u=((v-lo)/max(hi-lo,.05)).clip(0,1);u=.2+u*.6;t=np.dstack([14+u*62,20+u*172,26+u*165]);q=a.copy();q[k,:3]=t[k];return Image.fromarray(q.clip(0,255).astype('uint8'),'RGBA')
+LOW={'d':.72,'e':.6,'f':.72,'g':.72,'h':.72,'j':.62}
 def heroparts(p,n):
     r=[]
-    for _,c in parts(cut(Image.open(p),hole=.6 if 'archer' in n else .93),.004,PICK.get(n+'_join',3)): r+=split(c)
+    for _,c in parts(cut(Image.open(p),hole=.6 if 'archer' in n else .5 if n[-1]=='f' else .8 if n[-1] in 'degh' else .93),.004,PICK.get(n+'_join',3)): r+=[c] if n in PICK.get('nosplit',[]) else split(c)
     return r
 def split(c):
     """여럿이 붙어 나온 그림은 머리 수를 세어 한 명씩 가른다"""
-    a=np.asarray(c).astype(int);R_,g,b,al=[a[...,i] for i in range(4)];t=(al>0)&(((g>R_+18)&(b>R_+14)&(abs(g-b)<50))|((R_>g*1.55)&(R_>b*1.35)&(R_>60)))
+    a=np.asarray(c).astype(int);R_,g,b,al=[a[...,i] for i in range(4)];t=(al>0)&(((g>R_+18)&(b>R_+14)&(abs(g-b)<50))|((R_>g*1.55)&(R_>b*1.35)&(R_>60))|((b>R_*1.45)&(b>g*1.12)&(b>90)))
     t=ndimage.binary_opening(t,iterations=2);L,n=label(t);sz=ndimage.sum(t,L,range(1,n+1)) if n else [];K=[i+1 for i,s in enumerate(sz) if s>max(sz)*.45]
+    if len(K)<2: return [c]
+    # 외투의 푸른색은 머리가 아니다: 바로 위에 다른 머리가 있으면 버린다
+    M=ndimage.center_of_mass(t,L,K);wd=[np.ptp(np.nonzero(L==k)[1]) for k in K];top=min(range(len(K)),key=lambda i:M[i][0]);h0=wd[top]
+    K=[k for i,k in enumerate(K) if not any(j!=i and 0<M[i][0]-M[j][0]<h0*1.9 and abs(M[i][1]-M[j][1])<h0*.9 for j in range(len(K)))]
     if len(K)<2: return [c]
     C=ndimage.center_of_mass(t,L,K);C=[q for i,q in enumerate(C) if all(abs(q[0]-p[0])+abs(q[1]-p[1])>90 for p in C[:i])]
     if len(C)<2: return [c]
@@ -77,14 +91,29 @@ def hero(n):
     if not P: return
     base=PICK.get(n+'_h') or P[min(order[0],len(P)-1)].getbbox()[3]
     for i,o in enumerate(order):
-        q=P[min(o,len(P)-1)];q=q.crop(q.getbbox());im=shrink(hair(q) if n in PICK.get('hair',[]) else q,h=max(8,round(70*q.height/base)));SPR[f'{n}_{i}']=(im,teal(im))
+        q=P[min(o,len(P)-1)];q=q.crop(q.getbbox());im=shrink(hair(q,PICK.get(n+'_low') or LOW.get(n[-1],.42) if n not in('h_novice','h_knight') else .42,PICK.get(n+'_hmin',140),PICK.get(n+'_hmax',245)) if n[-1] in 'bcdefghij' and n not in('h_archer',) or n in PICK.get('hair',[]) else q,h=max(8,round(70*q.height/base)));SPR[f'{n}_{i}']=(im,teal(im))
+def hero1(n):
+    a=PICK.get('alt',{}).get(n);m=a if a and not src(n) else n;SPR.clear();hero(m);return {k.replace(m+'_',n+'_'):v for k,v in SPR.items()}
 def main():
+    J=[]
     for c in['novice','knight','archer','mage','drum','priest']:
-        for k in['',*'bcdefghij']: hero(f'h_{c}{k}')
+        J+=[f'h_{c}{k}' for k in['',*'bcdefghij']]
+    with Pool() as po:
+        for r in po.map(hero1,J,chunksize=2): SPR.update(r)
     # 머리 장식: 전신용과 얼굴용 두 크기
     for k,w in {'cat':.95,'ribbon':.7,'crown':.62,'flower':1.02,'witch':1.35,'straw':1.45,'goggle':1,'halo':.95,'horn':.95,'bell':.5}.items():
         if src('ac_'+k):
-            im=cut(Image.open(src('ac_'+k)));SPR['ac_'+k]=(shrink(im,w=round(34*w),cols=24),None);SPR[f'ac_{k}_b']=(shrink(im,w=round(PICK.get('head',170)*w),cols=48),None)
+            im=cut(Image.open(src('ac_'+k)))
+            im=im.crop(im.getbbox());top={'cat':.27,'horn':.36,'flower':.5,'ribbon':.5,'goggle':.5}.get(k)
+            if top: im=im.crop((0,0,im.width,int(im.height*top)))
+            if k=='cat':
+                a=np.asarray(im).copy();a[a[...,2]>a[...,0]*1.3+12]=0;im=Image.fromarray(a)
+            if k=='horn':  # 사이에 낀 붉은 공은 지운다
+                a=np.asarray(im).copy();a[(a[...,0]>a[...,2]*1.25)]=0;im=Image.fromarray(a)
+            if k=='halo':  # 고리는 직접 그린다
+                from PIL import ImageDraw
+                im=Image.new('RGBA',(400,130));d=ImageDraw.Draw(im);d.ellipse((4,4,396,126),fill=(200,130,20,255));d.ellipse((12,10,388,112),fill=(255,214,80,255));d.ellipse((30,18,370,96),fill=(255,246,190,255));d.ellipse((56,34,344,92),fill=(0,0,0,0))
+            SPR['ac_'+k]=(shrink(im,w=round(34*w),cols=24),None);SPR[f'ac_{k}_b']=(shrink(im,w=round(PICK.get('head',170)*w),cols=48),None)
     H=json.load(open(OUT+'/tools/sizes.json'))
     for n,h in H['one'].items():
         p=src(n)
@@ -128,12 +157,12 @@ def main():
         if n not in SPR and src(q): SPR[n]=(shrink(cut(Image.open(src(q))),h=h,cols=24),None)
     pack()
     for d,w in(('bg',None),('cg',None),('port',None)): os.makedirs(f'{A}/{d}',exist_ok=True)
-    for p in sorted({f[:-7] for f in glob.glob(R+'/bg*_?.webp')+glob.glob(R+'/cg_*_?.webp')}):
+    for p in sorted({f[:-7] for f in glob.glob(R+'/bg*_?.webp')+[q for q in glob.glob(R+'/cg_*_?.webp') if q[-8]!='x']}):
         n=os.path.basename(p);im=Image.open(src(n)).convert('RGB');W=(1560,892) if n[0]=='b' else (1366,781)
         im=im.resize(W,Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2,80,2));q=im.quantize(160,dither=0).convert('RGB');q.save(f"{A}/{'bg' if n[0]=='b' else 'cg'}/{n}.webp",quality=80,method=6)
     if os.path.exists(f'{A}/cg/cg_land.webp'): Image.open(f'{A}/cg/cg_land.webp').resize((1560,892),Image.LANCZOS).save(f'{A}/bg/bg6_r.webp',quality=80)
     for p in sorted({f[:-7] for f in glob.glob(R+'/p_*_?.webp') if f[-8]!='x'}):
-        n=os.path.basename(p);im=Image.open(src(n));c=PICK.get(n+'_crop') or 1;im=im.crop((0,0,im.width,int(im.height*c)));shrink(cut(im),h=350,cols=96).save(f'{A}/port/{n}.webp',lossless=True)
+        n=os.path.basename(p);im=Image.open(src(n));c=PICK.get(n+'_crop') or 1;im=im.crop((0,0,im.width,int(im.height*c)));shrink(cut(im,hole=.5 if n[:6]=='p_hero' else .93),h=350,cols=96).save(f'{A}/port/{n}.webp',lossless=True)
 def pack():
     items=sorted(SPR.items(),key=lambda t:-t[1][0].height);sheets=[];S=2048;at={};cur=None
     for n,(im,ax) in items:
