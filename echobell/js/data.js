@@ -1,6 +1,6 @@
 'use strict';
 // 숫자와 설정. 계산식은 기획서의 값을 그대로 쓰고, 줄인 곳은 TUNE에 모아 두었다.
-const TUNE = { mobHp: .62, bossHp: { doll: .5, deer: .75, mask: 1, clock: 1.1, guardian: 1.4, heart: 1 }, mobExp: 3, mobGold: 5 };
+const TUNE = { mobHp: .62, bossHp: { doll: .5, deer: .62, mask: 1, clock: 1.1, guardian: 1.4, heart: 1 }, mobExp: 3, mobGold: 5 };
 const stdAtk = l => 20 * 1.045 ** (l - 1);
 const mobHp = l => stdAtk(l) * 1.5 * 2.5 * TUNE.mobHp;
 const mobExp = l => (10 + 4 * l) * TUNE.mobExp;

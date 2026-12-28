@@ -103,7 +103,7 @@ def main():
         if not p: continue
         P=parts(cut(Image.open(p)),.0016,PICK.get(n+'_join',3));mp=PICK.get(n+'_map')
         for i,(nm,h) in enumerate(names):
-            j=mp[i] if mp else i
+            j=mp[i] if mp else (None if n[0]=='p' else i)
             if j is not None and j<len(P) and nm not in SPR: SPR[nm]=(shrink(P[j][1],h=h),None)
     for n in H['icons']:
         p=src(n)
@@ -117,8 +117,8 @@ def main():
         if p and PICK.get(f'tl{i}_use'): p=f"{R}/{PICK[f'tl{i}_use']}.webp"
         if p:
             im=max(parts(cut(Image.open(p)),.002,3),key=lambda t:t[1].width)[1];b=im.getbbox();im=im.crop(b);c=PICK.get(f'tl{i}_crop')
-            if c and '_use' and src(f'tl{i}'): im=im.crop((int(im.width*c[0]),int(im.height*c[1]),int(im.width*c[2]),int(im.height*c[3])))
-            SPR[f'tl{i}']=(shrink(im,h=62,cols=40),None)
+            c=c or [0,0,1,1];im=shrink(im,h=round(62/(c[3]-c[1])),cols=40)
+            SPR[f'tl{i}']=(im.crop((int(im.width*c[0]),int(im.height*c[1]),int(im.width*c[2]),int(im.height*c[1])+62)),None)
     for p in sorted(q for q in glob.glob(R+'/fx_*_0.webp') if not q.endswith('x_0.webp')):
         n=os.path.basename(p)[:-7];im=Image.open(src(n)).convert('RGB')
         if np.asarray(im)[:8].mean()>150: im=cut(im);z=Image.new('RGBA',im.size,(0,0,0,255));z.alpha_composite(im);im=z.convert('RGB')
