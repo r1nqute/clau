@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>메아리 종</title>
+<meta name="claude:search" content="메아리 종(Echo Bell)은 브라우저에서 키보드로 하는 2D 횡스크롤 도트 액션 RPG다. 기억을 잃은 주인공이 하늘섬 다섯 곳과 지상을 오가며 박자에 맞춰 싸우고, 직업 다섯 가지와 장비 강화, 보스 여섯, 숨은 길, 6막 이야기를 즐긴다. 메이플 느낌의 아기자기한 픽셀 그래픽. side-scrolling pixel MMORPG-style platformer, rhythm parry, boss fights.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1366" height="768"></canvas>
+  <div id="hud" hidden>
+    <div id="bossbar" hidden><div class="bn"></div><div class="bb"><i></i><b></b></div><div class="bs"></div></div>
+    <div id="mini"><div class="mt"></div><canvas id="mm" width="216" height="104"></canvas></div>
+    <div id="quest"></div>
+    <div id="bottom">
+      <div id="who"><b id="lv"></b><span id="nm"></span></div>
+      <div id="bars"><div class="bar hp"><i></i><span></span></div><div class="bar ex"><i></i><span></span></div></div>
+      <div id="beat"><i></i><b></b><span></span></div>
+      <div id="slots"></div>
+      <div id="menus"></div>
+    </div>
+    <div id="buffs"></div>
+  </div>
+  <div id="tip"></div><div id="toasts"></div><div id="warn"></div><div id="mapname"></div>
+  <div id="cut"></div><div id="big"></div>
+  <div id="cg"></div><div id="dlg" hidden></div>
+  <div id="win" hidden></div><div id="iris"></div>
+  <div id="title"></div>
+</div>
+<script src="js/atlas.js"></script><script src="js/core.js"></script><script src="js/data.js"></script><script src="js/story.js"></script>
+<script src="js/fx.js"></script><script src="js/game.js"></script><script src="js/boss.js"></script><script src="js/render.js"></script><script src="js/ui.js"></script><script src="js/main.js"></script>
+</body>
+</html>
