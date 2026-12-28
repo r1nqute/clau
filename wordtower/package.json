@@ -1,0 +1,1 @@
+{ "name": "wordtower", "private": true, "type": "module", "scripts": { "test": "node --test test/rules.test.js test/claude.test.js test/coop.test.js", "balance": "node tools/balance.mjs" } }

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>언령탑</title>
+<meta name="claude:search" content="언령탑은 직접 쓴 문장이 마법 카드가 되는 턴제 덱빌딩 로그라이크 게임이다. 40자 안의 문장을 쓰면 Claude가 읽어 불, 물, 바람, 땅, 빛, 소리 가운데 하나의 주문으로 바꾸고, 그 카드로 싸우며 10층 탑을 오른다. 먹과 한지로 그린 화면에서 글자가 번져 적에게 날아간다. 날마다 같은 오늘의 탑, 주문 도감, 둘이 오르기가 있다. Korean word-magic deckbuilding roguelike, ink painting style.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dokdo&family=East+Sea+Dokdo&family=Gowun+Batang:wght@400;700&family=Song+Myung&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="shake">
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div id="pops" aria-hidden="true"></div>
+</div>
+<main id="ui"></main>
+<div id="caption" role="status" aria-live="polite"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="boot"><p>먹을 가는 중</p><p id="boot-note"></p></div>
+<noscript><p class="nojs">언령탑은 자바스크립트가 켜져 있어야 열린다.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
