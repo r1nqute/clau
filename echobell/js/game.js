@@ -2,7 +2,7 @@
 // 상태
 let S = null; // 저장되는 것
 const G = { mode: 'title', t: 0, map: null, p: null, mobs: [], drops: [], proj: [], tele: [], zones: [], runes: [], boss: null, cam: { x: 0, y: 0 }, tilt: 0, tiltTo: 0, light: 0, clear: [], res: 0, resT: 0, ult: null, frz: 0, letter: 0, fade: 0, respawn: [], dps: 0 };
-const newSave = name => ({ v: 1, name, cls: 'novice', lv: 1, exp: 0, gold: 100, pot: 5, q: 0, qn: 0, eq: { weapon: { s: 'weapon', g: 0, a: 0, e: 0, p: 0 } }, bag: [], kills: {}, hidden: [], side: {}, flags: {}, sk: [0, 0, 0, 0, 0, 0], cos: 0, coss: [0], title: 0, stat: {}, pity: {}, week: null, re: 0, daily: null, map: 't1', keys: null, vol: null, zoom: 'fit', seen: {} });
+const newSave = name => ({ v: 1, name, cls: 'novice', lv: 1, exp: 0, gold: 100, pot: 5, q: 0, qn: 0, eq: { weapon: { s: 'weapon', g: 0, a: 0, e: 0, p: 0 } }, bag: [], kills: {}, hidden: [], side: {}, flags: {}, sk: [0, 0, 0, 0, 0, 0], cos: 0, coss: [0], title: 0, stat: {}, pity: {}, week: null, re: 0, daily: null, map: 't1', look: null, keys: null, vol: null, zoom: 'fit', seen: {} });
 const cls = () => CLASSES[S.cls], quest = () => Q[S.q], region = () => REGIONS[G.map.act];
 
 // 능력치. 장비로 벌어지는 차이는 최대 1.54배 (강화 1.3 × 세트 1.1 × 각인 1.08)
@@ -84,7 +84,7 @@ function updatePlayer(dt) {
 const platUnderG = (x, y, vy, dt) => { const g = G.map.plats[0]; return y <= g.y + 6 && y + vy * dt >= g.y ? g : null; };
 function ghost() { const p = G.p; FX.add({ k: 'ghost', s: heroFrame(), x: p.x, y: p.y, flip: p.dir > 0, l: .3, f: '' }); }
 // 여섯 장으로 움직인다: 0 서기 1·2 걷기 3 들기 4 휘두르기 5 뛰기
-function heroFrame() { const p = G.p, b = cls().spr; let f = 0; if (p.act >= 3) f = p.act === 3 || p.actT > p.act0 * .62 ? 3 : 4; else if (p.lad) f = Math.floor(p.wt) % 2 ? 1 : 0; else if (!p.on) f = 5; else if (Math.abs(p.vx) > 25) f = [1, 0, 2, 0][Math.floor(p.wt) % 4]; return b + '_' + f; }
+function heroFrame() { const p = G.p, b = cls().spr; let f = 0; if (p.act >= 3) f = p.act === 3 || p.actT > p.act0 * .62 ? 3 : 4; else if (p.lad) f = Math.floor(p.wt) % 2 ? 1 : 0; else if (!p.on) f = 5; else if (Math.abs(p.vx) > 25) f = [1, 0, 2, 0][Math.floor(p.wt) % 4]; return (ATLAS.me_0 ? 'me' : b) + '_' + f; }
 function heal(v, quiet) { const p = G.p; if (p.dead) return; p.hp = Math.min(maxHp(), p.hp + v); if (!quiet || v > maxHp() * .05) FX.num(p.x, p.y - 84, v, 'h'); UI.hp(); }
 function potion() { const p = G.p; if (p.pot > 0 || S.pot < 1 || p.hp >= maxHp()) { Snd.fx('no'); return; } S.pot--; p.pot = 4; heal(maxHp() * .4); Snd.fx('heal'); FX.burst(p.x, p.y - 30, 18, ['#8affa0', '#fff'], { g: -200, s: 120, k: 1, r: 20 }); UI.refresh(); }
 
