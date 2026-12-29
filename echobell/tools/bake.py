@@ -105,17 +105,27 @@ def hero1(n):
     o=PICK.get('swap',{}).get(n)
     if o: SPR.clear();return swap(n,o)
     a=PICK.get('alt',{}).get(n);m=a or n;SPR.clear();hero(m);return {k.replace(m+'_',n+'_'):v for k,v in SPR.items()}
-def scene(p,W,crop=None):
+def scene(p,W,crop=None,erase=None,paint=None):
     im=Image.open(p).convert('RGB')
+    if erase:  # 엉뚱한 푸른 무늬를 둘레 색으로 메운다
+        a=np.asarray(im).copy();h,w=a.shape[:2];x0,y0,x1,y1=erase;yy,xx=np.mgrid[0:h,0:w];q=a.astype(int);m=(xx>x0*w)&(xx<x1*w)&(yy>y0*h)&(yy<y1*h)&(q[...,2]>105)&(q[...,2]>q[...,0]+12);m=ndimage.binary_dilation(m,iterations=5)
+        i=ndimage.distance_transform_edt(m,return_distances=False,return_indices=True);im=Image.fromarray(a[i[0],i[1]])
+        if paint:  # 메우다 잘린 정수리를 머리색 다각형으로 되살린다
+            from PIL import ImageDraw
+            c,*q=paint;Q=[(x*w,y*h) for x,y in zip(q[::2],q[1::2])];D=ImageDraw.Draw(im);D.polygon(Q,fill=tuple(c));D.line(Q[:-1],fill=(8,24,32),width=4)
     if crop: x,y,k=crop;im=im.crop((int(x*im.width),int(y*im.height),int((x+k)*im.width),int((y+k)*im.height)))
     im=im.resize(W,Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2,80,2));return im.quantize(160,dither=0).convert('RGB')
+def area(q,w,h,xx,yy):
+    if len(q)==4: return (xx>q[0]*w)&(xx<q[2]*w)&(yy>q[1]*h)&(yy<q[3]*h)
+    from PIL import ImageDraw
+    m=Image.new('L',(w,h));ImageDraw.Draw(m).polygon([(x*w,y*h) for x,y in zip(q[::2],q[1::2])],fill=1);return np.asarray(m)>0
 def hairmask(im,o,k):
-    """이야기 그림에서 주인공 머리 자리. o=[[x0,y0,x1,y1](비율)…] 안의 청록 덩어리. k=색 아래, 색 위, 밝기 위"""
-    h0,h1,v1=k;a=np.asarray(im).astype(float);h,w=a.shape[:2];M=a.max(2);d=np.maximum(M-a.min(2),1);r,g,b=a[...,0],a[...,1],a[...,2]
-    H=np.where(M==r,((g-b)/d)%6,np.where(M==g,(b-r)/d+2,(r-g)/d+4))*60;yy,xx=np.mgrid[0:h,0:w];box=np.any([(xx>x0*w)&(xx<x1*w)&(yy>y0*h)&(yy<y1*h) for x0,y0,x1,y1 in o],0)
-    m=box&(H>h0)&(H<h1)&(d/np.maximum(M,1)>.2)&(M<v1*255)&(M>18);L,n=label(m)
+    """이야기 그림에서 주인공 머리 자리. o=[[x0,y0,x1,y1] 또는 다각형 [x,y,x,y,…](비율)…] 안의 청록 덩어리. k=색 아래, 색 위, 밝기 위, 채도 아래"""
+    h0,h1,v1,s0=(k+[.2])[:4];a=np.asarray(im).astype(float);h,w=a.shape[:2];M=a.max(2);d=np.maximum(M-a.min(2),1);r,g,b=a[...,0],a[...,1],a[...,2]
+    H=np.where(M==r,((g-b)/d)%6,np.where(M==g,(b-r)/d+2,(r-g)/d+4))*60;yy,xx=np.mgrid[0:h,0:w];box=np.any([area(q,w,h,xx,yy) for q in o],0)
+    m=box&(H>h0)&(H<h1)&(d/np.maximum(M,1)>s0)&(M<v1*255)&(M>18);L,n=label(m)
     if not n: return None
-    s=ndimage.sum(m,L,range(1,n+1));q=np.isin(L,[i+1 for i,t in enumerate(s) if t>25]);q=ndimage.binary_closing(q,iterations=2)&box&(d/np.maximum(M,1)>.12)&(M>14)
+    s=ndimage.sum(m,L,range(1,n+1));q=np.isin(L,[i+1 for i,t in enumerate(s) if t>25]);q=ndimage.binary_closing(q,iterations=2)&box&(d/np.maximum(M,1)>min(.45,s0*.6))&(M>14)
     return q,float(np.percentile(M[q],97)/255)
 def cgs():
     # 이름 끝의 z는 이번에 고른 그림. cg_endz → cg_end, cg_endcz → cg_endc
@@ -127,7 +137,7 @@ def cgs():
         if o.get('from'): T[n]=o['from']
     out={}
     for n,q in T.items():
-        o=C.get(n,{});im=scene(f"{R}/{q}_{o['pick']}.webp" if 'pick' in o else src(q),(1366,781),o.get('crop'));im.save(f'{A}/cg/{n}.webp',quality=80,method=6)
+        o=C.get(n,{});im=scene(f"{R}/{q}_{o['pick']}.webp" if 'pick' in o else src(q),(1366,781),o.get('crop'),o.get('erase'),o.get('paint'));im.save(f'{A}/cg/{n}.webp',quality=80,method=6)
         if C.get(n,{}).get('hair'):
             m=hairmask(im,o['hair'],o.get('k',[165,212,.6]))
             if m: Image.fromarray((m[0]*255).astype('uint8')).save(f'{A}/cg/{n}_m.webp',lossless=True,method=6);out[n]=round(m[1],2)
