@@ -8,7 +8,7 @@ async function readCloud() { try { if (!window.claude || !claude.use) return nul
 
 function fitStage() { const px = S && S.zoom === 'px', k = px ? 1 : Math.min(innerWidth / W, innerHeight / H), e = $('#stage'); e.style.transform = `scale(${k}) translate(-50%,-50%)`; e.classList.toggle('smooth', k < 1); }
 function titleScreen() {
-  Coop.leave(); G.mode = 'title'; $('#hud').hidden = true; const t = $('#title'); t.hidden = false; t.style.backgroundImage = 'url(assets/cg/cg_title.webp)'; Snd.play('title'); const sv = readLocal();
+  Coop.leave(); G.mode = 'title'; $('#hud').hidden = true; const t = $('#title'); t.hidden = false; Snd.play('title'); const sv = readLocal(); { const n = sv && sv.look && LOOK.st[sv.look.st] && LOOK.st[sv.look.st][2] && CGS.cg_titlew ? 'cg_titlew' : 'cg_title'; t.style.backgroundImage = `url(assets/cg/${n}.webp)`; }
   const draw = sv => { t.innerHTML = `<h1>메아리 종<small>기억을 태워 떠 있는 하늘섬 이야기</small></h1><div class="mn">${sv ? `<button class="btn" data-c>이어 하기 — ${esc(sv.name)} Lv.${sv.lv}</button><button class="btn b2" data-n>처음부터</button>` : `<button class="btn" data-s>시작하기</button>`}<p>키보드로 하는 게임입니다 · 방향키 이동, Space 점프, X 공격, C 맞울림, Z 대화</p></div>`;
     const q = s => t.querySelector(s); if (sv) { q('[data-c]').onclick = () => start(sv); q('[data-n]').onclick = () => { draw(null); const p = document.createElement('p'); p.textContent = '시작하면 지난 기록 위에 새로 쓴다.'; q('.mn').prepend(p); }; q('[data-c]').focus(); } else { q('[data-s]').onclick = () => UI.w_look('벨'); q('[data-s]').focus(); } };
   draw(sv); if (!cloud) readCloud().then(c => { if (c && G.mode === 'title' && (!sv || (c.at || 0) > (sv.at || 0))) draw(c); });

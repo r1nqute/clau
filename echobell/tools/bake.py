@@ -92,8 +92,46 @@ def hero(n):
     base=PICK.get(n+'_h') or P[min(order[0],len(P)-1)].getbbox()[3]
     for i,o in enumerate(order):
         q=P[min(o,len(P)-1)];q=q.crop(q.getbbox());im=shrink(hair(q,PICK.get(n+'_low') or LOW.get(n[-1],.42) if n not in('h_novice','h_knight') else .42,PICK.get(n+'_hmin',140),PICK.get(n+'_hmax',245)) if n[-1] in 'bcdefghij' and n not in('h_archer',) or n in PICK.get('hair',[]) else q,h=max(8,round(70*q.height/base)));SPR[f'{n}_{i}']=(im,teal(im))
+def swap(n,o):
+    # 같은 직업의 몸에 다른 그림의 얼굴을 옮긴다. 목도리가 이음매를 가린다
+    h,i,hx,hy=o['head'];hero(h);hero(o['body']);a=np.asarray(SPR[f'{h}_{i}'][0].convert('RGBA')).copy();r,g,b=[a[...,k].astype(int) for k in range(3)]
+    a[hy+2:]=0;yy=np.arange(a.shape[0])[:,None];white=(yy>=hy-3)&(np.minimum(np.minimum(r,g),b)>150)&(np.maximum(np.maximum(r,g),b)-np.minimum(np.minimum(r,g),b)<40);a[white|((yy>=hy-1)&~((g>r+14)&(b>r+10)))]=0
+    L,k=label(a[...,3]>0);z=ndimage.sum(a[...,3]>0,L,range(1,k+1));a[L!=int(np.argmax(z))+1]=0;H=Image.fromarray(a);r={}
+    for j,(q,x,y) in enumerate(o['at']):
+        im=SPR[f"{o['body']}_{q}"][0].convert('RGBA');m=np.asarray(im).copy();R,G,B=[m[...,c].astype(int) for c in range(3)];Y=np.arange(m.shape[0])[:,None]
+        X=np.arange(m.shape[1])[None];m[((Y<y-2)&~((X>x+9)&(np.minimum(np.minimum(R,G),B)>105)))|((Y<y+9)&(G>R+22)&(B>R+18)&(abs(G-B)<40)&(G>60))]=0;L,k=label(m[...,3]>0,);z=ndimage.sum(m[...,3]>0,L,range(1,k+1));m[np.isin(L,[t+1 for t,v in enumerate(z) if v<14])]=0;P=20;c=Image.new('RGBA',(im.width+2*P,im.height+P));c.alpha_composite(Image.fromarray(m),(P,P));c.alpha_composite(H,(P+x-hx,P+y-hy));b=c.getbbox();c=c.crop(b);r[f'{n}_{j}']=(c,teal(c))
+    return r
 def hero1(n):
+    o=PICK.get('swap',{}).get(n)
+    if o: SPR.clear();return swap(n,o)
     a=PICK.get('alt',{}).get(n);m=a or n;SPR.clear();hero(m);return {k.replace(m+'_',n+'_'):v for k,v in SPR.items()}
+def scene(p,W,crop=None):
+    im=Image.open(p).convert('RGB')
+    if crop: x,y,k=crop;im=im.crop((int(x*im.width),int(y*im.height),int((x+k)*im.width),int((y+k)*im.height)))
+    im=im.resize(W,Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2,80,2));return im.quantize(160,dither=0).convert('RGB')
+def hairmask(im,o,k):
+    """이야기 그림에서 주인공 머리 자리. o=[[x0,y0,x1,y1](비율)…] 안의 청록 덩어리. k=색 아래, 색 위, 밝기 위"""
+    h0,h1,v1=k;a=np.asarray(im).astype(float);h,w=a.shape[:2];M=a.max(2);d=np.maximum(M-a.min(2),1);r,g,b=a[...,0],a[...,1],a[...,2]
+    H=np.where(M==r,((g-b)/d)%6,np.where(M==g,(b-r)/d+2,(r-g)/d+4))*60;yy,xx=np.mgrid[0:h,0:w];box=np.any([(xx>x0*w)&(xx<x1*w)&(yy>y0*h)&(yy<y1*h) for x0,y0,x1,y1 in o],0)
+    m=box&(H>h0)&(H<h1)&(d/np.maximum(M,1)>.2)&(M<v1*255)&(M>18);L,n=label(m)
+    if not n: return None
+    s=ndimage.sum(m,L,range(1,n+1));q=np.isin(L,[i+1 for i,t in enumerate(s) if t>25]);q=ndimage.binary_closing(q,iterations=2)&box&(d/np.maximum(M,1)>.12)&(M>14)
+    return q,float(np.percentile(M[q],97)/255)
+def cgs():
+    # 이름 끝의 z는 이번에 고른 그림. cg_endz → cg_end, cg_endcz → cg_endc
+    C=PICK.get('cg',{});T={}
+    for p in sorted({f[:-7] for f in glob.glob(R+'/cg_*_?.webp') if f[-8]!='x'}):
+        n=os.path.basename(p)
+        if n[-1]!='z': T.setdefault(n,n)
+    for n,o in C.items():
+        if o.get('from'): T[n]=o['from']
+    out={}
+    for n,q in T.items():
+        o=C.get(n,{});im=scene(f"{R}/{q}_{o['pick']}.webp" if 'pick' in o else src(q),(1366,781),o.get('crop'));im.save(f'{A}/cg/{n}.webp',quality=80,method=6)
+        if C.get(n,{}).get('hair'):
+            m=hairmask(im,o['hair'],o.get('k',[165,212,.6]))
+            if m: Image.fromarray((m[0]*255).astype('uint8')).save(f'{A}/cg/{n}_m.webp',lossless=True,method=6);out[n]=round(m[1],2)
+    open(OUT+'/js/cgs.js','w').write("'use strict';\n// tools/bake.py가 만든다: 머리색을 바꿀 수 있는 이야기 그림과 머리의 가장 밝은 값\nconst CGS = "+json.dumps(out)+';\n')
 def main():
     J=[]
     for c in['novice','knight','archer','mage','drum','priest']:
@@ -157,9 +195,9 @@ def main():
         if n not in SPR and src(q): SPR[n]=(shrink(cut(Image.open(src(q))),h=h,cols=24),None)
     pack()
     for d,w in(('bg',None),('cg',None),('port',None)): os.makedirs(f'{A}/{d}',exist_ok=True)
-    for p in sorted({f[:-7] for f in glob.glob(R+'/bg*_?.webp')+[q for q in glob.glob(R+'/cg_*_?.webp') if q[-8]!='x']}):
-        n=os.path.basename(p);im=Image.open(src(n)).convert('RGB');W=(1560,892) if n[0]=='b' else (1366,781)
-        im=im.resize(W,Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2,80,2));q=im.quantize(160,dither=0).convert('RGB');q.save(f"{A}/{'bg' if n[0]=='b' else 'cg'}/{n}.webp",quality=80,method=6)
+    for p in sorted({f[:-7] for f in glob.glob(R+'/bg*_?.webp')}):
+        n=os.path.basename(p);scene(src(n),(1560,892)).save(f'{A}/bg/{n}.webp',quality=80,method=6)
+    cgs()
     if os.path.exists(f'{A}/cg/cg_land.webp'): Image.open(f'{A}/cg/cg_land.webp').resize((1560,892),Image.LANCZOS).save(f'{A}/bg/bg6_r.webp',quality=80)
     for p in sorted({f[:-7] for f in glob.glob(R+'/p_*_?.webp') if f[-8]!='x'}):
         n=os.path.basename(p);im=Image.open(src(n));c=PICK.get(n+'_crop') or 1;im=im.crop((0,0,im.width,int(im.height*c)));shrink(cut(im,hole=.5 if n[:6]=='p_hero' else .93),h=350,cols=96).save(f'{A}/port/{n}.webp',lossless=True)

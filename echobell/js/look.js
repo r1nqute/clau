@@ -83,8 +83,14 @@ const Look = {
     root.querySelectorAll('canvas[data-h]').forEach(e => { const [k, i] = e.dataset.h.split(','), a = ATLAS[`h_${k || cls}_0`]; if (!a) return; Img.sheets[a[0]].done.then(() => { const f = this.frames(k || cls, L)[+i || 0], z = +e.dataset.z || 2, x = e.getContext('2d'); e.width = e.width; x.imageSmoothingEnabled = false; x.drawImage(f.c, Math.round(e.width / 2 - (f.ax + f.P) * z), e.height - f.c.height * z, f.c.width * z, f.c.height * z); }); });
   },
   // 이야기 그림 속 주인공의 머리색도 맞춘다 [왼, 위, 오른, 아래] (그림 크기에 대한 비율)
-  CG: { cg_past: [.27, .51, .42, .75], cg_heart: [.4, .48, .62, .8], cg_record: [.4, .6, .61, .86] },
-  cg(n, im) { const b = this.CG[n], h = LOOK.hair[this.of(S).hair]; if (!b || !h[1]) return null; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const X = b[0] * c.width | 0, Y = b[1] * c.height | 0, D = x.getImageData(X, Y, (b[2] - b[0]) * c.width | 0, (b[3] - b[1]) * c.height | 0), d = D.data, R = h.slice(1).map(this.hex); for (let i = 0; i < d.length; i += 4) { const [H, s, v] = this.hsl(d[i], d[i + 1], d[i + 2]); if (H > 150 && H < 208 && s > .12 && v > .1) { const q = this.ramp(R, Math.min(1, Math.max(0, (v - .12) / .7))); d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; } } x.putImageData(D, X, Y); return c; },
+  // 머리 모양에 맞는 이야기 그림이 있으면 그 이름을, 없으면 처음 그림을 쓴다
+  cgn(n) { const t = LOOK.st[this.of(S).st], v = n === 'cg_title' ? (t[2] ? 'cg_titlew' : n) : n + t[0]; return CGS[v] ? v : n; },
+  // 머리 자리 그림(_m)이 하얀 곳만 고른 머리색으로 바꾼다
+  async cg(n, im) {
+    const h = LOOK.hair[this.of(S).hair]; if (!CGS[n] || !h[1]) return null; const m = await Img.cg(n + '_m').done; if (!m || !m.width) return null;
+    const c = document.createElement('canvas'), W = c.width = im.width, H = c.height = im.height, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(m, 0, 0, W, H); const M = x.getImageData(0, 0, W, H).data; x.drawImage(im, 0, 0); const D = x.getImageData(0, 0, W, H), d = D.data, R = h.slice(1).map(this.hex), hi = CGS[n];
+    for (let i = 0; i < d.length; i += 4) { const a = M[i] / 255; if (a < .1) continue; const v = Math.max(d[i], d[i + 1], d[i + 2]) / 255, q = this.ramp(R, Math.min(1, .12 + v / hi * .7)); for (let k = 0; k < 3; k++) d[i + k] += (q[k] - d[i + k]) * a; } x.putImageData(D, 0, 0); return c;
+  },
   ok: i => !i || has(`h_novice${LOOK.st[i][0]}_0`),
   // 고르는 화면
   html(L, name) {
