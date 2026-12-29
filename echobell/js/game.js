@@ -2,20 +2,20 @@
 // 상태
 let S = null; // 저장되는 것
 const G = { mode: 'title', t: 0, map: null, p: null, mobs: [], drops: [], proj: [], tele: [], zones: [], runes: [], boss: null, cam: { x: 0, y: 0 }, tilt: 0, tiltTo: 0, light: 0, clear: [], res: 0, resT: 0, ult: null, frz: 0, letter: 0, fade: 0, respawn: [], dps: 0 };
-const newSave = name => ({ v: 1, name, cls: 'novice', lv: 1, exp: 0, gold: 100, pot: 5, q: 0, qn: 0, eq: { weapon: { s: 'weapon', g: 0, a: 0, e: 0, p: 0 } }, bag: [], kills: {}, hidden: [], side: {}, flags: {}, sk: [0, 0, 0, 0, 0, 0], cos: 0, coss: [0], title: 0, stat: {}, pity: {}, week: null, re: 0, daily: null, map: 't1', look: null, keys: null, vol: null, zoom: 'fit', seen: {} });
+const newSave = name => ({ v: 1, name, cls: 'novice', lv: 1, exp: 0, gold: 100, pot: 5, q: 0, qn: 0, eq: { weapon: { s: 'weapon', g: 0, a: 0, e: 0, p: 0 } }, bag: [], kills: {}, hidden: [], side: {}, flags: {}, sk: [0, 0, 0, 0, 0, 0], cos: 0, coss: [0], title: 0, stat: {}, pity: {}, week: null, re: 0, daily: null, map: 't1', stamp: 0, look: null, keys: null, vol: null, zoom: 'fit', seen: {} });
 const cls = () => CLASSES[S.cls], quest = () => Q[S.q], region = () => REGIONS[G.map.act];
 
 // 능력치. 장비로 벌어지는 차이는 최대 1.54배 (강화 1.3 × 세트 1.1 × 각인 1.08)
 function gearF(w) { let f = 0; const now = actOf(S.lv); for (const s in SLOTS) { const g = S.eq[s]; f += (w[s] || 0) * (g ? GRADES[g.g].f * (g.g === 3 ? 1 : .94 ** Math.max(0, now - g.a)) * (1 + .03 * g.e) : .84); } return f; }
 function setBonus() { let b = 0; for (const s in SLOTS) { const g = S.eq[s]; if (g) b += g.g === 3 ? .02 : g.g === 2 ? .01 : 0; } return b; }
 const engrave = () => S.hidden.length * .08 / 6;
-const atkPow = () => stdAtk(S.lv) * gearF(ATKW) * (1 + setBonus()) * (1 + engrave()) * (cls().pw || .95);
+const atkPow = () => stdAtk(S.lv) * gearF(ATKW) * (1 + setBonus()) * (1 + engrave()) * (cls().pw || .95) * Coop.pow();
 const maxHp = () => Math.round(baseHp(S.lv) * cls().hp * gearF(HPW));
 function buffV(k) { let v = 0; for (const b of G.p.buffs) v += b[k] || 0; return v; }
 
 // ---------- 지도 ----------
 function enter(id, at, quiet) {
-  const M = G.map = makeMap(id); S.map = id.startsWith('b') || id.startsWith('h') ? 'f' + id[1] + 'b' : id; S.seen[id] = 1;
+  const M = G.map = makeMap(id); if (Coop.F && M.boss !== Coop.bosses()[Coop.F.b]) Coop.leave(); S.map = id.startsWith('b') || id.startsWith('h') ? 'f' + id[1] + 'b' : id; S.seen[id] = 1;
   for (const k of ['mobs', 'drops', 'proj', 'tele', 'zones', 'runes', 'respawn', 'clear']) G[k] = []; FX.clear(); G.boss = null; G.tilt = G.tiltTo = 0; G.light = 0; G.frz = 0;
   if (id === 't6' && S.flags.end) M.bg = 'bg6_r';
   const p = G.p; let e = M.start; if (at === 'R') e = { x: M.w - 170, y: M.g }; if (at === 'S') { const s = M.portals.find(q => q.secret); if (s) e = { x: s.x - 40, y: s.y }; } if (at === 'L' && M.k === 'f') e = { x: 150, y: M.g };
@@ -89,18 +89,18 @@ function heal(v, quiet) { const p = G.p; if (p.dead) return; p.hp = Math.min(max
 function potion() { const p = G.p; if (p.pot > 0 || S.pot < 1 || p.hp >= maxHp()) { Snd.fx('no'); return; } S.pot--; p.pot = 4; heal(maxHp() * .4); Snd.fx('heal'); FX.burst(p.x, p.y - 30, 18, ['#8affa0', '#fff'], { g: -200, s: 120, k: 1, r: 20 }); UI.refresh(); }
 
 function onBeatHit() {
-  const p = G.p, on = Beat.on(); let m = 1; if (on) { G.res = Math.min(8, G.res + 1); G.resT = 3; S.stat.perfect = (S.stat.perfect || 0) + 1; m = 1.12; UI.beatHit(); Snd.fx('beat'); FX.ring(p.x, p.y - 34, 70, '#ffe98a', { l: .3, w: 5 }); }
+  const p = G.p, on = Beat.on(); let m = 1; if (on) { G.res = Math.min(8, G.res + 1); G.resT = 3; S.stat.perfect = (S.stat.perfect || 0) + 1; m = 1.12; Daily.add('beat'); UI.beatHit(); Snd.fx('beat'); FX.ring(p.x, p.y - 34, 70, '#ffe98a', { l: .3, w: 5 }); }
   if (S.cls === 'drum') { if (on) p.b4++; if (on && p.b4 % 4 === 0) { m = 2.4; p.big = 1; FX.img('fx_drum', p.x, p.y - 34, 260, 260, { l: .45, grow: .4 }); FX.quake(7); FX.add({ k: 'text', s: '네 번째 박!', x: p.x, y: p.y - 96, c: '#ff8a90', l: .8 }); Snd.fx('slam'); } }
   return m;
 }
 function basic() {
   const p = G.p, a = cls().atk; if (Input.down.left) p.dir = -1; if (Input.down.right) p.dir = 1; const mul = onBeatHit(); let cd = a.cd;
   if (S.cls === 'archer') { if (Math.abs(p.vx) > 40 || !p.on) { p.wind = Math.min(5, p.wind + 1); p.windT = 1.6; } cd *= 1 - .05 * p.wind; }
-  p.acd = cd; setAct(3, Math.min(.36, cd)); fire(a, mul * a.m, -1);
+  p.acd = cd; Coop.act(-1); setAct(3, Math.min(.36, cd)); fire(a, mul * a.m, -1);
 }
 function cast(i, free) {
   const p = G.p, s = cls().sk[i]; if (!s) return; if (S.lv < SKLV[i]) { UI.toast(`Lv ${SKLV[i]}에 열리는 기술`); return; } if (p.cd[i] > 0 || p.lad || p.dash > 0) { Snd.fx('no'); return; }
-  p.cd[i] = s.cd; if (Input.down.left) p.dir = -1; if (Input.down.right) p.dir = 1; const mul = s.k === 'buff' || s.k === 'heal' ? 1 : onBeatHit(), lvm = 1 + .04 * (S.sk[i] || 0); if (s.k !== 'ult') FX.add({ k: 'text', s: s.n, x: p.x, y: p.y - 92, c: s.c, l: .7, z: 18 });
+  p.cd[i] = s.cd; Coop.act(i); if (Input.down.left) p.dir = -1; if (Input.down.right) p.dir = 1; const mul = s.k === 'buff' || s.k === 'heal' ? 1 : onBeatHit(), lvm = 1 + .04 * (S.sk[i] || 0); if (s.k !== 'ult') FX.add({ k: 'text', s: s.n, x: p.x, y: p.y - 92, c: s.c, l: .7, z: 18 });
   if (s.k === 'ult') return startUlt(s, lvm); setAct(3, .42); p.acd = .28; fire(s, mul * (s.m || 1) * lvm, i);
 }
 const stored = () => { const p = G.p; if (p.store > 0) { const v = p.store; p.store = 0; FX.img('fx_bell', p.x + p.dir * 70, p.y - 40, 230, 230, { l: .5, grow: .5 }); FX.add({ k: 'text', s: '되갚는 울림!', x: p.x, y: p.y - 112, c: '#ffd45e', l: .8 }); return 1 + v; } return 1; };
@@ -122,7 +122,7 @@ function fire(a, m, i) {
   else if (a.k === 'rune') { Snd.fx('magic'); if (G.runes.length >= 5) G.runes.shift(); G.runes.push({ x: p.x, y: p.y, t: 0, m, c: a.c }); FX.ring(p.x, p.y - 4, 90, a.c, { flat: .3 }); FX.burst(p.x, p.y, 14, [a.c, '#ffe9a8'], { ang: -1.57, arc: .5, s: 260, g: 0, k: 1, r: 40, ry: 4 }); p.cd[0] = a.cd; }
   else if (a.k === 'det') { if (!G.runes.length) { UI.toast('새겨 둔 문장이 없다. 먼저 문장 새기기!'); p.cd[i] = .5; return; } const R = G.runes; G.runes = []; R.forEach((r, k) => later(.06 + k * .1, () => { Snd.fx('boom'); FX.quake(a.shake); FX.white(.25, a.c); FX.img('fx_circle', r.x, r.y - 50, 260, 260, { l: .5, spin: 4 }); FX.img(a.fx, r.x, r.y - 60, 300, 300, { l: .4, grow: .5, rot: rnd(TAU) }); FX.add({ k: 'beam', x: r.x, y1: r.y - 600, y2: r.y, w: 110, c: a.c, l: .4 }); FX.burst(r.x, r.y - 40, 26, [a.c, '#fff', '#ffe9a8'], { s: 560, z: 6 }); hitBox(r.x - a.r, r.y - 170, a.r * 2, 190, m, { c: a.c, big: 1 }); })); if (R.length === 5) FX.slow = .25; }
   else if (a.k === 'buff') { Snd.fx('heal'); FX.img(a.fx, p.x, p.y - 60, 240, 260, { l: .7, grow: .2 }); FX.ring(p.x, p.y - 30, 130, a.c, { l: .6 }); FX.burst(p.x, p.y - 20, 34, [a.c, '#fff'], { g: -260, s: 200, k: 1, r: 26 }); p.buffs = p.buffs.filter(b => b.n !== a.n); p.buffs.push({ n: a.n, i, t: a.dur, max: a.dur, atk: a.v || 0, def: a.def || 0, spd: a.spd || 0, haste: a.haste || 0, regen: a.regen || 0, clone: a.clone, shield: a.b === 'shield', c: a.c }); }
-  else if (a.k === 'heal') { const on = Beat.on(); setTimeout(() => 0); heal(maxHp() * (on ? a.v2 : a.v) * (1 + .03 * (S.sk[i] || 0))); if (on) { UI.beatHit(); FX.add({ k: 'text', s: '박자 치유!', x: p.x, y: p.y - 116, c: '#b8ffd8', l: .9 }); } Snd.fx('heal'); FX.add({ k: 'beam', x: p.x, y1: p.y - 600, y2: p.y, w: 130, c: a.c, l: .6 }); FX.img(a.fx, p.x, p.y - 90, 200, 260, { l: .8 }); FX.burst(p.x, p.y - 20, 40, ['#b8ffd8', '#fff', '#ffe9a8'], { g: -240, s: 160, k: 1, r: 30 }); }
+  else if (a.k === 'heal') { const on = Beat.on(); Coop.heal(on ? a.v2 : a.v); heal(maxHp() * (on ? a.v2 : a.v) * (1 + .03 * (S.sk[i] || 0))); if (on) { UI.beatHit(); FX.add({ k: 'text', s: '박자 치유!', x: p.x, y: p.y - 116, c: '#b8ffd8', l: .9 }); } Snd.fx('heal'); FX.add({ k: 'beam', x: p.x, y1: p.y - 600, y2: p.y, w: 130, c: a.c, l: .6 }); FX.img(a.fx, p.x, p.y - 90, 200, 260, { l: .8 }); FX.burst(p.x, p.y - 20, 40, ['#b8ffd8', '#fff', '#ffe9a8'], { g: -240, s: 160, k: 1, r: 30 }); }
   if (i >= 0 && buffV('clone') && a.m) later(.18, () => { FX.add({ k: 'ghost', s: heroFrame(), x: p.x - d * 40, y: p.y, flip: d > 0, l: .3, f: '' }); });
 }
 const Q_ = []; function later(t, f) { Q_.push({ t, f }); } // 게임 시간으로 재는 예약
@@ -139,8 +139,8 @@ function hitBox(x, y, w, h, m, o = {}) {
 function hurtMob(f, m, o = {}) {
   const p = G.p; let d = f.lv - S.lv, adj = d > 5 ? 1 - Math.min(.3, (d - 5) * .05) : d < -5 ? 1 + Math.min(.3, (-d - 5) * .05) : 1; const crit = Math.random() < .2; let v = atkPow() * m * adj * rnd(.93, 1.07) * (crit ? 1.5 : 1) * (1 + buffV('atk')) * (p.power > 0 ? 1.15 : 1) * (G.hope || 1);
   if (f.frozen) v *= 1.3; if (f.boss) { if (f.immune) { FX.num(f.x, f.y - f.bh * .7, '막힘', 'p'); return; } if (f.groggy > 0) v *= 1.25; }
-  f.hp -= v; G.dps += v; f.flash = .09; const x = clamp(f.x + rnd(-14, 14), G.cam.x + 30, G.cam.x + W - 30), y = f.y - (f.boss ? f.bh * rnd(.35, .7) : f.h * .55); FX.hit(x, y, o.c || '#fff', o.big || crit); FX.num(x, f.y - (f.boss ? f.bh * .8 : f.h + 14), v, crit ? 'c' : 'n'); Snd.fx(crit ? 'crit' : 'hit', rnd(.9, 1.2)); FX.stop = Math.max(FX.stop, crit || o.big ? .045 : .02); if (o.big || crit) FX.quake(o.big ? 4 : 2.5);
-  if (o.slow) f.slow = o.slow; if (!f.boss) { f.kb = (f.x > p.x ? 1 : -1) * (o.big ? 260 : 130); f.aggro = 8; if (f.hp <= 0) killMob(f); } else { UI.boss(f); if (f.hp <= 0) bossDown(f); }
+  if (f.boss && G.coop) Coop.dealt(f, v); else f.hp -= v; G.dps += v; f.flash = .09; const x = clamp(f.x + rnd(-14, 14), G.cam.x + 30, G.cam.x + W - 30), y = f.y - (f.boss ? f.bh * rnd(.35, .7) : f.h * .55); FX.hit(x, y, o.c || '#fff', o.big || crit); FX.num(x, f.y - (f.boss ? f.bh * .8 : f.h + 14), v, crit ? 'c' : 'n'); Snd.fx(crit ? 'crit' : 'hit', rnd(.9, 1.2)); FX.stop = Math.max(FX.stop, crit || o.big ? .045 : .02); if (o.big || crit) FX.quake(o.big ? 4 : 2.5);
+  if (o.slow) f.slow = o.slow; if (!f.boss) { f.kb = (f.x > p.x ? 1 : -1) * (o.big ? 260 : 130); f.aggro = 8; if (f.hp <= 0) killMob(f); } else if (!f.dead) { UI.boss(f); if (f.hp <= 0) bossDown(f); }
 }
 // 맞울림
 function doParry() {
@@ -157,14 +157,14 @@ function hurt(frac, o = {}) {
 function parried(o) {
   const p = G.p; p.power = 3; p.inv = .7; p.pcd = 0; S.stat.parry = (S.stat.parry || 0) + 1; if (S.cls === 'knight') p.store = Math.min(3, p.store + (o.frac || .1) * 5);
   Snd.fx('parry'); FX.stop = .12; FX.slow = .3; FX.quake(8); FX.white(.45, '#fff2c0'); FX.zoom = .05; FX.lines = .25; const x = p.x + p.dir * 24; FX.img('fx_bell', x, p.y - 40, 260, 260, { l: .6, grow: .6 }); FX.ring(x, p.y - 38, 220, '#ffe98a', { l: .55, w: 18 }); FX.ring(x, p.y - 38, 130, '#fff', { l: .4 }); FX.burst(x, p.y - 38, 40, ['#ffe98a', '#fff'], { s: 620, g: 0 }); FX.add({ k: 'text', s: '맞울림!', x: p.x, y: p.y - 100, c: '#ffe98a', l: .9, z: 30 });
-  if (o.src && !o.src.boss) { o.src.stun = 1.6; hurtMob(o.src, 1.2, { c: '#ffe98a', big: 1 }); } if (G.boss && !G.boss.dead) stagger(G.boss, 1);
+  if (o.src && !o.src.boss) { o.src.stun = 1.6; hurtMob(o.src, 1.2, { c: '#ffe98a', big: 1 }); } Daily.add('parry'); if (G.boss && !G.boss.dead) G.coop ? Coop.parry() : stagger(G.boss, 1);
 }
-function die() { const p = G.p; p.dead = true; p.hp = 0; setAct(0, 0); Snd.fx('fail'); FX.slow = .8; FX.quake(12); UI.dead(() => { p.dead = false; p.hp = maxHp(); p.inv = 2; p.buffs = []; Q_.length = 0; if (G.map.boss) { const b = G.map.boss; enter('b' + (BOSSES[b].act + 1), 'L', 1); } else enter('t' + (G.map.act + 1), null, 1); }); }
+function die() { const p = G.p; p.dead = true; p.hp = 0; setAct(0, 0); Snd.fx('fail'); FX.slow = .8; FX.quake(12); if (G.coop) { p.lad = null; Coop.F.down = 9; UI.hp(); return; } UI.dead(() => { p.dead = false; p.hp = maxHp(); p.inv = 2; p.buffs = []; Q_.length = 0; if (G.map.boss) { const b = G.map.boss; enter('b' + (BOSSES[b].act + 1), 'L', 1); } else enter('t' + (G.map.act + 1), null, 1); }); }
 
 // 필살기: 컷인 → 연타 → 마지막 한 방
 function startUlt(s, lvm) { G.ult = { s, lvm, t: 0, h: 0 }; G.p.inv = 6; Snd.fx('ult'); UI.cutin(s); }
 function updateUlt(dt) {
-  const u = G.ult, s = u.s, p = G.p, c = G.cam, fl = G.map.plats[0].y; u.t += dt; if (u.t < 1.05) return; if (!u.go) { u.go = 1; FX.white(1); FX.quake(14); if (s.heal) heal(maxHp() * s.heal); setAct(3, .5); }
+  const u = G.ult, s = u.s, p = G.p, c = G.cam, fl = G.map.plats[0].y; u.t += dt; if (u.t < 1.05) return; if (!u.go) { u.go = 1; FX.white(1); FX.quake(14); if (s.heal) { heal(maxHp() * s.heal); Coop.heal(s.heal); } setAct(3, .5); }
   const gap = .13; while (u.h < s.hits && u.t > 1.05 + u.h * gap) {
     const h = u.h++, last = u.h === s.hits, X = c.x + W * ((h * .37 + .12) % 1), gy = Math.min(p.y, fl); setAct(h % 2 ? 4 : 3, .13); FX.quake(last ? 20 : 8);
     if (S.cls === 'knight') { FX.add({ k: 'beam', x: X, y1: c.y, y2: gy, w: 170, c: s.c, l: .35 }); FX.img('fx_bell', X, gy - 150, 330, 330, { l: .5, grow: .3 }); FX.ring(X, gy, 240, s.c, { flat: .3, w: 14 }); Snd.fx('ring', .7 + (h % 5) * .16); }
@@ -196,7 +196,7 @@ function updateMobs(dt0) {
   }
 }
 function killMob(m) {
-  m.dead = 1; G.mobs = G.mobs.filter(x => x !== m); G.respawn.push({ s: m.s, t: 7 }); S.kills[m.id] = (S.kills[m.id] || 0) + 1; if (S.kills[m.id] === 10) { UI.toast(`잔향 도감에 “${m.d.n}”의 기억이 적혔다 (B)`, 'item'); if (codexCount(S) === 13) gainCos(7); }
+  m.dead = 1; Daily.add('kill'); G.mobs = G.mobs.filter(x => x !== m); G.respawn.push({ s: m.s, t: 7 }); S.kills[m.id] = (S.kills[m.id] || 0) + 1; if (S.kills[m.id] === 10) { UI.toast(`잔향 도감에 “${m.d.n}”의 기억이 적혔다 (B)`, 'item'); if (codexCount(S) === 13) gainCos(7); }
   FX.img('fx_fire', m.x, m.y - m.h / 2, 150, 150, { l: .45, grow: .5 }); FX.burst(m.x, m.y - m.h / 2, 26, ['#d8c8ff', '#fff', region().tint], { s: 380, k: 1, g: -80 }); FX.ring(m.x, m.y - m.h / 2, 90, '#d8c8ff');
   for (let i = 0; i < 7; i++) FX.add({ k: 'soul', x: m.x, y: m.y - m.h / 2, l: .7 }); // 잔향이 스며든다
   later(.35, () => { gainExp(mobExp(m.lv)); FX.burst(G.p.x, G.p.y - 34, 6, '#d8c8ff', { k: 1, g: -60, s: 90 }); });
@@ -225,7 +225,7 @@ function hitBoxStatic(r) { const sv = foes; const n = G.mobs, b = G.boss; const 
 // 예고: {x,y,w,h,t,dmg,parry,c,safe,on}
 function tele(o) { o.t0 = o.t; G.tele.push(o); return o; }
 function updateTele(dt) {
-  const p = G.p; for (const z of G.tele) { z.t -= dt; if (z.follow && z.t > z.t0 * .45) z.x = clamp(p.x - z.w / 2, 0, G.map.w - z.w); if (z.t <= 0) { z.dead = 1; const inside = p.x + 10 > z.x && p.x - 10 < z.x + z.w && p.y > z.y && p.y - 56 < z.y + z.h, safe = z.safe && z.safe(p); if (z.on) z.on(z); if (inside && !safe && z.dmg) hurt(z.dmg, { x: z.x + z.w / 2, lv: G.boss && G.boss.lv, noparry: !z.parry, frac: z.dmg }); } } G.tele = G.tele.filter(z => !z.dead);
+  const p = G.p; for (const z of G.tele) { z.t -= dt; if (z.follow && z.t > z.t0 * .45) z.x = clamp(T_().x - z.w / 2, 0, G.map.w - z.w); if (z.t <= 0) { z.dead = 1; const inside = p.x + 10 > z.x && p.x - 10 < z.x + z.w && p.y > z.y && p.y - 56 < z.y + z.h, safe = z.safe && z.safe(p); if (z.on) z.on(z); if (inside && !safe && z.dmg) hurt(z.dmg, { x: z.x + z.w / 2, lv: G.boss && G.boss.lv, noparry: !z.parry, frac: z.dmg }); } } G.tele = G.tele.filter(z => !z.dead);
 }
 
 // ---------- 성장, 보상 ----------

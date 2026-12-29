@@ -190,6 +190,7 @@ function makeMap(id) {
 const pick2 = (r, a) => a[Math.floor(r() * a.length)];
 const COSTUMES = [
   { id: 0, n: '처음 모습', hue: 0, src: '처음부터' }, { id: 1, n: '새벽 바다', hue: -35, sat: 1.1, src: '새벽여울 기억 의뢰' }, { id: 2, n: '유리 잎', hue: 55, src: '유리숲 기억 의뢰' }, { id: 3, n: '밤시장 노을', hue: 175, sat: 1.2, src: '모래시장 기억 의뢰' },
-  { id: 4, n: '첫눈', hue: 15, sat: .35, br: 1.2, src: '눈시계 기억 의뢰' }, { id: 5, n: '대성당의 밤', hue: 95, src: '아르카 기억 의뢰' }, { id: 6, n: '고요를 걷는 이', hue: 0, sat: 0, br: .95, src: '고요의 땅 기억 의뢰' }, { id: 7, n: '황금 종', hue: 220, sat: 1.4, br: 1.1, src: '도감 완성' }];
-const TITLES = [['빈 그릇', () => 1], ['잔향을 듣는 자', s => codexCount(s) >= 5], ['기억 수집가', s => codexCount(s) >= 10], ['모두의 일기장', s => codexCount(s) >= 13], ['박자를 아는 자', s => (s.stat.perfect || 0) >= 100], ['맞울림의 달인', s => (s.stat.parry || 0) >= 50], ['숨은 길의 발견자', s => s.hidden.length >= 6], ['심장을 깨운 이', s => s.flags.end], ['망치와 불꽃', s => Object.values(s.eq).some(g => g && g.e >= 10)]];
+  { id: 4, n: '첫눈', hue: 15, sat: .35, br: 1.2, src: '눈시계 기억 의뢰' }, { id: 5, n: '대성당의 밤', hue: 95, src: '아르카 기억 의뢰' }, { id: 6, n: '고요를 걷는 이', hue: 0, sat: 0, br: .95, src: '고요의 땅 기억 의뢰' }, { id: 7, n: '황금 종', hue: 220, sat: 1.4, br: 1.1, src: '도감 완성' },
+  { id: 8, n: '새벽 달력', hue: 130, sat: .8, br: 1.15, src: '오늘의 부탁 도장 3개' }, { id: 9, n: '무지개 종소리', hue: 290, sat: 1.5, br: 1.2, src: '오늘의 부탁 도장 14개' }];
+const TITLES = [['빈 그릇', () => 1], ['잔향을 듣는 자', s => codexCount(s) >= 5], ['기억 수집가', s => codexCount(s) >= 10], ['모두의 일기장', s => codexCount(s) >= 13], ['박자를 아는 자', s => (s.stat.perfect || 0) >= 100], ['맞울림의 달인', s => (s.stat.parry || 0) >= 50], ['숨은 길의 발견자', s => s.hidden.length >= 6], ['심장을 깨운 이', s => s.flags.end], ['망치와 불꽃', s => Object.values(s.eq).some(g => g && g.e >= 10)], ['매일 울리는 종', s => (s.stamp || 0) >= 7], ['백 번째 아침', s => (s.stamp || 0) >= 30]];
 const codexCount = s => Object.keys(MOBS).filter(m => (s.kills[m] || 0) >= 10).length;

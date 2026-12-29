@@ -65,6 +65,7 @@ function render(dt) {
     if (m.st === 'tele') { const u = m.tt / m.tm, R = 30 + 46 * u; c.strokeStyle = u < .25 ? '#fff' : '#ffd93a'; c.lineWidth = 4; c.beginPath(); c.arc(m.x, m.y - m.h / 2, R, 0, TAU); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 2; c.beginPath(); c.arc(m.x, m.y - m.h / 2, 30, 0, TAU); c.stroke(); }
     if (m.hp < m.mhp) { const w = 48, x = Math.round(m.x - w / 2), yy = Math.round(m.y - m.h - 16); c.fillStyle = '#1a1024'; c.fillRect(x - 2, yy - 2, w + 4, 8); c.fillStyle = '#5a2030'; c.fillRect(x, yy, w, 4); c.fillStyle = '#ff5a6a'; c.fillRect(x, yy, Math.max(0, Math.round(w * m.hp / m.mhp)), 4); c.fillStyle = '#ffb0b0'; c.fillRect(x, yy, Math.max(0, Math.round(w * m.hp / m.mhp)), 1); } if (Math.abs(m.x - p.x) < 260 && Math.abs(m.y - p.y) < 160) label(c, `Lv.${m.lv} ${m.d.n}`, m.x, m.s.p.y + 20, '#fff', 12);
   }
+  Coop.render(c);
   // 주인공
   if (p.floor && p.on) shadow(c, p.x, p.y, 17); const e = S.eq.weapon ? S.eq.weapon.e : 0;
   if (e >= 5 || p.power > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = .3 + .12 * Math.sin(G.t * 5); c.drawImage(glow(p.power > 0 ? '#ffe07a' : e >= 10 ? '#ff9a3a' : e >= 7 ? '#c78bff' : '#6fb7ff', 64), p.x - 70, p.y - 105, 140, 140); c.restore(); if (e >= 7 && Math.random() < .25) FX.burst(p.x, p.y - 20, 1, e >= 10 ? '#ffb45a' : '#d8a8ff', { ang: -1.57, arc: .4, s: 110, g: -40, k: 1, r: 20 }); }

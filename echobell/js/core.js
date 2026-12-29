@@ -19,9 +19,9 @@ const DEFKEYS = {
   left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'],
   jump: ['Space', 'Alt'], attack: ['KeyX', 'Ctrl'], parry: ['KeyC', 'Shift'], talk: ['KeyZ', 'Enter'],
   s0: ['KeyA'], s1: ['KeyS'], s2: ['KeyD'], s3: ['KeyF'], s4: ['KeyG'], s5: ['KeyV'], potion: ['KeyQ'],
-  inv: ['KeyI', 'KeyE'], skill: ['KeyK'], map: ['KeyM'], codex: ['KeyB'], menu: ['Escape'],
+  inv: ['KeyI', 'KeyE'], skill: ['KeyK'], map: ['KeyM'], codex: ['KeyB'], daily: ['KeyT'], menu: ['Escape'],
 };
-const KEYNAMES = { left: '왼쪽', right: '오른쪽', up: '위 · 문 들어가기', down: '아래', jump: '점프 · 2단 점프', attack: '기본 공격', parry: '맞울림', talk: '대화 · 확인', s0: '기술 1', s1: '기술 2', s2: '기술 3', s3: '기술 4', s4: '기술 5', s5: '필살기', potion: '물약', inv: '장비 창', skill: '기술 창', map: '지도', codex: '잔향 도감', menu: '메뉴' };
+const KEYNAMES = { left: '왼쪽', right: '오른쪽', up: '위 · 문 들어가기', down: '아래', jump: '점프 · 2단 점프', attack: '기본 공격', parry: '맞울림', talk: '대화 · 확인', s0: '기술 1', s1: '기술 2', s2: '기술 3', s3: '기술 4', s4: '기술 5', s5: '필살기', potion: '물약', inv: '장비 창', skill: '기술 창', map: '지도', codex: '잔향 도감', daily: '오늘의 부탁', menu: '메뉴' };
 const keyLabel = c => ({ ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Escape: 'Esc' }[c] || String(c).replace(/^Key|^Digit/, ''));
 const Input = {
   keys: JSON.parse(JSON.stringify(DEFKEYS)), down: {}, hit: {}, capture: null, last: {},
